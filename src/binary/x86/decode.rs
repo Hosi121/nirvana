@@ -131,6 +131,10 @@ pub enum Operation {
         base: Register,
         index: Operand,
     },
+    PopulationCount {
+        destination: Register,
+        source: Operand,
+    },
     Imul {
         destination: Register,
         left: Operand,
@@ -414,8 +418,18 @@ impl Decoder<'_> {
             if opcode == 0x90 {
                 return Ok(Operation::Nop);
             }
-            if opcode == 0x0f && self.byte()? == 0x1e && self.byte()? == 0xfa {
-                return Ok(Operation::Nop);
+            if opcode == 0x0f {
+                match self.byte()? {
+                    0x1e if self.byte()? == 0xfa => return Ok(Operation::Nop),
+                    0xb8 => {
+                        let (destination, source, _) = self.modrm(self.width())?;
+                        return Ok(Operation::PopulationCount {
+                            destination,
+                            source,
+                        });
+                    }
+                    _ => {}
+                }
             }
             return Err(self.error("unsupported REP-prefixed instruction"));
         }

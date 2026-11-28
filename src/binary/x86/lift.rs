@@ -175,6 +175,7 @@ fn flag_effect(operation: Operation) -> (u8, u8, u8) {
         Operation::Divide { .. } => (0, 0, ALL),
         // BT/BTS/BTR/BTC define CF, preserve ZF, and leave OF/SF/PF undefined.
         Operation::BitTest { .. } => (0, F_CF, F_OF | F_SF | F_PF),
+        Operation::PopulationCount { .. } => (0, ALL, 0),
         Operation::Rotate {
             destination, count, ..
         } => {
@@ -860,6 +861,22 @@ impl Lifter {
                 source,
             } => self.movbe(destination, source),
             Operation::BitTest { kind, base, index } => self.bit_test(kind, base, index),
+            Operation::PopulationCount {
+                destination,
+                source,
+            } => {
+                // Read before any architectural write: the source can alias
+                // the destination or fault through its old address value.
+                self.set(A, self.read(source));
+                self.write_register(
+                    destination,
+                    Expr::unary(crate::model::ir::UnaryOp::PopulationCount, r(A)),
+                );
+                self.set(ZF, eq(r(A), k(0)));
+                for flag in [CF, OF, SF, PF] {
+                    self.set(flag, k(0));
+                }
+            }
             Operation::SignDividend { width } => {
                 self.write_register(
                     Register {

@@ -399,6 +399,7 @@ fn transfer(state: &mut State, node: &Node, produced: Option<usize>, values: &Va
         }
         Operation::Lea { destination, .. } => state[usize::from(destination.index)] = produced,
         Operation::Extend { destination, .. }
+        | Operation::PopulationCount { destination, .. }
         | Operation::ByteSwap { destination }
         | Operation::Imul { destination, .. }
         | Operation::Pop(destination)
