@@ -1,0 +1,38 @@
+{
+  "schema": "nirvana-structure-corpus-v1",
+  "corpus_id": "nirvana-software-population-v1",
+  "profile": "nirvana-fixture-state4-checked-v1",
+  "compiler_profiles": [
+    "gcc-O0",
+    "gcc-O2",
+    "clang18-O0",
+    "clang18-O2"
+  ],
+  "input_flags": [
+    "-mno-popcnt",
+    "-fno-stack-protector"
+  ],
+  "cohort_policy": "Development-only software population-count lowering profile. GCC library-call failures remain in the denominator; existing54 profiles and sealed holdout retain their cohorts.",
+  "cases": [
+    {
+      "id": "population",
+      "family": "software-population-count-64",
+      "cohort": "development",
+      "source": "tests/fixtures/bitsets/population.c",
+      "source_sha256": "3ed5b14bd99e7ce4d12c4226aae592caa204a7d47e6ead2ed50a7530e58d35a4",
+      "function": "fixture",
+      "shape": "64-bit population count with observable stored count and memory updates",
+      "origin": "repository-authored builtin fixture; compiler software population-count profile"
+    },
+    {
+      "id": "population-word",
+      "family": "software-population-count-32",
+      "cohort": "development",
+      "source": "tests/fixtures/bitsets/population-word.c",
+      "source_sha256": "d886cdeea4bab7335343818dd6a6287892b41c0311da18ae448adde1992bb1d6",
+      "function": "fixture",
+      "shape": "32-bit population count with observable stored count and memory updates",
+      "origin": "repository-authored builtin fixture; compiler software population-count profile"
+    }
+  ]
+}
