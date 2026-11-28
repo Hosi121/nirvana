@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::{MAX_SLOTS, spend};
 use crate::control_flow::structure::Node;
-use crate::model::ir::{BinaryOp as B, Expr, Place, Reg};
+use crate::model::ir::{BinaryOp as B, Expr, Place, Reg, UnaryOp};
 
 // The caller already validated the complete AST and every expression. This
 // separate work/map budget can fail without losing any canonical old role.
@@ -15,7 +15,7 @@ struct State {
     written: bool,
     first_valid: bool,
     clean: bool,
-    division: bool,
+    matched: bool,
 }
 struct Scan<'a, F> {
     slot: &'a F,
@@ -68,6 +68,38 @@ pub(super) fn quotients(
     slot: &impl Fn(Reg) -> Option<usize>,
     blocked: &BTreeSet<usize>,
 ) -> Option<BTreeSet<usize>> {
+    defined_by(nodes, slot, blocked, |value, nodes, work| {
+        // Reserve the old pure-tree scans and certificate arithmetic before
+        // invoking either recognizer, including reciprocal-add's extra scans.
+        spend(work, nodes.checked_mul(3)?.checked_add(128)?)?;
+        let mut division = matches!(value, Expr::Binary(B::UDiv | B::SDiv, ..))
+            || crate::transform::division_expr::recognize(value).is_some();
+        if !division && crate::transform::add_division_expr::has_kernel_shape(value) {
+            spend(work, nodes.checked_mul(16)?.checked_add(512)?)?;
+            division = crate::transform::add_division_expr::recognize(value).is_some();
+        }
+        Some(division)
+    })
+}
+
+pub(super) fn bit_counts(
+    nodes: &[Node],
+    slot: &impl Fn(Reg) -> Option<usize>,
+    blocked: &BTreeSet<usize>,
+) -> Option<BTreeSet<usize>> {
+    defined_by(nodes, slot, blocked, |value, _, _| {
+        Some(matches!(value, Expr::Unary(UnaryOp::PopulationCount, _)))
+    })
+}
+
+// A role belongs to the whole final slot. Its first write must precede any
+// incoming read, and every later definition must retain that operation's role.
+fn defined_by(
+    nodes: &[Node],
+    slot: &impl Fn(Reg) -> Option<usize>,
+    blocked: &BTreeSet<usize>,
+    classify: impl Fn(&Expr, usize, &mut usize) -> Option<bool>,
+) -> Option<BTreeSet<usize>> {
     let mut scan = Scan {
         slot,
         states: BTreeMap::new(),
@@ -101,29 +133,7 @@ pub(super) fn quotients(
                     let Some(destination) = scan.slot(reg)? else {
                         continue;
                     };
-                    // Charge an upper bound for all three possible pure-tree scans
-                    // and their constant-sized certificate arithmetic.
-                    spend(
-                        &mut scan.work,
-                        expression_nodes.checked_mul(3)?.checked_add(128)?,
-                    )?;
-                    let mut division =
-                        matches!(assignment.value, Expr::Binary(B::UDiv | B::SDiv, ..))
-                            || crate::transform::division_expr::recognize(&assignment.value)
-                                .is_some();
-                    // The reciprocal-add recognizer may recheck three copies
-                    // of its dividend. Charge its extra bounded scans first.
-                    if !division
-                        && crate::transform::add_division_expr::has_kernel_shape(&assignment.value)
-                    {
-                        spend(
-                            &mut scan.work,
-                            expression_nodes.checked_mul(16)?.checked_add(512)?,
-                        )?;
-                        division =
-                            crate::transform::add_division_expr::recognize(&assignment.value)
-                                .is_some();
-                    }
+                    let matched = classify(&assignment.value, expression_nodes, &mut scan.work)?;
                     let copy = if let Expr::Register(source) = assignment.value {
                         scan.slot(source)? == Some(destination)
                     } else {
@@ -135,8 +145,8 @@ pub(super) fn quotients(
                         state.clean = true;
                     }
                     state.written = true;
-                    state.clean &= division || copy;
-                    state.division |= division;
+                    state.clean &= matched || copy;
+                    state.matched |= matched;
                 }
             }
             Node::If {
@@ -162,7 +172,7 @@ pub(super) fn quotients(
                 (state.written
                     && state.first_valid
                     && state.clean
-                    && state.division
+                    && state.matched
                     && !blocked.contains(&slot))
                 .then_some(slot)
             })

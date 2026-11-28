@@ -22,6 +22,7 @@ pub enum ValueRole {
     Limit,
     Address,
     Quotient,
+    BitCount,
 }
 
 impl ValueRole {
@@ -32,6 +33,7 @@ impl ValueRole {
             Self::Limit => "limit",
             Self::Address => "address",
             Self::Quotient => "quotient",
+            Self::BitCount => "bit_count",
         }
     }
 }
@@ -56,12 +58,36 @@ pub fn infer_with_arithmetic(
     nodes: &[Node],
     slot: impl Fn(Reg) -> Option<usize>,
 ) -> BTreeMap<usize, ValueRole> {
-    let Some(mut base) = infer_base(nodes, &slot) else {
+    infer_extended(nodes, &slot, false)
+}
+
+/// Infer final C names after storage allocation. Semantic result names are
+/// additional display evidence; copy proposals keep `infer_with_arithmetic`.
+/// Canonical roles and contradictions take priority, and each optional scan
+/// can exhaust its budget without dropping previously established names.
+pub fn infer_names(
+    nodes: &[Node],
+    slot: impl Fn(Reg) -> Option<usize>,
+) -> BTreeMap<usize, ValueRole> {
+    infer_extended(nodes, &slot, true)
+}
+
+fn infer_extended(
+    nodes: &[Node],
+    slot: &impl Fn(Reg) -> Option<usize>,
+    semantic_names: bool,
+) -> BTreeMap<usize, ValueRole> {
+    let Some(mut base) = infer_base(nodes, slot) else {
         return BTreeMap::new();
     };
-    if let Some(quotients) = arithmetic::quotients(nodes, &slot, &base.blocked) {
+    if let Some(quotients) = arithmetic::quotients(nodes, slot, &base.blocked) {
         for slot in quotients {
             base.roles.entry(slot).or_insert(ValueRole::Quotient);
+        }
+    }
+    if semantic_names && let Some(counts) = arithmetic::bit_counts(nodes, slot, &base.blocked) {
+        for slot in counts {
+            base.roles.entry(slot).or_insert(ValueRole::BitCount);
         }
     }
     base.roles
