@@ -68,7 +68,7 @@ pub(super) fn quotients(
     slot: &impl Fn(Reg) -> Option<usize>,
     blocked: &BTreeSet<usize>,
 ) -> Option<BTreeSet<usize>> {
-    defined_by(nodes, slot, blocked, |value, nodes, work| {
+    defined_by(nodes, slot, blocked, false, |value, nodes, work| {
         // Reserve the old pure-tree scans and certificate arithmetic before
         // invoking either recognizer, including reciprocal-add's extra scans.
         spend(work, nodes.checked_mul(3)?.checked_add(128)?)?;
@@ -87,7 +87,7 @@ pub(super) fn bit_counts(
     slot: &impl Fn(Reg) -> Option<usize>,
     blocked: &BTreeSet<usize>,
 ) -> Option<BTreeSet<usize>> {
-    defined_by(nodes, slot, blocked, |value, _, _| {
+    defined_by(nodes, slot, blocked, true, |value, _, _| {
         Some(matches!(value, Expr::Unary(UnaryOp::PopulationCount, _)))
     })
 }
@@ -98,6 +98,7 @@ fn defined_by(
     nodes: &[Node],
     slot: &impl Fn(Reg) -> Option<usize>,
     blocked: &BTreeSet<usize>,
+    evaluations_in_prefix: bool,
     classify: impl Fn(&Expr, usize, &mut usize) -> Option<bool>,
 ) -> Option<BTreeSet<usize>> {
     let mut scan = Scan {
@@ -107,7 +108,10 @@ fn defined_by(
     };
     let prefix = nodes
         .iter()
-        .take_while(|node| matches!(node, Node::Step { .. }))
+        .take_while(|node| {
+            matches!(node, Node::Step { .. })
+                || evaluations_in_prefix && matches!(node, Node::Evaluate(_))
+        })
         .count();
     let mut pending: Vec<_> = nodes
         .iter()
