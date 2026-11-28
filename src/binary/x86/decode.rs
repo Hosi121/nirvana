@@ -135,6 +135,11 @@ pub enum Operation {
         destination: Register,
         source: Operand,
     },
+    ZeroCount {
+        leading: bool,
+        destination: Register,
+        source: Operand,
+    },
     Imul {
         destination: Register,
         left: Operand,
@@ -424,6 +429,14 @@ impl Decoder<'_> {
                     0xb8 => {
                         let (destination, source, _) = self.modrm(self.width())?;
                         return Ok(Operation::PopulationCount {
+                            destination,
+                            source,
+                        });
+                    }
+                    opcode @ (0xbc | 0xbd) => {
+                        let (destination, source, _) = self.modrm(self.width())?;
+                        return Ok(Operation::ZeroCount {
+                            leading: opcode == 0xbd,
                             destination,
                             source,
                         });

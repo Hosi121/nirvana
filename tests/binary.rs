@@ -34,6 +34,8 @@ mod x86;
 mod x86_bswap;
 #[path = "binary/x86_bt.rs"]
 mod x86_bt;
+#[path = "binary/x86_counts.rs"]
+mod x86_counts;
 #[path = "binary/x86_double_shift.rs"]
 mod x86_double_shift;
 #[path = "binary/x86_movbe.rs"]
@@ -42,8 +44,6 @@ mod x86_movbe;
 mod x86_movs;
 #[path = "binary/x86_mul.rs"]
 mod x86_mul;
-#[path = "binary/x86_popcnt.rs"]
-mod x86_popcnt;
 #[path = "binary/x86_rmw_fault_flags.rs"]
 mod x86_rmw_fault_flags;
 #[path = "binary/x86_rotate.rs"]

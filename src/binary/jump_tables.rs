@@ -715,6 +715,11 @@ fn discover_path(
             | Operation::PopulationCount {
                 destination,
                 source,
+            }
+            | Operation::ZeroCount {
+                destination,
+                source,
+                ..
             } => register(destination) && operand(source),
             Operation::Lea {
                 destination,

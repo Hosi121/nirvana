@@ -176,6 +176,7 @@ fn flag_effect(operation: Operation) -> (u8, u8, u8) {
         // BT/BTS/BTR/BTC define CF, preserve ZF, and leave OF/SF/PF undefined.
         Operation::BitTest { .. } => (0, F_CF, F_OF | F_SF | F_PF),
         Operation::PopulationCount { .. } => (0, ALL, 0),
+        Operation::ZeroCount { .. } => (0, F_CF | F_ZF, F_OF | F_SF | F_PF),
         Operation::Rotate {
             destination, count, ..
         } => {
@@ -876,6 +877,24 @@ impl Lifter {
                 for flag in [CF, OF, SF, PF] {
                     self.set(flag, k(0));
                 }
+            }
+            Operation::ZeroCount {
+                leading,
+                destination,
+                source,
+            } => {
+                // Snapshot before writes, including when the memory address
+                // uses the destination register. Undefined flags stay unavailable.
+                let operation = if leading {
+                    crate::model::ir::UnaryOp::CountLeadingZeros(destination.width)
+                } else {
+                    crate::model::ir::UnaryOp::CountTrailingZeros(destination.width)
+                };
+                self.set(A, self.read(source));
+                self.set(V, Expr::unary(operation, r(A)));
+                self.write_register(destination, r(V));
+                self.set(CF, eq(r(A), k(0)));
+                self.set(ZF, eq(r(V), k(0)));
             }
             Operation::SignDividend { width } => {
                 self.write_register(
