@@ -1,0 +1,588 @@
+{
+  "schema": "nirvana-shared-projections-m3-m4-v1",
+  "milestones": [
+    "M3",
+    "M4"
+  ],
+  "goal": "Recover a shared low-bit value before C storage allocation, including implicit machine shift counts.",
+  "baseline_binary_revision": "3b201d994e17b5c450816fce7b961b1fafbea1a9",
+  "baseline_observer_revision": "59d6ebb4d3066a9081bccf939734364fcc2249b9",
+  "implementation_revision": "60edb447298c83b3a589178686ba5bc85a2f6bff",
+  "git_trees": {
+    "src": "43a9ab0cd0c32ae4a329909909ee07ad1eea324f",
+    "tests": "36be742ab1f82bf4871e04587fc0a9bb7bf64f95",
+    "examples": "223f2c833499cdceebb751e48c298c9b2a3fca18",
+    "tools": "bc9d59810a85bb2e21e5a57a1fd8df6c655c79cf"
+  },
+  "rules": [
+    "Value-number repeated unsigned low masks inside one source block; snapshot a pure expression from live source registers after its historical loads.",
+    "Make only effective shift counts explicit for projection analysis. Low six bits survive low-byte extraction, sign extension and masks containing all six bits; retain other operations, evaluation order and source instruction boundaries.",
+    "Keep every input register, RAM, first fault, PC and instruction budget at the semantic transition; only added capture registers are projected.",
+    "Reuse the existing checked load-consumer transform to combine a raw load and its projection at the original read position.",
+    "Print a direct register count without another mask only when checked SSA bit facts on the final display IR bound every reachable read below 64. Initial reads, phi joins and loop backedges participate.",
+    "Keep recognized rotates and bit-operation kernels intact; preserve existing arithmetic-plan preference."
+  ],
+  "corpora": {
+    "new6": "tools/corpora/bitsets-v1.json",
+    "old32": "tools/corpora/structure-initial-v2.json",
+    "nested2": "tools/corpora/structure-nested-v1.json",
+    "paired2": "tools/corpora/structure-two-lane-v1.json"
+  },
+  "observation": {
+    "contract": "nirvana-fixture-state4-checked-v1",
+    "stage_schema": "nirvana-evaluation-stages-v9",
+    "unique_input_profiles": 42,
+    "emission_profiles": 78,
+    "budgets": {
+      "steps": 4096,
+      "value_solver_seconds": 3
+    },
+    "observer": "Identical evaluation-module hashes before/after; the optional positive projection count was committed before baseline collection.",
+    "heldout": "Only cohort totals and identities inspected; individual content and results remain sealed."
+  },
+  "examples": [
+    {
+      "id": "bitset-set-gcc-O0",
+      "object_sha256": "6f098d8ebb25173fea2e2e309e5a8781e3c90a6ee1b87886ad1cd820272e44ff",
+      "before": {
+        "c_sha256": "1b7c795234091529f8b934a6e4c718dc20dd7ede035b56af90c2105115ba89fb",
+        "c_bytes": 5095,
+        "expression_nodes": 274,
+        "condition_expression_nodes": 0,
+        "integer_local_types": {
+          "uint64_t": 4
+        }
+      },
+      "after": {
+        "c_sha256": "d2f8c5555a75e1e89fa1f46a06fe149a813850e63637583ab400593b33e77f76",
+        "c_bytes": 5081,
+        "expression_nodes": 270,
+        "condition_expression_nodes": 0,
+        "integer_local_types": {
+          "uint64_t": 4
+        }
+      }
+    },
+    {
+      "id": "bitset-set-gcc-O2",
+      "object_sha256": "3828e64f1c7a8486de51c3ef9dce202a7dcc127676debc51af77d502fe9704c9",
+      "before": {
+        "c_sha256": "96e425fde1b1405ac02eb2021f173fd7402de6e2e99b42fbcf1cc44ba67a7bab",
+        "c_bytes": 3902,
+        "expression_nodes": 79,
+        "condition_expression_nodes": 0,
+        "integer_local_types": {
+          "uint64_t": 4
+        }
+      },
+      "after": {
+        "c_sha256": "2017c68a3af22d9179c6120f3acfd60f9626dfbafcc632efb1888b3da515d3f0",
+        "c_bytes": 3892,
+        "expression_nodes": 77,
+        "condition_expression_nodes": 0,
+        "integer_local_types": {
+          "uint64_t": 3,
+          "uint8_t": 1
+        }
+      }
+    },
+    {
+      "id": "bitset-clear-gcc-O0",
+      "object_sha256": "e10a4b554b7ca2bf29960540763136cd08a3824c9083587cbaf7d97090f50970",
+      "before": {
+        "c_sha256": "de4f2aabe0f33b78272534361658e49a7a4bfdcf24fb8d1833ced40a014972d0",
+        "c_bytes": 5128,
+        "expression_nodes": 276,
+        "condition_expression_nodes": 0,
+        "integer_local_types": {
+          "uint64_t": 4
+        }
+      },
+      "after": {
+        "c_sha256": "689aa1a64b128a18f6fd38ca153f6650d679ba718bfc974737418bca9a664492",
+        "c_bytes": 5114,
+        "expression_nodes": 272,
+        "condition_expression_nodes": 0,
+        "integer_local_types": {
+          "uint64_t": 4
+        }
+      }
+    },
+    {
+      "id": "bitset-clear-gcc-O2",
+      "object_sha256": "34577cabf6c90ba5db4c570b3fa72b0c19a2b0bc14d29590fe8b02945c743da2",
+      "before": {
+        "c_sha256": "37bd4fe926567fa310ed1fe1be45ecda48113caa8805d507c53432c9096f4a79",
+        "c_bytes": 3935,
+        "expression_nodes": 81,
+        "condition_expression_nodes": 0,
+        "integer_local_types": {
+          "uint64_t": 4
+        }
+      },
+      "after": {
+        "c_sha256": "1c5cf9d7d666fbb0a189838b2b42e18331eca7aa623a084d360e9011e2268518",
+        "c_bytes": 3925,
+        "expression_nodes": 79,
+        "condition_expression_nodes": 0,
+        "integer_local_types": {
+          "uint64_t": 3,
+          "uint8_t": 1
+        }
+      }
+    },
+    {
+      "id": "bitset-toggle-gcc-O0",
+      "object_sha256": "bf57b06e8f6361de2832f5a6684f9be17ba4aeeca03edc25e335c1453b4f0879",
+      "before": {
+        "c_sha256": "3744c759b43fcec757b9c72336b1470923f783a33b656a0b60aa1ce38c0b128f",
+        "c_bytes": 5095,
+        "expression_nodes": 274,
+        "condition_expression_nodes": 0,
+        "integer_local_types": {
+          "uint64_t": 4
+        }
+      },
+      "after": {
+        "c_sha256": "886f57a38f68d31b97b9e027c205b749c5c5fe1eed419e9efe98308c845d39b1",
+        "c_bytes": 5081,
+        "expression_nodes": 270,
+        "condition_expression_nodes": 0,
+        "integer_local_types": {
+          "uint64_t": 4
+        }
+      }
+    },
+    {
+      "id": "bitset-toggle-gcc-O2",
+      "object_sha256": "579d389f5a428747e971be69b940f365dd4fde4aeaf85deb92a0b4210e1fccbd",
+      "before": {
+        "c_sha256": "33df6876b9f8e8924e85419f2fb297a9ce9d571b25380aec785d295f737277d4",
+        "c_bytes": 3902,
+        "expression_nodes": 79,
+        "condition_expression_nodes": 0,
+        "integer_local_types": {
+          "uint64_t": 4
+        }
+      },
+      "after": {
+        "c_sha256": "1c6d8439e7a36a061dc118364a47eb880797d466b7b30d00b4dca7bbe369af24",
+        "c_bytes": 3892,
+        "expression_nodes": 77,
+        "condition_expression_nodes": 0,
+        "integer_local_types": {
+          "uint64_t": 3,
+          "uint8_t": 1
+        }
+      }
+    }
+  ],
+  "source_comparison": {
+    "source": "tests/fixtures/bitsets/set.c",
+    "source_value": "uint64_t bit = state[1] & 63;",
+    "before": "uint64_t value1 = read64(input.field_8); ... 1 << (value1 & 63) ... value0 >> (value1 & 63)",
+    "after": "uint8_t value3 = read64(input.field_8) & 63; ... 1 << value3 ... value0 >> value3",
+    "meaning": "Recover the logical projected value. uint8_t is checked storage, rather than identification of the original uint64_t declaration."
+  },
+  "checked_gates": [
+    "analysis_regressions",
+    "architecture_regressions",
+    "c_footprint_regressions",
+    "loop_recovery_regressions",
+    "semantic_regressions",
+    "state_memory_regressions",
+    "state_value_counterexamples",
+    "state_value_regressions",
+    "structure_distance_regressions",
+    "structure_regressions"
+  ],
+  "all_regressions": 0,
+  "results": [
+    {
+      "group": "bits6",
+      "policy": "default",
+      "profiles": 6,
+      "gate_status": "passed",
+      "c_identity": {
+        "development_profiles": 6,
+        "development_identical_c": 0
+      },
+      "cohort_quality": {
+        "development": {
+          "before": {
+            "expression_nodes": 1063,
+            "condition_expression_nodes": 0,
+            "gotos": 0,
+            "c_bytes": 27057,
+            "locals": 27
+          },
+          "after": {
+            "expression_nodes": 1045,
+            "condition_expression_nodes": 0,
+            "gotos": 0,
+            "c_bytes": 26985,
+            "locals": 27
+          }
+        }
+      },
+      "checks": {
+        "native": 390,
+        "generated_O0": 1170,
+        "generated_O2": 1170,
+        "stage_comparisons": 64350
+      },
+      "semantic_state_pairs": {
+        "not_applied": 3,
+        "replayed": 3
+      },
+      "state_value_models": {
+        "unsupported": 6
+      },
+      "report_hashes": {
+        "before_sha256": "1a72742837b8fc48706d1e52c4e75aede1dcb221bfcdf429f27adbf82571567e",
+        "after_sha256": "f3236e957c4973827118db91e72614aa0ba373d92ef434debf3684cad58474d0"
+      }
+    },
+    {
+      "group": "pair2",
+      "policy": "default",
+      "profiles": 2,
+      "gate_status": "passed",
+      "c_identity": {
+        "development_profiles": 2,
+        "development_identical_c": 2
+      },
+      "cohort_quality": {
+        "development": {
+          "before": {
+            "expression_nodes": 551,
+            "condition_expression_nodes": 56,
+            "gotos": 1,
+            "c_bytes": 11824,
+            "locals": 17
+          },
+          "after": {
+            "expression_nodes": 551,
+            "condition_expression_nodes": 56,
+            "gotos": 1,
+            "c_bytes": 11824,
+            "locals": 17
+          }
+        }
+      },
+      "checks": {
+        "native": 130,
+        "generated_O0": 390,
+        "generated_O2": 390,
+        "stage_comparisons": 15600
+      },
+      "semantic_state_pairs": {
+        "not_applied": 2
+      },
+      "state_value_models": {
+        "unsupported": 1,
+        "unknown": 1
+      },
+      "report_hashes": {
+        "before_sha256": "98bcd3aa9457b81c31b72efd0494489e4e6bdb631a893755ea4f16ee3159ce84",
+        "after_sha256": "17afbbb7477912b3e0ca09bc7547549722ba08424391d40eab5a4082aab4a027"
+      }
+    },
+    {
+      "group": "pair2",
+      "policy": "selected",
+      "profiles": 2,
+      "gate_status": "passed",
+      "c_identity": {
+        "development_profiles": 2,
+        "development_identical_c": 2
+      },
+      "cohort_quality": {
+        "development": {
+          "before": {
+            "expression_nodes": 466,
+            "condition_expression_nodes": 45,
+            "gotos": 2,
+            "c_bytes": 11191,
+            "locals": 18
+          },
+          "after": {
+            "expression_nodes": 466,
+            "condition_expression_nodes": 45,
+            "gotos": 2,
+            "c_bytes": 11191,
+            "locals": 18
+          }
+        }
+      },
+      "checks": {
+        "native": 130,
+        "generated_O0": 390,
+        "generated_O2": 390,
+        "stage_comparisons": 15600
+      },
+      "semantic_state_pairs": {
+        "not_applied": 2
+      },
+      "state_value_models": {
+        "unsupported": 2
+      },
+      "report_hashes": {
+        "before_sha256": "2fca7662b70b428f22d783176d027ca502048cd309048e1a1f63251bde598a76",
+        "after_sha256": "261d89673d71231f55320e667596d1e34f4c14ce3d4e1b1914737b7b30b8fec6"
+      }
+    },
+    {
+      "group": "nested2",
+      "policy": "default",
+      "profiles": 2,
+      "gate_status": "passed",
+      "c_identity": {
+        "development_profiles": 2,
+        "development_identical_c": 2
+      },
+      "cohort_quality": {
+        "development": {
+          "before": {
+            "expression_nodes": 666,
+            "condition_expression_nodes": 82,
+            "gotos": 18,
+            "c_bytes": 12024,
+            "locals": 16
+          },
+          "after": {
+            "expression_nodes": 666,
+            "condition_expression_nodes": 82,
+            "gotos": 18,
+            "c_bytes": 12024,
+            "locals": 16
+          }
+        }
+      },
+      "checks": {
+        "native": 130,
+        "generated_O0": 390,
+        "generated_O2": 390,
+        "stage_comparisons": 15600
+      },
+      "semantic_state_pairs": {
+        "not_applied": 2
+      },
+      "state_value_models": {
+        "unknown": 1,
+        "unsupported": 1
+      },
+      "report_hashes": {
+        "before_sha256": "7615d90e03791ea934fe0c658e1649c43533391fef757c4a592eb29f85e11366",
+        "after_sha256": "ce02f518fdb864d08f45c82858c3307ab865b469cb4430a239e497403db00898"
+      }
+    },
+    {
+      "group": "nested2",
+      "policy": "selected",
+      "profiles": 2,
+      "gate_status": "passed",
+      "c_identity": {
+        "development_profiles": 2,
+        "development_identical_c": 2
+      },
+      "cohort_quality": {
+        "development": {
+          "before": {
+            "expression_nodes": 487,
+            "condition_expression_nodes": 45,
+            "gotos": 4,
+            "c_bytes": 11213,
+            "locals": 16
+          },
+          "after": {
+            "expression_nodes": 487,
+            "condition_expression_nodes": 45,
+            "gotos": 4,
+            "c_bytes": 11213,
+            "locals": 16
+          }
+        }
+      },
+      "checks": {
+        "native": 130,
+        "generated_O0": 390,
+        "generated_O2": 390,
+        "stage_comparisons": 15600
+      },
+      "semantic_state_pairs": {
+        "not_applied": 2
+      },
+      "state_value_models": {
+        "unknown": 1,
+        "unsupported": 1
+      },
+      "report_hashes": {
+        "before_sha256": "a4ed240d95f07d27b3595d1dd95a73e11b6915b3872523d52207de60a527e607",
+        "after_sha256": "1b1d344a52a1bdfd7967bd970771283ff05041c3338c6200b8ef0b6935bea83c"
+      }
+    },
+    {
+      "group": "fresh32",
+      "policy": "default",
+      "profiles": 32,
+      "gate_status": "passed",
+      "c_identity": {
+        "development_profiles": 24,
+        "development_identical_c": 24,
+        "holdout_profiles": 8,
+        "holdout_identical_c": 8
+      },
+      "cohort_quality": {
+        "development": {
+          "before": {
+            "expression_nodes": 3272,
+            "condition_expression_nodes": 375,
+            "gotos": 72,
+            "c_bytes": 102752,
+            "locals": 79
+          },
+          "after": {
+            "expression_nodes": 3272,
+            "condition_expression_nodes": 375,
+            "gotos": 72,
+            "c_bytes": 102752,
+            "locals": 79
+          }
+        },
+        "holdout": {
+          "before": {
+            "expression_nodes": 2016,
+            "condition_expression_nodes": 442,
+            "gotos": 22,
+            "c_bytes": 43286,
+            "locals": 53
+          },
+          "after": {
+            "expression_nodes": 2016,
+            "condition_expression_nodes": 442,
+            "gotos": 22,
+            "c_bytes": 43286,
+            "locals": 53
+          }
+        }
+      },
+      "checks": {
+        "native": 544,
+        "generated_O0": 1632,
+        "generated_O2": 1632,
+        "stage_comparisons": 58140
+      },
+      "semantic_state_pairs": {
+        "not_applied": 32
+      },
+      "state_value_models": {
+        "equivalent_under_model": 17,
+        "unsupported": 11,
+        "unknown": 4
+      },
+      "report_hashes": {
+        "before_sha256": "0bb97d35c9c8eb5a4e9e87753a7421fa414632dec3b863f7c5c2f084fd4dd286",
+        "after_sha256": "7f871106d8104695c4f4698fcfb4d8ebcdb471a63dfa715466f801a3e71c4334"
+      }
+    },
+    {
+      "group": "fresh32",
+      "policy": "selected",
+      "profiles": 32,
+      "gate_status": "passed",
+      "c_identity": {
+        "development_profiles": 24,
+        "development_identical_c": 24,
+        "holdout_profiles": 8,
+        "holdout_identical_c": 8
+      },
+      "cohort_quality": {
+        "development": {
+          "before": {
+            "expression_nodes": 3272,
+            "condition_expression_nodes": 375,
+            "gotos": 72,
+            "c_bytes": 102752,
+            "locals": 79
+          },
+          "after": {
+            "expression_nodes": 3272,
+            "condition_expression_nodes": 375,
+            "gotos": 72,
+            "c_bytes": 102752,
+            "locals": 79
+          }
+        },
+        "holdout": {
+          "before": {
+            "expression_nodes": 2016,
+            "condition_expression_nodes": 442,
+            "gotos": 22,
+            "c_bytes": 43286,
+            "locals": 53
+          },
+          "after": {
+            "expression_nodes": 2016,
+            "condition_expression_nodes": 442,
+            "gotos": 22,
+            "c_bytes": 43286,
+            "locals": 53
+          }
+        }
+      },
+      "checks": {
+        "native": 544,
+        "generated_O0": 1632,
+        "generated_O2": 1632,
+        "stage_comparisons": 58140
+      },
+      "semantic_state_pairs": {
+        "not_applied": 32
+      },
+      "state_value_models": {
+        "equivalent_under_model": 17,
+        "unsupported": 11,
+        "unknown": 4
+      },
+      "report_hashes": {
+        "before_sha256": "2c90889d816f94befebdd78732d91cdc82182151e63e4007aec03bae517549a1",
+        "after_sha256": "dd745a230dbc7947c7c4f169c18799ae2e3e93708e66eeb14e871e234bac9bf8"
+      }
+    }
+  ],
+  "validation": {
+    "rust_all_targets": {
+      "targets": 26,
+      "passed": 1752,
+      "failed": 0,
+      "ignored": 99
+    },
+    "clippy": "all targets, warnings denied",
+    "format": "cargo fmt --check",
+    "negative_controls": [
+      "Changed capture, guard access/alignment, shift operand, load width and effect order reject.",
+      "Raw reloads, overwritten values, holed masks and unrelated scalar uses retain distinct values.",
+      "Existing rotate helpers survive shared-count captures elsewhere in the block."
+    ]
+  },
+  "limitations": [
+    "Projection captures are block-local; existing arithmetic recovery takes preference in mixed functions.",
+    "The six bitset C value models remain unsupported; concrete native/IR/UBSan-C and retained source-state checks are reported separately.",
+    "Generic value names remain; original variable names and source types require additional inference.",
+    "The existing optional Python range SMT test has a recorded 20-second timeout; no complete Python-suite pass is claimed."
+  ],
+  "reproduction": {
+    "build": "python3 tools/dev.py cargo build --bin nirvana --example evaluation_probe",
+    "evaluation": "python3 tools/dev.py run -- python3 tools/evaluate_structure.py --cases tools/corpora/bitsets-v1.json --decompiler target/debug/nirvana --clang target/toolchains/bin/clang-18 --compiler gcc=cc --optimization O0 --optimization O2 --c-compiler cc --semantic-cases 65 --semantic-inputs tools/corpora/bitsets-v1.inputs.txt --semantic-steps 4096 --semantic-seed 7956016069493023024 --semantic-probe target/debug/examples/evaluation_probe --c-footprint --state-memory-sites --measure-rss --state-values --value-solver target/toolchains/z3-toolchain/bin/z3 --value-seconds 3 --out {out}",
+    "baseline": "Build binary/probe at baseline_binary_revision, then use the unchanged observer files from baseline_observer_revision; keep tool identities distinct.",
+    "comparison": "Replay reports with tools/evaluation/reports.py under the same input hashes and contracts."
+  },
+  "local_evidence": {
+    "directory": "target/checkpoints/shared-projections-v1",
+    "before_tools_sha256": "2f28a2f3c64c15ffb4b8bf8047857b44d0d2a701e56b7a00c59d652a5694da51",
+    "after_tools_sha256": "001f9247b215dd8cc3c0ff4bab85ea086333c8c2e7888f8bb550452724981f86",
+    "review": "target/checkpoints/shared-projections-v1/review",
+    "retention": "Lossless per-file hashed cold archives after comparison; no extra debug binary copies."
+  }
+}

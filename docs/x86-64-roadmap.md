@@ -101,7 +101,7 @@ manifestにはNirvana・compiler・solverの版、CPU機能、全フラグ、bin
 
 [M3のword更新](../tools/corpora/word-counter-v1.m3.json)は、走査カウンタの寿命をキー生成から分離した。O2の局所変数は1個増え、用途を示す`counter`が独立する。役割の推論を元変数の同定と分け、保存先の割当ては従来の検査を通す。
 
-M5の[ビット集合corpus](../tools/corpora/bitsets-v1.m5.json)は、GCC O2のBTS/BTR/BTCを通常のIR・C経路へ通し、固定6構成を3/6→6/6へ広げた。次のM3/M4では、繰り返す下位ビットの射影を共有する値として回復し、bit位置を表す変数と式の重複を評価する。
+M5の[ビット集合corpus](../tools/corpora/bitsets-v1.m5.json)は、GCC O2のBTS/BTR/BTCを通常のIR・C経路へ通し、固定6構成を3/6→6/6へ広げた。[M3/M4の共有値回復](../tools/corpora/shared-projections-v1.m3-m4.json)では、暗黙のシフト回数を含む下位bitの射影を一度保存し、Cのbit位置変数へ結んだ。O2の例は局所変数4個を保ち、式node数79→77となった。既存36構成は両出力方針でC本文を維持し、元変数の名前や型の同定は次の回復対象として残る。
 
 語幅付きの商・剰余をCの演算へ結び、SSAの保存範囲を検査してsigned局所変数を選べるようになった。式の整理は認識済みの意味演算を保持する描画段階へ置き、追加整数例の式node数はGCCで103→92、Clangで99→96となった。
 

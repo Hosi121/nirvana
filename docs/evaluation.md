@@ -75,6 +75,8 @@ NIRVANA_MODULE_PROBE="$PWD/target/debug/examples/evaluation_probe" \
 
 意味IRの入力・出力dumpとhash、捕捉数・置換数、観測件数を保持します。`architecture_execution`は各段階の状態を要求した全構成から集計し、未適用・未実行も残します。比較器は保存データを再検査し、通過していた段階の脱落を回帰、prefix予算の変更を比較条件の変更として扱います。従来の段階形式v1/v2も読み取れます。
 
+下位bitの共有値を捕捉した場合は、正の`projections`件数も記録します。入力・商・剰余・射影の捕捉数の合計を追加レジスタ数へ結び、射影だけの計画も同じ全状態の契約で比較します。既存の算術計画は従来の件数形式を保ちます。
+
 `state_pairs`は、各ケース・予算・初期値で比較した全状態をJSON Linesへ保存します。再検査器はレジスタ・全RAM・返り値/fault・PC・traceを比較し、件数・順序・幅・初期状態を確認します。nativeの入力ベクトルが全件ある場合は、初期RAMも共通の512-byte profileへ結び、`input_binding: native-vectors`と記録します。それ以外は`stage-profile`です。記録量は1行4 MiB・1構成128 MiBを上限とし、上限到達は未判定となります。以前の件数だけの報告は`metadata_only`として区別し、保存済み状態の検査が脱落した比較を回帰に含めます。これらは記録した入力・予算での具体比較です。
 
 `encoding: register-rle-u64-v1`を持つ記録は、各snapshotの`registers`をdense配列か`{"rle":[[個数,値],...]}`で保存し、短い表現を選びます。元IRのレジスタ数を使って展開前に個数と論理バイト数を検査し、上記の容量上限を物理・復元後の両方へ適用します。`sha256`は保存ファイル、`decoded_sha256`は従来のdense JSON Linesへ戻した正確なバイト列、`decoded_bytes`はその長さです。RAM・fault・PC・traceなどのバイト列はそのまま保持します。encodingの宣言がない旧記録はdense形式として再検査し、未知のencodingや宣言のないRLEを拒否します。
