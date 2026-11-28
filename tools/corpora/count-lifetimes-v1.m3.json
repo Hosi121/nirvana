@@ -293,5 +293,102 @@
     "clippy_all_targets": "passed",
     "scope": "Targeted validation for the new tests. Production implementation remains3d14fde; this trial does not establish universal equivalence or completion ofM3."
   },
-  "next_design_question": "Carry immutable expression-value origins through materialization into source-cell bindings, then propose count-result lifetimes without assigning their bounds to aliasable reloads. Compare that narrower proposal under the same candidate-selection and execution gates."
+  "next_design_question": "Carry immutable expression-value origins through materialization into source-cell bindings, then propose count-result lifetimes without assigning their bounds to aliasable reloads. Compare that narrower proposal under the same candidate-selection and execution gates.",
+  "ablation": {
+    "candidate_revision": "cf623d6290254cf7b5b3c47a18d62e23fa8f5f96",
+    "candidate_ref": "experiment/count-name-prefix-20261129",
+    "change": "Permit straight-line Evaluate nodes before count initialization during final naming; retain the baseline source-lineage hints and allocation.",
+    "requested": 16,
+    "generated": 12,
+    "unsupported": 4,
+    "comparisons": [
+      {
+        "kind": "population",
+        "reports": {
+          "before_sha256": "47fbb330d6abee77c3c939239376780b309ce2542a249525354c3a759fdffdf9",
+          "after_sha256": "b00e51d2b3e0b8c7c618ce5ee96022cf94d46acab03b584a59dff4ed9bd474d1"
+        },
+        "counts": {
+          "native": 520,
+          "generated_O0": 1560,
+          "generated_O2": 1560,
+          "stage_comparisons": 85800
+        },
+        "identities": {
+          "development_profiles": 8,
+          "development_identical_objects": 8,
+          "development_generated": 8,
+          "development_identical_c": 8
+        },
+        "quality": {
+          "development": {
+            "before": {
+              "expression_nodes": 876,
+              "condition_expression_nodes": 0,
+              "gotos": 0,
+              "c_bytes": 34732,
+              "locals": 20
+            },
+            "after": {
+              "expression_nodes": 876,
+              "condition_expression_nodes": 0,
+              "gotos": 0,
+              "c_bytes": 34732,
+              "locals": 20
+            }
+          }
+        },
+        "regressions": 0
+      },
+      {
+        "kind": "software",
+        "reports": {
+          "before_sha256": "5532bf9a77c3d6884f3c5d17270e1ce16f2d7125563ad94cb66f4f33c640068c",
+          "after_sha256": "06556a4d4d55d52a077e969056ac4fcb882f5b0c2aa115bc14ab44aee40927e8"
+        },
+        "counts": {
+          "native": 260,
+          "generated_O0": 780,
+          "generated_O2": 780,
+          "stage_comparisons": 42900
+        },
+        "identities": {
+          "development_profiles": 8,
+          "development_identical_objects": 8,
+          "development_generated": 4,
+          "development_identical_c": 4
+        },
+        "quality": {
+          "development": {
+            "before": {
+              "expression_nodes": 434,
+              "condition_expression_nodes": 0,
+              "gotos": 0,
+              "c_bytes": 17446,
+              "locals": 13
+            },
+            "after": {
+              "expression_nodes": 434,
+              "condition_expression_nodes": 0,
+              "gotos": 0,
+              "c_bytes": 17446,
+              "locals": 13
+            }
+          }
+        },
+        "regressions": 0
+      }
+    ],
+    "result": "All12 generated C bodies and every regression counter remain identical to baseline. Naming-prefix relaxation alone does not reproduce either the software lifetime separation or the four hardware candidate changes. The source differences from the full trial are restricted to locals.rs and value_role.rs, isolating the added lifetime hints under this fixed naming policy.",
+    "validation": {
+      "value_role_tests": {
+        "passed": 52,
+        "failed": 0,
+        "ignored": 1
+      }
+    },
+    "scope": "Two development corpora only; this ablation does not evaluate the full78-input population or establish that name-sensitive candidate ranking never changes output.",
+    "candidate_remote": "Hosi121/nirvana:experiment/count-name-prefix-20261129"
+  },
+  "candidate_remote": "Hosi121/nirvana:experiment/count-lifetimes-20261129"
 }
