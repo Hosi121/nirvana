@@ -105,6 +105,8 @@ M5の[ビット集合corpus](../tools/corpora/bitsets-v1.m5.json)は、GCC O2の
 
 [POPCNTのcheckpoint](../tools/corpora/population-count-v1.m5.json)は、GCC/Clang O0/O2の8構成を全件Cへ通した。ビット数を数える実行IR演算と幅・flag・faultの契約を加え、既存46構成のCを維持した。
 
+続く[M3/M4のソフトウェア回復](../tools/corpora/software-population-v1.m3-m4.json)は、シフト・マスク・乗算に展開されたClangの4構成を同じ意味演算へ戻した。式node合計650→437、局所変数11→13個で、既存54入力の90通りのC本文を維持した。次は保存先の割当てを保ちながら、回復した結果へ用途を示す名前を付ける。
+
 語幅付きの商・剰余をCの演算へ結び、SSAの保存範囲を検査してsigned局所変数を選べるようになった。式の整理は認識済みの意味演算を保持する描画段階へ置き、追加整数例の式node数はGCCで103→92、Clangで99→96となった。
 
 [M1の部分チェックポイント](../tools/corpora/ir-contracts-v1.m1.json)には、選ばれたSemantic IRの実入力・計画・下ろしたIRと、保存した全状態の再検査を固定した。初回24構成と追加12構成で、生成できる32構成のC本文を保ち、既存の意味・構造・値モデルの回収率を維持した。算術例4構成の4,080組は、表示IRの入力レジスタ空間を保ったprefix比較で、初期RAMをnative入力へ対応付けて再検査できた。

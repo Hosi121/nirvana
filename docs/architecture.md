@@ -29,7 +29,7 @@ ELF / raw bytes
 | Register SSA | [定義・使用・φ](../src/dataflow/ssa.rs)による値の識別 | 各readを元IRの定義へ結び、仮想入口と全先行辺を保持する。[独立検査](../src/dataflow/ssa/verify.rs)を通した値IDを変換の根拠にする |
 | Middle IR | [不変な値ID・保存場所・評価領域・CFG](../src/model/middle_ir.rs) | 単一関数の実行IRを持ち上げ、元の式・命令・SSA対応を再構成して照合する。Loadの順序とlazyな枝、Store先の先行検査、guest命令のPC・予算を保持する |
 | MemorySSA | [メモリ世代とbyteごとの到達書込み候補](../src/dataflow/memory_ssa.rs) | may-alias・初期メモリ・未知CALLの寄与を保持する。[独立検査](../src/dataflow/memory_ssa/verify.rs)で元IRのread/commit順序・全流入辺・仮想入口・opaque効果と、候補集合の被覆を照合する。[byte tagの独立実行比較](../tests/dataflow/memory_ssa.rs)も併用する |
-| Semantic IR | [保存時点と値IDに結び付けた意味付き演算](../src/model/semantic_ir.rs) | 現在はblock内の商・剰余などを回復する。入力の保存時点、置換箇所、元の効果と制御を照合して実行IRへ下ろす。検査済みの`Lowering`に実入力・計画・出力を結び、入力の全状態と追加レジスタの射影を観測できる。関数全体の型付きIRは到達目標 |
+| Semantic IR | [保存時点と値IDに結び付けた意味付き演算](../src/model/semantic_ir.rs) | block内の商・剰余・ビット数計算を回復する。入力の保存時点、置換箇所、元の効果と制御を照合して実行IRへ下ろす。検査済みの`Lowering`に実入力・計画・出力を結び、入力の全状態と追加レジスタの射影を観測できる。関数全体の型付きIRは到達目標 |
 | Structured AST | [Step・If・Loop・脱出](../src/control_flow/structure.rs)による制御の構成 | [ASTをグラフへ戻す検査](../src/control_flow/structure_verify.rs)で元PC、代入、条件、移転先を照合する。条件の集約・移動には追加の意味検査を結ぶ |
 | C continuation graph | [保存先確定後のC断片と継続先](../src/codegen/readable/continuations.rs) | 閉じた非循環領域で、順序付きC断片と返り値の対応を検査する。同一の継続先を持つ純粋な条件を除き、重複した終了処理を共有する |
 | C | 保存先・宣言・型表記と再コンパイル可能な出力 | 単一関数は返り値・RAM・最初のfault、moduleはレジスタ・PC・予算・外部効果も比較する。現在は個別の対応検査と再コンパイル実行比較を組み合わせる |
@@ -118,6 +118,7 @@ strip入力の数値入口は、[eh_frame](../src/binary/eh_frame.rs)のFDE範�
 符号拡張は`UnaryOp::SignExtend(Width)`で入力幅を保持します。SSA・値グラフ・メモリの参照位置もこの単項演算を通じて追跡し、Cへはunsignedだけで計算するhelperとして下ろします。
 `UnaryOp::Extract { start, width }`はbitの抽出位置と幅を保持します。AL・AX・EAXと上位8-bitレジスタの読み取り、演算結果の切詰めに使い、幅推論・既知bit解析・SMT・C出力で同じゼロ拡張の意味を追います。抽出・mask・符号拡張を合成する局所還元は、operandを一度評価する順序とfaultを保ちます。除算・剰余・rotateの認識器も幅付き抽出を扱います。Load幅・定数mask・既存の射影から結果が既に範囲内と分かる場合は、その値を直接使います。
 `UnaryOp::PopulationCount`は64-bitのbit列に立つbitの数を表し、Cへは`nirvana_popcount64`として下ろします。POPCNTの16/32-bit入力は先に射影し、幅・既知bit解析は結果の0〜64を追います。数値上限には入力上限のbit長を使い、C表示ではfaultを持つoperandと、結果64をシフト回数に使う際のmaskを保持します。
+Semantic IRの[ビット数回復](../src/model/semantic_ir/population.rs)は、不変な値ID上で2・4・8-bitごとの部分和と最後の乗算・シフトを照合します。32-bitでは乗算結果をシフト前に切り詰める条件を確認し、最初のシフト前に利用できる入力を保存します。[固定比較](../tools/corpora/software-population-v1.m3-m4.json)に、式の縮小と入力保存による局所変数の増加を併記しています。
 `BinaryOp::Insert { start, width }`は左の値の指定bit範囲を右の下位bitで更新します。8/16-bitの部分レジスタ書込みに使い、上位bitの保持を演算の意味に含めます。値グラフは演算の位置・幅もキーに含め、既知bit解析と幅推論は更新部分と保持部分を追います。
 32/64bitの可変シフトは、masked countが0なら以前のCFを保ち、それ以外ではCFを定義します。リフターは入力CFの利用可能性を保持し、全countで安全に読める場合を受理します。[固定比較](../tools/corpora/x86-shift-carry-v1.m1.json)では、GCC/Clang O2/O3の追加4構成でC生成と実行比較が通り、初回24構成のC・IR・構造を維持しました。
 証明済みの商・剰余は`UDiv`・`URem`・`SDiv`・`SRem`へ下ろし、後続の幅推論と割当てでも演算の意味を保持します。これらの全域bit-vector演算は[SMT-LIBの定義](https://smt-lib.org/logics-all.shtml#QF_BV)に従い、Cではunsigned演算と明示した境界処理で実装します。

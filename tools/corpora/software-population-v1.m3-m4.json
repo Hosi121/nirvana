@@ -1,0 +1,596 @@
+{
+  "schema": "nirvana-software-population-m3-m4-v1",
+  "milestones": [
+    "M3",
+    "M4"
+  ],
+  "goal": "Recover compiler-expanded shift, mask and multiply bit sums as a single population-count operation before C storage planning.",
+  "baseline_binary_revision": "0b41421824554c6753dc68453ca309ef10dec719",
+  "observer_revision": "43f0d0091ba62aa01febf9261cb4cbf1c39906e4",
+  "corpus_revision": "dedf9c57cb7a1bc81d817a42e7abfa1c943b3091",
+  "implementation_revision": "7dc13cc6c1cfdb36c953436b8fa6d8498b44cb26",
+  "quota_correction_revision": "37e3a222b85a9c64bccd04133930799cf87ae756",
+  "candidate_revision": "43f0d0091ba62aa01febf9261cb4cbf1c39906e4",
+  "git_trees": {
+    "src": "e15e9cb6c0be5f9fb2abbde8ff0da939ea053920",
+    "tests": "b6556c88d63cc9a11b0eada9526cfd3522e2ddc2",
+    "examples": "8592f1f63c41891178526087ccef49bd39a72310",
+    "tools": "1a463e245b06cd5a02888807dac331eeda7cec26"
+  },
+  "corpus": "tools/corpora/software-population-v1.json",
+  "input_flags": [
+    "-mno-popcnt",
+    "-fno-stack-protector"
+  ],
+  "inputs": {
+    "path": "tools/corpora/population-count-v1.inputs.txt",
+    "sha256": "93c15d1f9ca65cb618eb0576f6f42465bce49075bcdebd0becaf3db6cadc1dea",
+    "cases": 65
+  },
+  "contract": {
+    "model": "nirvana-fixture-state4-checked-v1",
+    "steps": 4096,
+    "value_solver_seconds": 3,
+    "word_widths": [
+      32,
+      64
+    ],
+    "recognition": "Immutable ValueGraph IDs and bounded packed-lane equations; original physical register names do not identify the pattern.",
+    "lowering": "Capture an available representative before the first shift. Preserve original public registers, effects, PC, fault, trace and guest budgets; project only newly allocated captures.",
+    "word_product": "The 32-bit product must be clipped before the final shift, independently of any outer result projection."
+  },
+  "result": {
+    "new_profiles": 8,
+    "before_status": {
+      "measured": 4,
+      "unsupported": 4
+    },
+    "after_status": {
+      "unsupported": 4,
+      "measured": 4
+    },
+    "native_ir_c": {
+      "native": 260,
+      "generated_O0": 780,
+      "generated_O2": 780,
+      "stage_comparisons": 42900
+    },
+    "architecture": {
+      "not_run": 4,
+      "passed": 4
+    },
+    "quality": {
+      "before": {
+        "expression_nodes": 650,
+        "condition_expression_nodes": 0,
+        "gotos": 0,
+        "c_bytes": 18278,
+        "locals": 11
+      },
+      "after": {
+        "expression_nodes": 437,
+        "condition_expression_nodes": 0,
+        "gotos": 0,
+        "c_bytes": 17455,
+        "locals": 13
+      }
+    },
+    "c_value_models": {
+      "unavailable": 4,
+      "unsupported": 4
+    },
+    "adoption": "All4 Clang profiles shorten their generated expressions and contain one population-count call. Existing54 inputs retain all90 C bodies; GCC4 unresolved __popcountdi2 calls remain unsupported."
+  },
+  "regression_profile": {
+    "unique_inputs": 62,
+    "emissions": 98,
+    "old_identities": {
+      "development_profiles": 74,
+      "development_identical_objects": 74,
+      "development_identical_c": 74,
+      "holdout_profiles": 16,
+      "holdout_identical_objects": 16,
+      "holdout_identical_c": 16
+    },
+    "all_counts": {
+      "native": 2846,
+      "generated_O0": 8538,
+      "generated_O2": 8538,
+      "stage_comparisons": 380910
+    },
+    "observer": "Before and after recollected with the same observer43f0d00, compiler flags, object hashes, fixed vectors and limits.",
+    "heldout": "Only aggregate cohort results and identities inspected."
+  },
+  "examples": [
+    {
+      "id": "population-clang18-O0",
+      "object_sha256": "7ba58bb31019563e131f234dba769787c3e900c6e09c45ce6aff1719280d1343",
+      "c_sha256": "3ef91c58720a24134184781155f62d8a8ebd3e733835f386e8ceefd166e454b0",
+      "before": {
+        "id": "population-clang18-O0",
+        "object_sha256": "7ba58bb31019563e131f234dba769787c3e900c6e09c45ce6aff1719280d1343",
+        "c_sha256": "2cc59e4362cb6b184b7c317b52d18d04a8cc4002b8b18a8cc595bb3a3a306f1e",
+        "expression_nodes": 208
+      },
+      "after": {
+        "expression_nodes": 160,
+        "population_calls": 1,
+        "locals": 4,
+        "semantic": {
+          "model": "selected-semantic-input-state-v1",
+          "source_registers": 235,
+          "lowered_registers": 237,
+          "fresh_initializers": [
+            0,
+            18446744073709551615
+          ],
+          "inputs": 1,
+          "divisions": 0,
+          "remainders": 0,
+          "replaced_subtrees": 3,
+          "population_counts": 1,
+          "input_ir": "selected-semantic-input.ir.txt",
+          "lowered_ir": "selected-semantic-lowered.ir.txt",
+          "state_pairs": {
+            "model": "selected-semantic-state-pairs-v1",
+            "file": "selected-semantic-states.jsonl",
+            "sha256": "b2053f32be1fffdf3eaa7a34af3b248b10a8e998120391445f7aca3f49c7dea6",
+            "encoding": "register-rle-u64-v1",
+            "decoded_bytes": 40325808,
+            "decoded_sha256": "b453cc376c512e932de651b7ea3cb0a572c6c5036ddd7aca09108bace1b8dbb3",
+            "rows": 3900,
+            "mismatches": 0,
+            "input_binding": "native-vectors"
+          },
+          "input_ir_sha256": "25dbd727d832b0db08c00f9602f3fde47e7dcb0777d46364fce2b7c972aab66f",
+          "lowered_ir_sha256": "e1985b5e601a26598ba7acf0f8169ca0d4090042226a26ce298fda8b7137e93c"
+        },
+        "observations": 3900
+      }
+    },
+    {
+      "id": "population-clang18-O2",
+      "object_sha256": "963fe462f4aea947b79b922e60f7a19a51960a7ae3cebcbce803d02056009edd",
+      "c_sha256": "def01319e2bb513931f38ecbf524138599ef36303e13e944fc8bcd681290663e",
+      "before": {
+        "id": "population-clang18-O2",
+        "object_sha256": "963fe462f4aea947b79b922e60f7a19a51960a7ae3cebcbce803d02056009edd",
+        "c_sha256": "02eb2ba2a66d8021c12e91e00b72fa4750e4f9da9984b484eeda4d5e920fb689",
+        "expression_nodes": 109
+      },
+      "after": {
+        "expression_nodes": 61,
+        "population_calls": 1,
+        "locals": 2,
+        "semantic": {
+          "model": "selected-semantic-input-state-v1",
+          "source_registers": 210,
+          "lowered_registers": 212,
+          "fresh_initializers": [
+            0,
+            18446744073709551615
+          ],
+          "inputs": 1,
+          "divisions": 0,
+          "remainders": 0,
+          "replaced_subtrees": 4,
+          "population_counts": 1,
+          "input_ir": "selected-semantic-input.ir.txt",
+          "lowered_ir": "selected-semantic-lowered.ir.txt",
+          "state_pairs": {
+            "model": "selected-semantic-state-pairs-v1",
+            "file": "selected-semantic-states.jsonl",
+            "sha256": "8428f759e5a0d4772aa3bbeb21f2a05ad4dffae78627ab099440cca922baeeae",
+            "encoding": "register-rle-u64-v1",
+            "decoded_bytes": 38045522,
+            "decoded_sha256": "ce35a3e6bcdff086af5d9998b0f5f68abb8330458aa3b81bd2e85b6b58084e4c",
+            "rows": 3900,
+            "mismatches": 0,
+            "input_binding": "native-vectors"
+          },
+          "input_ir_sha256": "5f165ea5341f7d2b3009128f0dc7bd937d49d40bf50345a7328daf1d4a065492",
+          "lowered_ir_sha256": "89ed716746cf794591facb540e29f38461afdcfa45ea46bde5368c819e19e0a8"
+        },
+        "observations": 3900
+      }
+    },
+    {
+      "id": "population-word-clang18-O0",
+      "object_sha256": "284b93bc8e43ab8507a3d4c44fc61ea8d045e56a5164c20f2ec68082e9055abe",
+      "c_sha256": "73243cfb92ec511463cd12efcd85f260e21d7adebe73f5750527cf6689129910",
+      "before": {
+        "id": "population-word-clang18-O0",
+        "object_sha256": "284b93bc8e43ab8507a3d4c44fc61ea8d045e56a5164c20f2ec68082e9055abe",
+        "c_sha256": "aac06e3d6823b1e0238a04b5d6c70bcc1c2defd547b536e38f664a322e8c53f0",
+        "expression_nodes": 220
+      },
+      "after": {
+        "expression_nodes": 158,
+        "population_calls": 1,
+        "locals": 4,
+        "semantic": {
+          "model": "selected-semantic-input-state-v1",
+          "source_registers": 230,
+          "lowered_registers": 232,
+          "fresh_initializers": [
+            0,
+            18446744073709551615
+          ],
+          "inputs": 1,
+          "divisions": 0,
+          "remainders": 0,
+          "replaced_subtrees": 3,
+          "population_counts": 1,
+          "input_ir": "selected-semantic-input.ir.txt",
+          "lowered_ir": "selected-semantic-lowered.ir.txt",
+          "state_pairs": {
+            "model": "selected-semantic-state-pairs-v1",
+            "file": "selected-semantic-states.jsonl",
+            "sha256": "90aab35cfe2055bc802079c2645514131575ad9350baaed37a5a930547ee1fd2",
+            "encoding": "register-rle-u64-v1",
+            "decoded_bytes": 39795552,
+            "decoded_sha256": "15f00e85931dfaafeedd9aa61824a0c4037753faecc434bd12fd3ce5867d3507",
+            "rows": 3900,
+            "mismatches": 0,
+            "input_binding": "native-vectors"
+          },
+          "input_ir_sha256": "82a14801efcd5353324bd449e33f5a77f339df8a0aa0a3f9ab009d8021c8e358",
+          "lowered_ir_sha256": "f925bdd69904fe41d260f710550c77afdea95906388b4776b10b80be19784bb3"
+        },
+        "observations": 3900
+      }
+    },
+    {
+      "id": "population-word-clang18-O2",
+      "object_sha256": "1f26e37d1d76ad2ce1d7374c352d4b4041d5bd4c4085f7112e151ab8f337140d",
+      "c_sha256": "dfff754b9fb5348643da2f842c641fcca80c591a1a82412963bf75c5484647f6",
+      "before": {
+        "id": "population-word-clang18-O2",
+        "object_sha256": "1f26e37d1d76ad2ce1d7374c352d4b4041d5bd4c4085f7112e151ab8f337140d",
+        "c_sha256": "e906c456694b7871a76b64cfebe6f30d25cd3b3cd60381025e1cbfbab5dd3535",
+        "expression_nodes": 113
+      },
+      "after": {
+        "expression_nodes": 58,
+        "population_calls": 1,
+        "locals": 3,
+        "semantic": {
+          "model": "selected-semantic-input-state-v1",
+          "source_registers": 202,
+          "lowered_registers": 204,
+          "fresh_initializers": [
+            0,
+            18446744073709551615
+          ],
+          "inputs": 1,
+          "divisions": 0,
+          "remainders": 0,
+          "replaced_subtrees": 4,
+          "population_counts": 1,
+          "input_ir": "selected-semantic-input.ir.txt",
+          "lowered_ir": "selected-semantic-lowered.ir.txt",
+          "state_pairs": {
+            "model": "selected-semantic-state-pairs-v1",
+            "file": "selected-semantic-states.jsonl",
+            "sha256": "968282ccb4030f030453c570cb9688ccff2ab0f9a17ef6ed6f4b17faad135f16",
+            "encoding": "register-rle-u64-v1",
+            "decoded_bytes": 37209006,
+            "decoded_sha256": "e55eaea5dd885ab9f79b7a1e389d2f8a33ca41355290f02d4a742a6a3939e227",
+            "rows": 3900,
+            "mismatches": 0,
+            "input_binding": "native-vectors"
+          },
+          "input_ir_sha256": "877689875e7d6c09ea5c5bcf850d26d0bc978f98fb00cc6e2233cf2b0ebcfc93",
+          "lowered_ir_sha256": "33a27ffbdd15a6af881a0ee19d7d7bb7733488882eb7228f08b246af115da227"
+        },
+        "observations": 3900
+      }
+    }
+  ],
+  "comparisons": [
+    {
+      "kind": "software8",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "1aaaa60c94acb2264c34003d1fd3d476c6746efbb57421b40631dc6d5c347921",
+        "after_sha256": "09943ff15e33d72840a8eab76a8acaefd992649995500b731ad4ff515a619b0d"
+      },
+      "identities": {
+        "development_profiles": 8,
+        "development_identical_objects": 8,
+        "development_identical_c": 0
+      },
+      "counts": {
+        "native": 260,
+        "generated_O0": 780,
+        "generated_O2": 780,
+        "stage_comparisons": 42900
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "not_run": 4,
+        "passed": 4
+      }
+    },
+    {
+      "kind": "population8",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "c809ae0b12d97fda61258eb024a005b1135c3e6be9871b8ad757227243dd0b72",
+        "after_sha256": "f8d60ac6685b7d335dec5c6d0c4f77380fea41c6832149fbfbc3328895adcec6"
+      },
+      "identities": {
+        "development_profiles": 8,
+        "development_identical_objects": 8,
+        "development_identical_c": 8
+      },
+      "counts": {
+        "native": 520,
+        "generated_O0": 1560,
+        "generated_O2": 1560,
+        "stage_comparisons": 85800
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "passed": 8
+      }
+    },
+    {
+      "kind": "sse4",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "740135ca222527b7bd4517f8696a482b8ce124e62564e892904ea13585582bc7",
+        "after_sha256": "48cc6df058802404bf4e5923c7970ae8e88dc374d930f6962dbd2f2d009fddab"
+      },
+      "identities": {
+        "development_profiles": 4,
+        "development_identical_objects": 4,
+        "development_identical_c": 4
+      },
+      "counts": {
+        "native": 68,
+        "generated_O0": 204,
+        "generated_O2": 204,
+        "stage_comparisons": 9180
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "inconclusive": 1,
+        "passed": 3
+      }
+    },
+    {
+      "kind": "bits6",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "c0ae97de31b5bde30f0a8e2fbb6105115b544bc45537e25ab8840d2097cfd557",
+        "after_sha256": "54e91e4debf3f67cf6d85e291f95c0c48a58e2949b1994e7ccfcc0e0eaf43ef6"
+      },
+      "identities": {
+        "development_profiles": 6,
+        "development_identical_objects": 6,
+        "development_identical_c": 6
+      },
+      "counts": {
+        "native": 390,
+        "generated_O0": 1170,
+        "generated_O2": 1170,
+        "stage_comparisons": 64350
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "passed": 6
+      }
+    },
+    {
+      "kind": "pair2",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "e93bcb7f517566563bc59c18ebbb9d41c860ed4562794f1e88f84bc86d1c6d17",
+        "after_sha256": "40870bbb92906f83aede14751c1cf93e4d4580bb66f4c168e39bbfb822274bc8"
+      },
+      "identities": {
+        "development_profiles": 2,
+        "development_identical_objects": 2,
+        "development_identical_c": 2
+      },
+      "counts": {
+        "native": 130,
+        "generated_O0": 390,
+        "generated_O2": 390,
+        "stage_comparisons": 15600
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "passed": 2
+      }
+    },
+    {
+      "kind": "pair2",
+      "mode": "selected",
+      "reports": {
+        "before_sha256": "99ccb7e3903c06a82c2ffbd498bdabad0056561e9b198fecad1a18f6ac58ede4",
+        "after_sha256": "ee690f49ca4546bf8c107a0f8bed26d678f3a0d2324ccfeccd70fb4ae837ff26"
+      },
+      "identities": {
+        "development_profiles": 2,
+        "development_identical_objects": 2,
+        "development_identical_c": 2
+      },
+      "counts": {
+        "native": 130,
+        "generated_O0": 390,
+        "generated_O2": 390,
+        "stage_comparisons": 15600
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "passed": 2
+      }
+    },
+    {
+      "kind": "nested2",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "70117c73ec5a37a7e14136557e5525ea623048adb9ed1f84dfd9000df9a895fe",
+        "after_sha256": "5ceb8635af766b5335c0237291d876c11801a92d8e3d78b39bc1b125ca8a8548"
+      },
+      "identities": {
+        "development_profiles": 2,
+        "development_identical_objects": 2,
+        "development_identical_c": 2
+      },
+      "counts": {
+        "native": 130,
+        "generated_O0": 390,
+        "generated_O2": 390,
+        "stage_comparisons": 15600
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "passed": 2
+      }
+    },
+    {
+      "kind": "nested2",
+      "mode": "selected",
+      "reports": {
+        "before_sha256": "3029a5293b692444544341a079d0dd407da4de39195c9b6e12dd9aaa590c5309",
+        "after_sha256": "381492fa85a47909255061f2c74e3f9d9e18dc9bae7a81aadf21647a8f3e3902"
+      },
+      "identities": {
+        "development_profiles": 2,
+        "development_identical_objects": 2,
+        "development_identical_c": 2
+      },
+      "counts": {
+        "native": 130,
+        "generated_O0": 390,
+        "generated_O2": 390,
+        "stage_comparisons": 15600
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "passed": 2
+      }
+    },
+    {
+      "kind": "fresh32",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "8744ef999d2bed2515775b55d211786dfedb157b955e759850ffbfb9ec77aacb",
+        "after_sha256": "4184648ba1a342ea870c20de60e3e9819635b92535cd72853b2af29618a2ed5c"
+      },
+      "identities": {
+        "development_profiles": 24,
+        "development_identical_objects": 24,
+        "development_identical_c": 24,
+        "holdout_profiles": 8,
+        "holdout_identical_objects": 8,
+        "holdout_identical_c": 8
+      },
+      "counts": {
+        "native": 544,
+        "generated_O0": 1632,
+        "generated_O2": 1632,
+        "stage_comparisons": 58140
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "passed": 32
+      }
+    },
+    {
+      "kind": "fresh32",
+      "mode": "selected",
+      "reports": {
+        "before_sha256": "75b730448880adb6706640ee9dae09ae6d5d4d1c124e3ccc6c8b97fe639ca369",
+        "after_sha256": "3a5412e5a02105b2909f7ed6f62d9682ed5a4dd2ca4f6c7100fcbdd12d73b385"
+      },
+      "identities": {
+        "development_profiles": 24,
+        "development_identical_objects": 24,
+        "development_identical_c": 24,
+        "holdout_profiles": 8,
+        "holdout_identical_objects": 8,
+        "holdout_identical_c": 8
+      },
+      "counts": {
+        "native": 544,
+        "generated_O0": 1632,
+        "generated_O2": 1632,
+        "stage_comparisons": 58140
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "passed": 32
+      }
+    }
+  ],
+  "validation": {
+    "rust_all_targets": {
+      "targets": 26,
+      "passed": 1763,
+      "failed": 0,
+      "ignored": 101
+    },
+    "semantic_ir": "20 passed, 1 ignored; includes overwritten historical word versions, width/mask rejection and all-prefix public-state projection.",
+    "smt": "Actual Rust verifier: both32/64-bit equations proved under pure-u64-v1, and three mask/width mutants produced replayed counterexamples.",
+    "probe": "23 passed, 1 ignored; completed runs charge actual guest steps while admission reserves worst-case work. Errors charge the complete reservation.",
+    "python": "Stage observer17, reports14, pairs4, state-memory10 targeted tests passed.",
+    "clippy_all_targets": "passed with warnings denied",
+    "format": "passed"
+  },
+  "rejected_observations": [
+    {
+      "phase": "dirty prototype before quota correction",
+      "result": "C/native checks passed but two O0 selected-semantic checks exhausted the unchanged8M work quota at3678/3900 rows.",
+      "correction": "Reserve worst-case work before each run and charge completed actual trace lengths afterward; no quota increase.",
+      "revision": "37e3a222b85a9c64bccd04133930799cf87ae756"
+    },
+    {
+      "phase": "first clean candidate under observere1e5944",
+      "result": "All4 semantic checks passed3900 rows each; two O2 memory-site rows became partial because the generated scalar helper was unclassified. Static sites, widths and unresolved counts were identical.",
+      "correction": "Register the exact uint64_t(uint64_t) generated helper ABI, retaining traversal of nested argument memory sites. Wrong width/arity/variadic declarations stay unclassified. Recollect both sides under one observer.",
+      "revision": "43f0d0091ba62aa01febf9261cb4cbf1c39906e4",
+      "evidence": {
+        "observer_revision": "e1e5944",
+        "candidate_revision": "37e3a22",
+        "report_sha256": "4983d6993dcd2f3cb565874c50066841517194c7e57744a55fb6aca17244955f",
+        "status": {
+          "unsupported": 4,
+          "measured": 4
+        },
+        "architecture": {
+          "not_run": 4,
+          "passed": 4
+        },
+        "gate": {
+          "state_memory_regressions": 2
+        },
+        "diagnosis": "All static sites and unresolved counts were retained. The newly emitted fixed integer helper was unclassified, changing generated O2 site status from measured to partial. Register the exact generated scalar ABI and recollect both phases under one observer."
+      }
+    }
+  ],
+  "limits": [
+    "GCC profiles call unresolved __popcountdi2; recovery here covers the in-function multiply-based32/64-bit equations.",
+    "Source builtin and generated helper C value models remain unsupported. Concrete native/IR/C comparisons are separate from the universal expression-model proofs.",
+    "Role-based names and recovery of original source variable types remain subsequent M4/M3 work.",
+    "The existing SSE profile retains the GCC O0 BST unsigned-bounds inconclusive.",
+    "The pre-existing Python state-value range full-suite solver timeout remains open; this checkpoint reports targeted Python checks."
+  ],
+  "references": [
+    {
+      "title": "LLVM18 TargetLowering::expandCTPOP",
+      "url": "https://github.com/llvm/llvm-project/blob/llvmorg-18.1.8/llvm/lib/CodeGen/SelectionDAG/TargetLowering.cpp#L7964"
+    }
+  ],
+  "local_evidence": {
+    "root": "target/checkpoints/software-population-v1",
+    "comparison_sha256": "6206aad6507662a8c09ec73237e6553e38e11e94666b111a42fed005c7cdec74",
+    "before_tools_sha256": "fc3e823f4694fad7e78baede73b80e9a350e2411f0f334c3f59f86ce79baae19",
+    "after_tools_sha256": "ba71a8f46337b84f5039de47d48614e56f26e6f5d50c44ea9fc3dbab5188fb9b",
+    "review_c": "target/checkpoints/software-population-v1/review",
+    "cold_archive_policy": "Per-file SHA verification before removing raw reports; review C, logs and hashes remain."
+  }
+}
