@@ -1,0 +1,544 @@
+{
+  "schema": "nirvana-register-bitsets-m5-v1",
+  "milestone": "M5",
+  "goal": "Recover compiler-generated unsigned bitset set/clear/toggle code through ordinary x86-64 IR and readable C.",
+  "baseline_revision": "ef3edc236a03673fd15e4a4d36bd46cdc7867b26",
+  "implementation_revision": "3b201d994e17b5c450816fce7b961b1fafbea1a9",
+  "git_trees": {
+    "src": "f09d25784df274e9e1bfd00dc7a1d269f4425407",
+    "tests": "f835918a964bfddb3bac30f285265fce9f802923",
+    "examples": "e9b00c750f26d4a585f48dc7ccc0d3dc851dc496",
+    "tools": "29db8d078367cf9b8eb49f8983126cf36fae877d"
+  },
+  "corpus": "tools/corpora/bitsets-v1.json",
+  "inputs": "tools/corpora/bitsets-v1.inputs.txt",
+  "input_sha256": "1086968e51ce9b0230a6341ae7388f1ac05ecd2741cc475af5c53731d651a60b",
+  "results": {
+    "before_supported": 3,
+    "after_supported": 6,
+    "requested": 6,
+    "cases": [
+      {
+        "id": "bitset-set-gcc-O0",
+        "object_sha256": "6f098d8ebb25173fea2e2e309e5a8781e3c90a6ee1b87886ad1cd820272e44ff",
+        "before": {
+          "status": "measured",
+          "error": null
+        },
+        "after": {
+          "status": "measured",
+          "readable_sha256": "1b7c795234091529f8b934a6e4c718dc20dd7ede035b56af90c2105115ba89fb",
+          "semantic_status": "passed",
+          "distance": {
+            "metric": "nirvana-control-topology-v1",
+            "status": "exact",
+            "lower_bound": 0,
+            "upper_bound": 0,
+            "reason": "partition_lower_bound",
+            "mapping": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                1
+              ],
+              [
+                2,
+                2
+              ]
+            ],
+            "search_states": 0,
+            "wall_seconds": 9.989199679694138e-05
+          },
+          "c_footprint": {
+            "expression_nodes": 274,
+            "condition_expression_nodes": 0
+          }
+        }
+      },
+      {
+        "id": "bitset-set-gcc-O2",
+        "object_sha256": "3828e64f1c7a8486de51c3ef9dce202a7dcc127676debc51af77d502fe9704c9",
+        "before": {
+          "status": "unsupported",
+          "error": "x86 decode at 0x11: unsupported opcode 0f ab\n"
+        },
+        "after": {
+          "status": "measured",
+          "readable_sha256": "96e425fde1b1405ac02eb2021f173fd7402de6e2e99b42fbcf1cc44ba67a7bab",
+          "semantic_status": "passed",
+          "distance": {
+            "metric": "nirvana-control-topology-v1",
+            "status": "exact",
+            "lower_bound": 0,
+            "upper_bound": 0,
+            "reason": "partition_lower_bound",
+            "mapping": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                1
+              ],
+              [
+                2,
+                2
+              ]
+            ],
+            "search_states": 0,
+            "wall_seconds": 8.360799984075129e-05
+          },
+          "c_footprint": {
+            "expression_nodes": 79,
+            "condition_expression_nodes": 0
+          }
+        }
+      },
+      {
+        "id": "bitset-clear-gcc-O0",
+        "object_sha256": "e10a4b554b7ca2bf29960540763136cd08a3824c9083587cbaf7d97090f50970",
+        "before": {
+          "status": "measured",
+          "error": null
+        },
+        "after": {
+          "status": "measured",
+          "readable_sha256": "de4f2aabe0f33b78272534361658e49a7a4bfdcf24fb8d1833ced40a014972d0",
+          "semantic_status": "passed",
+          "distance": {
+            "metric": "nirvana-control-topology-v1",
+            "status": "exact",
+            "lower_bound": 0,
+            "upper_bound": 0,
+            "reason": "partition_lower_bound",
+            "mapping": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                1
+              ],
+              [
+                2,
+                2
+              ]
+            ],
+            "search_states": 0,
+            "wall_seconds": 6.287999713094905e-05
+          },
+          "c_footprint": {
+            "expression_nodes": 276,
+            "condition_expression_nodes": 0
+          }
+        }
+      },
+      {
+        "id": "bitset-clear-gcc-O2",
+        "object_sha256": "34577cabf6c90ba5db4c570b3fa72b0c19a2b0bc14d29590fe8b02945c743da2",
+        "before": {
+          "status": "unsupported",
+          "error": "x86 decode at 0x11: unsupported opcode 0f b3\n"
+        },
+        "after": {
+          "status": "measured",
+          "readable_sha256": "37bd4fe926567fa310ed1fe1be45ecda48113caa8805d507c53432c9096f4a79",
+          "semantic_status": "passed",
+          "distance": {
+            "metric": "nirvana-control-topology-v1",
+            "status": "exact",
+            "lower_bound": 0,
+            "upper_bound": 0,
+            "reason": "partition_lower_bound",
+            "mapping": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                1
+              ],
+              [
+                2,
+                2
+              ]
+            ],
+            "search_states": 0,
+            "wall_seconds": 6.422099977498874e-05
+          },
+          "c_footprint": {
+            "expression_nodes": 81,
+            "condition_expression_nodes": 0
+          }
+        }
+      },
+      {
+        "id": "bitset-toggle-gcc-O0",
+        "object_sha256": "bf57b06e8f6361de2832f5a6684f9be17ba4aeeca03edc25e335c1453b4f0879",
+        "before": {
+          "status": "measured",
+          "error": null
+        },
+        "after": {
+          "status": "measured",
+          "readable_sha256": "3744c759b43fcec757b9c72336b1470923f783a33b656a0b60aa1ce38c0b128f",
+          "semantic_status": "passed",
+          "distance": {
+            "metric": "nirvana-control-topology-v1",
+            "status": "exact",
+            "lower_bound": 0,
+            "upper_bound": 0,
+            "reason": "partition_lower_bound",
+            "mapping": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                1
+              ],
+              [
+                2,
+                2
+              ]
+            ],
+            "search_states": 0,
+            "wall_seconds": 6.452999878092669e-05
+          },
+          "c_footprint": {
+            "expression_nodes": 274,
+            "condition_expression_nodes": 0
+          }
+        }
+      },
+      {
+        "id": "bitset-toggle-gcc-O2",
+        "object_sha256": "579d389f5a428747e971be69b940f365dd4fde4aeaf85deb92a0b4210e1fccbd",
+        "before": {
+          "status": "unsupported",
+          "error": "x86 decode at 0x11: unsupported opcode 0f bb\n"
+        },
+        "after": {
+          "status": "measured",
+          "readable_sha256": "33df6876b9f8e8924e85419f2fb297a9ce9d571b25380aec785d295f737277d4",
+          "semantic_status": "passed",
+          "distance": {
+            "metric": "nirvana-control-topology-v1",
+            "status": "exact",
+            "lower_bound": 0,
+            "upper_bound": 0,
+            "reason": "partition_lower_bound",
+            "mapping": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                1
+              ],
+              [
+                2,
+                2
+              ]
+            ],
+            "search_states": 0,
+            "wall_seconds": 8.81790001585614e-05
+          },
+          "c_footprint": {
+            "expression_nodes": 79,
+            "condition_expression_nodes": 0
+          }
+        }
+      }
+    ],
+    "counts": {
+      "native": 390,
+      "generated_O0": 1170,
+      "generated_O2": 1170,
+      "stage_comparisons": 40950
+    },
+    "regressions": {
+      "fresh32": {
+        "default": {
+          "profiles": 32,
+          "identities": {
+            "development_profiles": 24,
+            "development_identical_c": 24,
+            "holdout_profiles": 8,
+            "holdout_identical_c": 8
+          },
+          "regression_counters": {
+            "structure_regressions": 0,
+            "structure_distance_regressions": 0,
+            "architecture_regressions": 0,
+            "analysis_regressions": 0,
+            "c_footprint_regressions": 0,
+            "state_memory_regressions": 0,
+            "state_value_regressions": 0,
+            "state_value_counterexamples": 0,
+            "semantic_regressions": 0,
+            "loop_recovery_regressions": 0
+          },
+          "counts": {
+            "native": 544,
+            "generated_O0": 1632,
+            "generated_O2": 1632,
+            "stage_comparisons": 58140
+          },
+          "reports": {
+            "before_sha256": "ab805e849bf5cdf823969d59bcb816811c89fd88fba99b4e86c00f3972166dcf",
+            "after_sha256": "3266cbd262e9c5982a41f4c552b11077d97e2a983f7e0793ac19444a9923a70a"
+          }
+        },
+        "selected": {
+          "profiles": 32,
+          "identities": {
+            "development_profiles": 24,
+            "development_identical_c": 24,
+            "holdout_profiles": 8,
+            "holdout_identical_c": 8
+          },
+          "regression_counters": {
+            "structure_regressions": 0,
+            "structure_distance_regressions": 0,
+            "architecture_regressions": 0,
+            "analysis_regressions": 0,
+            "c_footprint_regressions": 0,
+            "state_memory_regressions": 0,
+            "state_value_regressions": 0,
+            "state_value_counterexamples": 0,
+            "semantic_regressions": 0,
+            "loop_recovery_regressions": 0
+          },
+          "counts": {
+            "native": 544,
+            "generated_O0": 1632,
+            "generated_O2": 1632,
+            "stage_comparisons": 58140
+          },
+          "reports": {
+            "before_sha256": "305b79f3a02cf7d90c74513a8732d48a06102411af62936c4fab809c22c96984",
+            "after_sha256": "df9586c5c779ea82d78af55a78af059328f8e513797d95002d22dde7fd1650e3"
+          }
+        }
+      },
+      "nested2": {
+        "default": {
+          "profiles": 2,
+          "identities": {
+            "development_profiles": 2,
+            "development_identical_c": 2
+          },
+          "regression_counters": {
+            "structure_regressions": 0,
+            "structure_distance_regressions": 0,
+            "architecture_regressions": 0,
+            "analysis_regressions": 0,
+            "c_footprint_regressions": 0,
+            "state_memory_regressions": 0,
+            "state_value_regressions": 0,
+            "state_value_counterexamples": 0,
+            "semantic_regressions": 0,
+            "loop_recovery_regressions": 0
+          },
+          "counts": {
+            "native": 130,
+            "generated_O0": 390,
+            "generated_O2": 390,
+            "stage_comparisons": 15600
+          },
+          "reports": {
+            "before_sha256": "00258a30ee7e378e74ccd3831ea967622486d24ad57f5d3c6f73e25b31c87ab9",
+            "after_sha256": "5713e8c6ae9b589246df2bd6bf75c512152cdebe3f759e80b3374da32e5cd27a"
+          }
+        },
+        "selected": {
+          "profiles": 2,
+          "identities": {
+            "development_profiles": 2,
+            "development_identical_c": 2
+          },
+          "regression_counters": {
+            "structure_regressions": 0,
+            "structure_distance_regressions": 0,
+            "architecture_regressions": 0,
+            "analysis_regressions": 0,
+            "c_footprint_regressions": 0,
+            "state_memory_regressions": 0,
+            "state_value_regressions": 0,
+            "state_value_counterexamples": 0,
+            "semantic_regressions": 0,
+            "loop_recovery_regressions": 0
+          },
+          "counts": {
+            "native": 130,
+            "generated_O0": 390,
+            "generated_O2": 390,
+            "stage_comparisons": 15600
+          },
+          "reports": {
+            "before_sha256": "d3228a49d545fe518baf8ee0d951d17444e4f832c4d6cd91b7cf876112e25317",
+            "after_sha256": "61371a763f2cbcb71366eafccb1225832a29dbcf6801d0ed016c05e68ab46d6b"
+          }
+        }
+      },
+      "pair2": {
+        "default": {
+          "profiles": 2,
+          "identities": {
+            "development_profiles": 2,
+            "development_identical_c": 2
+          },
+          "regression_counters": {
+            "structure_regressions": 0,
+            "structure_distance_regressions": 0,
+            "architecture_regressions": 0,
+            "analysis_regressions": 0,
+            "c_footprint_regressions": 0,
+            "state_memory_regressions": 0,
+            "state_value_regressions": 0,
+            "state_value_counterexamples": 0,
+            "semantic_regressions": 0,
+            "loop_recovery_regressions": 0
+          },
+          "counts": {
+            "native": 130,
+            "generated_O0": 390,
+            "generated_O2": 390,
+            "stage_comparisons": 15600
+          },
+          "reports": {
+            "before_sha256": "c4bf0b5664db362c95799a662df3aa8263bd0e0880d9665635dd042eb907b34e",
+            "after_sha256": "8852c1edf60657b65939d2b913b98c2bf5348d58604c4e1892f3ed0bcc7c156c"
+          }
+        },
+        "selected": {
+          "profiles": 2,
+          "identities": {
+            "development_profiles": 2,
+            "development_identical_c": 2
+          },
+          "regression_counters": {
+            "structure_regressions": 0,
+            "structure_distance_regressions": 0,
+            "architecture_regressions": 0,
+            "analysis_regressions": 0,
+            "c_footprint_regressions": 0,
+            "state_memory_regressions": 0,
+            "state_value_regressions": 0,
+            "state_value_counterexamples": 0,
+            "semantic_regressions": 0,
+            "loop_recovery_regressions": 0
+          },
+          "counts": {
+            "native": 130,
+            "generated_O0": 390,
+            "generated_O2": 390,
+            "stage_comparisons": 15600
+          },
+          "reports": {
+            "before_sha256": "c5058a127ed27df432e5f71d5cd4d4175f9e8058d97cc1301cfb08781c64f86a",
+            "after_sha256": "5247c985c0af34e7b2a75a550dfb15a592cc80a29afdb019c78e9b49b2ff36be"
+          }
+        }
+      }
+    }
+  },
+  "implementation": [
+    "One BT family with Test/Set/Reset/Complement kinds shares offset and flag rules.",
+    "The modifying forms perform ordinary partial-register writes; read-only BT retains its previous32-bit behavior.",
+    "Jump-table analysis invalidates values and flag bounds using the actual lowered IR write effects."
+  ],
+  "validation": {
+    "binary": {
+      "passed": 184,
+      "ignored": 1
+    },
+    "end_to_end": {
+      "passed": 37,
+      "ignored": 7
+    },
+    "native_bt_read_only_cases": 46656,
+    "native_modifying_bit_cases": 16200,
+    "recovery_source_compilations": 84,
+    "recovery_native_ir_readable_cases": 5796,
+    "expanded_jump_consumer_tests": 12,
+    "clippy_all_targets": "passed",
+    "logs": {
+      "bitsets-native-tests.log": "7b09a40e778e7880eced20f97a779bc5695e8ad5a759215558b1a5ea83dd22f5",
+      "bitsets-recovery-tests.log": "b0e84d1b6f6e09477dc6032ac278e6ddc8ca169cf64697c22234888ed469eb7a",
+      "bitsets-integration-tests.log": "b7f6315753f21b78373d1f715b3f4ed25df64eef3ba1b2718c9959787f4a1c1e",
+      "bitsets-jump-consumer-tests.log": "d95ccf53872122002575c2b9ee921febaae19398547bedc438e380d3cce732c5",
+      "bitsets-clippy.log": "d6dc492332c364fee433837c65f0695722432927103dc4016c6a2e19a82a2270"
+    }
+  },
+  "tools": {
+    "before": {
+      "decompiler": {
+        "version": "nirvana 0.1.0 git=ef3edc236a03673fd15e4a4d36bd46cdc7867b26 source_dirty=false",
+        "sha256": "4d5ab78cf9180b8e73b484f968836f5aec5f803a15d57f8a76e75dc9d0f6b912"
+      },
+      "candidate_revision": "ef3edc236a03673fd15e4a4d36bd46cdc7867b26",
+      "bitsets_before": {
+        "version": "nirvana 0.1.0 git=ef3edc236a03673fd15e4a4d36bd46cdc7867b26 source_dirty=false",
+        "sha256": "2c5aef8c8b4a047097279ba46f5dfce7cd13c6070f10dfb1ce6590b31bf41a57"
+      }
+    },
+    "after": {
+      "decompiler": {
+        "version": "nirvana 0.1.0 git=3b201d994e17b5c450816fce7b961b1fafbea1a9 source_dirty=false",
+        "sha256": "fd8a75e426815093fae9b8661345396f1e5a17542346813cd4a6145493139030"
+      },
+      "candidate_revision": "3b201d994e17b5c450816fce7b961b1fafbea1a9",
+      "pair2_default": {
+        "version": "nirvana 0.1.0 git=3b201d994e17b5c450816fce7b961b1fafbea1a9 source_dirty=false",
+        "sha256": "f5e2db2e7bcd71ba99c6cb84e83062b7d21bf3dcb01e5ea860bd2138d91288e1"
+      },
+      "pair2_selected": {
+        "version": "nirvana 0.1.0 git=3b201d994e17b5c450816fce7b961b1fafbea1a9 source_dirty=false",
+        "sha256": "f5e2db2e7bcd71ba99c6cb84e83062b7d21bf3dcb01e5ea860bd2138d91288e1"
+      },
+      "nested2_default": {
+        "version": "nirvana 0.1.0 git=3b201d994e17b5c450816fce7b961b1fafbea1a9 source_dirty=false",
+        "sha256": "f5e2db2e7bcd71ba99c6cb84e83062b7d21bf3dcb01e5ea860bd2138d91288e1"
+      },
+      "nested2_selected": {
+        "version": "nirvana 0.1.0 git=3b201d994e17b5c450816fce7b961b1fafbea1a9 source_dirty=false",
+        "sha256": "f5e2db2e7bcd71ba99c6cb84e83062b7d21bf3dcb01e5ea860bd2138d91288e1"
+      },
+      "fresh32_default": {
+        "version": "nirvana 0.1.0 git=3b201d994e17b5c450816fce7b961b1fafbea1a9 source_dirty=false",
+        "sha256": "f5e2db2e7bcd71ba99c6cb84e83062b7d21bf3dcb01e5ea860bd2138d91288e1"
+      },
+      "fresh32_selected": {
+        "version": "nirvana 0.1.0 git=3b201d994e17b5c450816fce7b961b1fafbea1a9 source_dirty=false",
+        "sha256": "f5e2db2e7bcd71ba99c6cb84e83062b7d21bf3dcb01e5ea860bd2138d91288e1"
+      }
+    }
+  },
+  "adoption": "All three unchanged O2 inputs now generate C and pass their comparisons. All O0 bitset C and all prior36 C outputs remain identical.",
+  "limitations": [
+    "The new family is restricted to register bases, with register/immediate offsets at16/32/64 bits. Memory forms and LOCK require a separate addressing/atomicity profile.",
+    "Undefined OF/SF/PF consumers are rejected; CF and preserved ZF are compared with native hardware.",
+    "All-input C value-model results are unsupported for these six profiles; concrete comparisons and full-state IR checks are recorded separately.",
+    "The earlier Python numeric-range SMT timeout and the32-register M0 reader scope for legacy SSE remain recorded in preceding checkpoints."
+  ],
+  "references": [
+    "https://intel.github.io/SDM/instruction/BT.html",
+    "https://intel.github.io/SDM/instruction/BTS.html",
+    "https://intel.github.io/SDM/instruction/BTR.html",
+    "https://intel.github.io/SDM/instruction/BTC.html"
+  ],
+  "reproduce": [
+    "python3 tools/dev.py cargo test --locked --test binary x86_bt:: -- --nocapture",
+    "python3 tools/dev.py cargo test --locked --test end_to_end recovery_fixture::independent_recovery_sources_match_native_ir_and_readable_c -- --nocapture"
+  ]
+}

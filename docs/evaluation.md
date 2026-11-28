@@ -122,6 +122,8 @@ CLIとprobeへ同じ設定を渡し、選んだCの本文一致、実際に使�
 
 [word更新の役割推論](../tools/corpora/word-counter-v1.m3.json)では、同じO2 binaryの走査回数を`counter`としてキー生成の一時値から分離しました。局所変数11→12個、式node数558→556、C全体7,209→7,224 bytesです。用途の区別を採用理由とし、元の名前や型との対応は別の評価対象とします。10構成のアルゴリズム比較を通し、既存36構成のCは両出力方針で維持しました。
 
+[ビット集合の入力拡張](../tools/corpora/bitsets-v1.m5.json)では、GCC O2のBTS/BTR/BTCを扱い、固定6構成の回収率を3/6→6/6へ広げました。全64ビット位置を含む65入力で比較し、既存のO0出力と36構成の両出力方針のCを維持しました。レジスタの幅・別名・即値・フラグはnativeと照合し、ジャンプテーブルの解析も実際のIR書込みに沿って無効化します。
+
 ## 追加入力
 
 [追加入力の探索](../examples/evaluation_witnesses.rs)は、元の非debug objectと入力集合から未観測のCFG遷移を求めます。`checked-memory-path-inputs-v1`は512-byteのRAM、RDI/RSP、他レジスタを固定し、4状態ワードだけを任意値とします。生成Cのprobeと[同じ初期化](../examples/evaluation/fixture.rs)を使います。SAT入力は元IRで命令prefixと次のPCを再現し、正常returnまで実行できたものを`inputs.txt`へ加えます。途中停止やfaultへ至った候補も根拠を残します。
