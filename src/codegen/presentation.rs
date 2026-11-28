@@ -94,6 +94,14 @@ fn visit(expression: &Expr, width: &impl Fn(Reg) -> Width) -> Value {
                     pure: value.pure,
                 };
             }
+            if let UnaryOp::CountLeadingZeros(from) | UnaryOp::CountTrailingZeros(from) = *op {
+                let bits = u32::BITS - from.bits().leading_zeros();
+                return Value {
+                    expression: Expr::unary(*op, value.expression),
+                    possible: (1u64 << bits) - 1,
+                    pure: value.pure,
+                };
+            }
             if let UnaryOp::Extract {
                 start,
                 width: slice_width,

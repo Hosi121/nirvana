@@ -14,6 +14,7 @@ fn conversion_ops() -> Vec<U> {
     let mut ops = WIDTHS.into_iter().map(U::SignExtend).collect::<Vec<_>>();
     ops.push(U::PopulationCount);
     for width in WIDTHS {
+        ops.extend([U::CountLeadingZeros(width), U::CountTrailingZeros(width)]);
         for start in [0, 1, 7, 8, 31, 32, 60, 63, 64, 65, 255] {
             ops.push(U::Extract { start, width });
         }
@@ -174,6 +175,9 @@ fn unary_widths_and_bit_facts_share_source_bound_ssa_without_confusing_input_wid
                 .0;
             let expected = match op {
                 U::PopulationCount => (u8::BITS - input_bits.leading_zeros()) as u8,
+                U::CountLeadingZeros(width) | U::CountTrailingZeros(width) => {
+                    (u32::BITS - width.bits().leading_zeros()) as u8
+                }
                 U::SignExtend(w) => {
                     if u32::from(input_bits) < w.bits() {
                         input_bits
@@ -327,6 +331,23 @@ fn raw_ssa_and_readable_c_keep_unsigned_bit_patterns_without_undefined_conversio
 
 fn expand(e: &Expr) -> Expr {
     match e {
+        Expr::Unary(op @ (U::CountLeadingZeros(width) | U::CountTrailingZeros(width)), value) => {
+            let value = expand(value);
+            (0..width.bits())
+                .rev()
+                .fold(c(u64::from(width.bits())), |tail, count| {
+                    let bit = if matches!(op, U::CountLeadingZeros(_)) {
+                        width.bits() - 1 - count
+                    } else {
+                        count
+                    };
+                    Expr::select(
+                        b(B::And, b(B::Shr, value.clone(), c(u64::from(bit))), c(1)),
+                        c(u64::from(count)),
+                        tail,
+                    )
+                })
+        }
         Expr::Unary(U::PopulationCount, value) => {
             let value = expand(value);
             (0..64).fold(c(0), |sum, bit| {
@@ -403,25 +424,33 @@ fn memory_program(op: U) -> Program {
 fn nested_loads_lazy_arms_and_pre_rhs_store_faults_match_the_expanded_ir_and_c() {
     let scratch = native::Scratch::new();
     let mut comparisons = 0;
-    let ops = WIDTHS.into_iter().map(U::SignExtend).chain([
-        U::PopulationCount,
-        U::Extract {
-            start: 0,
-            width: Width::U32,
-        },
-        U::Extract {
-            start: 8,
-            width: Width::U8,
-        },
-        U::Extract {
-            start: 60,
-            width: Width::U16,
-        },
-        U::Extract {
-            start: 64,
-            width: Width::U64,
-        },
-    ]);
+    let ops = WIDTHS
+        .into_iter()
+        .map(U::SignExtend)
+        .chain(
+            WIDTHS
+                .into_iter()
+                .flat_map(|width| [U::CountLeadingZeros(width), U::CountTrailingZeros(width)]),
+        )
+        .chain([
+            U::PopulationCount,
+            U::Extract {
+                start: 0,
+                width: Width::U32,
+            },
+            U::Extract {
+                start: 8,
+                width: Width::U8,
+            },
+            U::Extract {
+                start: 60,
+                width: Width::U16,
+            },
+            U::Extract {
+                start: 64,
+                width: Width::U64,
+            },
+        ]);
     for (index, op) in ops.enumerate() {
         let p = memory_program(op);
         let mut instructions = p.instructions().to_vec();

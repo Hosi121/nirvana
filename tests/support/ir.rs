@@ -4,6 +4,22 @@ use nirvana::ir::{Expr, Reg};
 pub fn unary_value(op: nirvana::ir::UnaryOp, value: u64) -> u64 {
     use nirvana::ir::{UnaryOp, Width};
     match op {
+        UnaryOp::CountLeadingZeros(width) | UnaryOp::CountTrailingZeros(width) => {
+            let leading = matches!(op, UnaryOp::CountLeadingZeros(_));
+            let mut count = 0;
+            while count < width.bits() {
+                let bit = if leading {
+                    width.bits() - 1 - count
+                } else {
+                    count
+                };
+                if value & (1 << bit) != 0 {
+                    break;
+                }
+                count += 1;
+            }
+            u64::from(count)
+        }
         UnaryOp::PopulationCount => (0..64).map(|bit| (value >> bit) & 1).sum(),
         UnaryOp::SignExtend(Width::U8) => value as u8 as i8 as i64 as u64,
         UnaryOp::SignExtend(Width::U16) => value as u16 as i16 as i64 as u64,

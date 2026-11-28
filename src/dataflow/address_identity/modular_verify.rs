@@ -230,6 +230,23 @@ impl Checker<'_> {
                     (op, Some(node)) => match self.constant(node)? {
                         Some(value) => {
                             let value = match op {
+                                UnaryOp::CountLeadingZeros(width)
+                                | UnaryOp::CountTrailingZeros(width) => {
+                                    let leading = matches!(op, UnaryOp::CountLeadingZeros(_));
+                                    let mut count = 0;
+                                    while count < width.bits() {
+                                        let bit = if leading {
+                                            width.bits() - 1 - count
+                                        } else {
+                                            count
+                                        };
+                                        if value & (1 << bit) != 0 {
+                                            break;
+                                        }
+                                        count += 1;
+                                    }
+                                    u64::from(count)
+                                }
                                 UnaryOp::PopulationCount => {
                                     (0..64).map(|bit| (value >> bit) & 1).sum()
                                 }

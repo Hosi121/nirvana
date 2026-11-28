@@ -5,6 +5,53 @@ const WIDTHS: [Width; 4] = [Width::U8, Width::U16, Width::U32, Width::U64];
 
 #[test]
 #[ignore = "requires Z3; set NIRVANA_Z3"]
+fn zero_counts_preserve_word_boundaries_and_replay_wrong_widths() {
+    let solver = Solver::new(std::env::var("NIRVANA_Z3").unwrap_or_else(|_| "z3".into()))
+        .with_timeout(std::time::Duration::from_secs(10));
+    for width in WIDTHS {
+        let leading = Expr::unary(U::CountLeadingZeros(width), r(0));
+        let leading64 = Expr::binary(
+            B::Sub,
+            Expr::unary(
+                U::CountLeadingZeros(Width::U64),
+                Expr::binary(B::And, r(0), c(width.mask())),
+            ),
+            c(u64::from(64 - width.bits())),
+        );
+        let trailing = Expr::unary(U::CountTrailingZeros(width), r(0));
+        let trailing64 = Expr::unary(
+            U::CountTrailingZeros(Width::U64),
+            Expr::binary(B::Or, r(0), c(!width.mask())),
+        );
+        for (a, b) in [(leading, leading64), (trailing, trailing64)] {
+            assert_eq!(
+                solver.check_query(&verify::pure_query(&a, &b).unwrap()),
+                Verdict::EquivalentUnderModel
+            );
+        }
+    }
+    for operation in [U::CountLeadingZeros, U::CountTrailingZeros] {
+        let a = Expr::unary(operation(Width::U32), r(0));
+        let b = Expr::unary(operation(Width::U64), r(0));
+        let Verdict::Counterexample(witness) =
+            solver.check_query(&verify::pure_query(&a, &b).unwrap())
+        else {
+            panic!("changing the word boundary must produce a replayed counterexample");
+        };
+        let value = witness
+            .registers
+            .iter()
+            .find(|(reg, _)| reg.0 == 0)
+            .unwrap()
+            .1;
+        assert_eq!(witness.before, unary_value(operation(Width::U32), value));
+        assert_eq!(witness.after, unary_value(operation(Width::U64), value));
+        assert_ne!(witness.before, witness.after);
+    }
+}
+
+#[test]
+#[ignore = "requires Z3; set NIRVANA_Z3"]
 fn population_count_smt_preserves_both_halves_and_replays_a_truncated_mutant() {
     let solver = Solver::new(std::env::var("NIRVANA_Z3").unwrap_or_else(|_| "z3".into()))
         .with_timeout(std::time::Duration::from_secs(10));

@@ -44,6 +44,10 @@ const SIGNED_WORD_HELPERS: [(&str, &str); 3] = [
 pub(crate) fn unary_expression(op: UnaryOp, value: &str) -> String {
     match op {
         UnaryOp::PopulationCount => format!("nirvana_popcount64({value})"),
+        UnaryOp::CountLeadingZeros(width) => format!("nirvana_clz_word({value}, {})", width.bits()),
+        UnaryOp::CountTrailingZeros(width) => {
+            format!("nirvana_ctz_word({value}, {})", width.bits())
+        }
         UnaryOp::SignExtend(width) => {
             let name = EXTEND_HELPERS
                 .iter()
@@ -77,6 +81,53 @@ static inline uint64_t nirvana_popcount64(uint64_t value) {
     return count;
 }
 "#;
+
+const ZERO_COUNT_HELPERS: [(&str, &str); 2] = [
+    (
+        "nirvana_clz_word",
+        r#"
+static inline uint64_t nirvana_clz_word(uint64_t value, unsigned bits) {
+    uint64_t count = 0;
+    uint64_t high = UINT64_C(1) << (bits - 1);
+    while (count < bits && (value & high) == 0) {
+        value <<= 1;
+        ++count;
+    }
+    return count;
+}
+"#,
+    ),
+    (
+        "nirvana_ctz_word",
+        r#"
+static inline uint64_t nirvana_ctz_word(uint64_t value, unsigned bits) {
+    uint64_t count = 0;
+    while (count < bits && (value & UINT64_C(1)) == 0) {
+        value >>= 1;
+        ++count;
+    }
+    return count;
+}
+"#,
+    ),
+];
+
+fn append_zero_count_helpers(program: &Program, code: &mut String) {
+    for (index, (_, definition)) in ZERO_COUNT_HELPERS.iter().enumerate() {
+        if [Width::U8, Width::U16, Width::U32, Width::U64]
+            .into_iter()
+            .any(|width| {
+                program.uses_unary_operator(if index == 0 {
+                    UnaryOp::CountLeadingZeros(width)
+                } else {
+                    UnaryOp::CountTrailingZeros(width)
+                })
+            })
+        {
+            code.push_str(definition);
+        }
+    }
+}
 
 pub(crate) const MULTIPLY_HELPER: &str = r#"
 static inline uint64_t nirvana_umul_high(uint64_t a, uint64_t b) {
@@ -193,6 +244,7 @@ fn definitions(used: impl Fn(BinaryOp) -> bool) -> String {
 }
 
 pub(crate) fn append_helpers(program: &Program, code: &mut String) {
+    append_zero_count_helpers(program, code);
     if program.uses_unary_operator(UnaryOp::PopulationCount) {
         code.push_str(POPULATION_HELPER);
     }
@@ -211,6 +263,7 @@ pub(crate) fn append_helpers(program: &Program, code: &mut String) {
 
 /// Module effects can carry expressions outside their scalar shape metadata.
 pub(crate) fn append_module_helpers(program: &Program, code: &mut String) {
+    append_zero_count_helpers(program, code);
     if program.uses_unary_operator(UnaryOp::PopulationCount) {
         code.push_str(POPULATION_HELPER);
     }
@@ -223,6 +276,11 @@ pub(crate) fn append_module_helpers(program: &Program, code: &mut String) {
 /// Readable expression selection can eliminate an operation's last use.
 pub(crate) fn selected_helpers(code: &str) -> String {
     let mut out = definitions(|op| code.contains(&format!("{}(", helper_name(op).unwrap())));
+    for (name, definition) in ZERO_COUNT_HELPERS {
+        if code.contains(&format!("{name}(")) {
+            out.push_str(definition);
+        }
+    }
     if code.contains("nirvana_popcount64(") {
         out.push_str(POPULATION_HELPER);
     }

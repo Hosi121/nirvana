@@ -101,7 +101,9 @@ impl Domain for State {
             return Self::Constant(op.evaluate(n));
         }
         match op {
-            U::PopulationCount => Self::Fits(Width::U8),
+            U::PopulationCount | U::CountLeadingZeros(_) | U::CountTrailingZeros(_) => {
+                Self::Fits(Width::U8)
+            }
             U::SignExtend(w) => Self::Fits(w.min(value.width())),
             U::Extract { start, .. } if start >= 64 => Self::Constant(0),
             U::Extract {

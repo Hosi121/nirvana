@@ -62,6 +62,19 @@ pub(super) fn unary(op: UnaryOp, v: KnownBits) -> KnownBits {
             one: lo & !free,
         };
     }
+    if matches!(
+        op,
+        UnaryOp::CountLeadingZeros(_) | UnaryOp::CountTrailingZeros(_)
+    ) {
+        // Adding possible one bits can only shorten either edge's zero run.
+        let lo = op.evaluate(!v.zero);
+        let hi = op.evaluate(v.one);
+        let free = low(64 - (lo ^ hi).leading_zeros());
+        return KnownBits {
+            zero: !(hi | free),
+            one: lo & !free,
+        };
+    }
     if let UnaryOp::Extract { start, width } = op {
         if start >= 64 {
             return KnownBits::constant(0);

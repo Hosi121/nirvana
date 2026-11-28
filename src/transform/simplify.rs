@@ -151,7 +151,10 @@ fn rewrite(expression: &Expr) -> Option<Expr> {
             if let Expr::Const(n) = **value {
                 return Some(Expr::Const(op.evaluate(n)));
             }
-            if *op == U::PopulationCount {
+            if matches!(
+                op,
+                U::PopulationCount | U::CountLeadingZeros(_) | U::CountTrailingZeros(_)
+            ) {
                 return None;
             }
             if let crate::model::ir::UnaryOp::Extract { start, width } = *op {

@@ -159,6 +159,22 @@ impl Encoder {
 
 pub(crate) fn unary_term(op: &crate::model::ir::UnaryOp, value: &str) -> String {
     match *op {
+        crate::model::ir::UnaryOp::CountLeadingZeros(width)
+        | crate::model::ir::UnaryOp::CountTrailingZeros(width) => {
+            let leading = matches!(op, crate::model::ir::UnaryOp::CountLeadingZeros(_));
+            let mut result = format!("#x{:016x}", width.bits());
+            for count in (0..width.bits()).rev() {
+                let bit = if leading {
+                    width.bits() - 1 - count
+                } else {
+                    count
+                };
+                result = format!(
+                    "(ite (= ((_ extract {bit} {bit}) nv_zero_count_value) #b1) #x{count:016x} {result})"
+                );
+            }
+            format!("(let ((nv_zero_count_value {value})) {result})")
+        }
         crate::model::ir::UnaryOp::PopulationCount => {
             let mut sum = "#x0000000000000000".to_owned();
             for bit in 0..64 {

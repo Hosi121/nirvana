@@ -82,7 +82,12 @@ fn independent_exact_kernel_matches_executable_word_boundaries_for_every_operato
         }
     }
     for width in [Width::U8, Width::U16, Width::U32, Width::U64] {
-        let mut operations = vec![U::SignExtend(width), U::PopulationCount];
+        let mut operations = vec![
+            U::SignExtend(width),
+            U::PopulationCount,
+            U::CountLeadingZeros(width),
+            U::CountTrailingZeros(width),
+        ];
         operations
             .extend([0, 1, 7, 8, 31, 32, 60, 63, 64, 255].map(|start| U::Extract { start, width }));
         for op in operations {

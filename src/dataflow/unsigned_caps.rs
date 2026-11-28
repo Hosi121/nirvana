@@ -33,6 +33,9 @@ pub(crate) fn unary(operation: UnaryOp, value: u128) -> u128 {
         // Population count is not monotone in the numeric input: e.g. 7 has
         // more one bits than 8. All possible bit positions bound the count.
         UnaryOp::PopulationCount => u128::from((u128::BITS - value.leading_zeros()).min(64)),
+        UnaryOp::CountLeadingZeros(width) | UnaryOp::CountTrailingZeros(width) => {
+            u128::from(width.bits())
+        }
         UnaryOp::SignExtend(w) => {
             if value < (1u128 << (width(w) - 1)) {
                 value

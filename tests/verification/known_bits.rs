@@ -99,7 +99,11 @@ fn known_bit_transfer_claims_have_universal_bit_vector_checks_and_replayed_contr
     }
     let mut unary_ops = Vec::new();
     for width in [Width::U8, Width::U16, Width::U32, Width::U64] {
-        unary_ops.push(UnaryOp::SignExtend(width));
+        unary_ops.extend([
+            UnaryOp::SignExtend(width),
+            UnaryOp::CountLeadingZeros(width),
+            UnaryOp::CountTrailingZeros(width),
+        ]);
         for start in [0, 1, 7, 8, 31, 32, 60, 63, 64, 255] {
             unary_ops.push(UnaryOp::Extract { start, width });
         }

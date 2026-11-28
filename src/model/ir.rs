@@ -121,6 +121,12 @@ pub enum UnaryOp {
     },
     /// Number of one bits in the complete unsigned 64-bit pattern.
     PopulationCount,
+    /// Count zero bits from the most significant end of the low word.
+    /// A zero word returns its width; higher input bits are ignored.
+    CountLeadingZeros(Width),
+    /// Count zero bits from the least significant end of the low word.
+    /// A zero word returns its width; higher input bits are ignored.
+    CountTrailingZeros(Width),
 }
 
 impl UnaryOp {
@@ -137,6 +143,10 @@ impl UnaryOp {
     pub fn evaluate(self, value: u64) -> u64 {
         match self {
             Self::PopulationCount => u64::from(value.count_ones()),
+            Self::CountLeadingZeros(width) => {
+                u64::from((value & width.mask()).leading_zeros() - (64 - width.bits()))
+            }
+            Self::CountTrailingZeros(width) => u64::from((value | !width.mask()).trailing_zeros()),
             Self::SignExtend(width) => {
                 let sign = 1u64 << (width.bits() - 1);
                 ((value & width.mask()) ^ sign).wrapping_sub(sign)
@@ -152,6 +162,9 @@ impl UnaryOp {
         let input_bits = input_bits.min(64);
         match self {
             Self::PopulationCount => (u8::BITS - input_bits.leading_zeros()) as u8,
+            Self::CountLeadingZeros(width) | Self::CountTrailingZeros(width) => {
+                (u32::BITS - width.bits().leading_zeros()) as u8
+            }
             Self::SignExtend(width) => {
                 if input_bits < width.bits() as u8 {
                     input_bits

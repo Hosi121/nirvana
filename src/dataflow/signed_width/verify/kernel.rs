@@ -74,6 +74,22 @@ impl Range {
 pub(super) fn constant_unary(op: U, value: u64) -> u64 {
     let value = u128::from(value);
     match op {
+        U::CountLeadingZeros(width) | U::CountTrailingZeros(width) => {
+            let leading = matches!(op, U::CountLeadingZeros(_));
+            let mut count = 0;
+            while count < width.bits() {
+                let bit = if leading {
+                    width.bits() - 1 - count
+                } else {
+                    count
+                };
+                if value & (1 << bit) != 0 {
+                    break;
+                }
+                count += 1;
+            }
+            u64::from(count)
+        }
         U::PopulationCount => (0..64).map(|bit| ((value >> bit) & 1) as u64).sum(),
         U::SignExtend(width) => {
             let size = bits(width);
@@ -147,6 +163,10 @@ pub(super) fn unary(op: U, value: Range) -> Range {
     }
     match op {
         U::PopulationCount => Range { lo: 0, hi: 64 },
+        U::CountLeadingZeros(width) | U::CountTrailingZeros(width) => Range {
+            lo: 0,
+            hi: i128::from(width.bits()),
+        },
         U::SignExtend(width) => {
             let result = Range::storage(width);
             if result.contains(value) {

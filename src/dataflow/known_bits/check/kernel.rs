@@ -65,6 +65,22 @@ fn shift(op: B, word: u64, count: u64) -> u64 {
 
 fn unary_word(op: UnaryOp, word: u64) -> u64 {
     match op {
+        UnaryOp::CountLeadingZeros(width) | UnaryOp::CountTrailingZeros(width) => {
+            let leading = matches!(op, UnaryOp::CountLeadingZeros(_));
+            let mut count = 0;
+            while count < width.bits() {
+                let bit = if leading {
+                    width.bits() - 1 - count
+                } else {
+                    count
+                };
+                if word & (1 << bit) != 0 {
+                    break;
+                }
+                count += 1;
+            }
+            u64::from(count)
+        }
         UnaryOp::PopulationCount => (0..64).map(|bit| (word >> bit) & 1).sum(),
         UnaryOp::Extract { start, width } => {
             if start >= 64 {
@@ -121,6 +137,40 @@ fn binary_word(op: B, left: u64, right: u64) -> u64 {
 }
 
 pub(super) fn unary(op: UnaryOp, value: KnownBits) -> KnownBits {
+    if let UnaryOp::CountLeadingZeros(width) | UnaryOp::CountTrailingZeros(width) = op {
+        // Enumerate feasible first-one positions independently of the producer
+        // endpoint rule. Retain the same enclosing interval precision policy.
+        let leading = matches!(op, UnaryOp::CountLeadingZeros(_));
+        let mut prior_one = false;
+        let mut minimum = u64::from(width.bits());
+        let mut maximum = 0;
+        for count in 0..width.bits() {
+            let bit = if leading {
+                width.bits() - 1 - count
+            } else {
+                count
+            };
+            let mask = 1u64 << bit;
+            if !prior_one && value.zero & mask == 0 {
+                minimum = minimum.min(u64::from(count));
+                maximum = maximum.max(u64::from(count));
+            }
+            prior_one |= value.one & mask != 0;
+        }
+        if !prior_one {
+            maximum = u64::from(width.bits());
+        }
+        let mut one = u64::MAX;
+        let mut possible = 0;
+        for count in minimum..=maximum {
+            one &= count;
+            possible |= count;
+        }
+        return KnownBits {
+            zero: !possible,
+            one,
+        };
+    }
     if op == UnaryOp::PopulationCount {
         let mut minimum = 0;
         let mut maximum = 0;
