@@ -233,6 +233,30 @@ class SemanticTests(unittest.TestCase):
                     else:
                         with self.assertRaises(semantics.ProtocolError):
                             stages.validate(value, 4096, Path(directory), 24, 32)
+    def test_population_operations_bind_input_captures_and_the_exact_register_prefix(self):
+        for variant in ['population', 'mixed', 'absent', 'zero', 'boolean', 'negative', 'overflow',
+                        'missing-input', 'wrong-registers', 'unknown-field']:
+            with tempfile.TemporaryDirectory() as directory:
+                value = semantic_architecture()
+                evidence = value['execution'][-1]['semantic']
+                evidence.update(inputs=1, divisions=0, remainders=0, population_counts=1, lowered_registers=34)
+                if variant == 'mixed': evidence.update(divisions=1, remainders=1, projections=1, lowered_registers=37)
+                elif variant == 'absent': evidence.pop('population_counts')
+                elif variant == 'zero': evidence['population_counts'] = 0
+                elif variant == 'boolean': evidence['population_counts'] = True
+                elif variant == 'negative': evidence['population_counts'] = -1
+                elif variant == 'overflow': evidence['population_counts'] = 4097
+                elif variant == 'missing-input': evidence.update(inputs=0, lowered_registers=33)
+                elif variant == 'wrong-registers': evidence['lowered_registers'] = 33
+                elif variant == 'unknown-field': evidence['population'] = 1
+                retain_semantic_ir(Path(directory), value)
+                with self.subTest(variant=variant):
+                    if variant in ['population', 'mixed']:
+                        stages.validate(value, 4096, Path(directory), 24, 32)
+                    else:
+                        with self.assertRaises(semantics.ProtocolError):
+                            stages.validate(value, 4096, Path(directory), 24, 32)
+
     def test_c_continuation_model_is_distinct_from_full_state_checks(self):
         evidence = dict(model='c-fragment-continuation-v1', removed_conditions=3,
                         compared_graph_nodes=10)
