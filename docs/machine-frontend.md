@@ -37,6 +37,7 @@ FDEは関数の一部の場合もあるため、合成名`sub_ADDRESS`を持つ�
 | 条件と分岐 | 直接JMP/Jcc、SETcc、CMOVcc |
 | スタックと境界 | 64-bit PUSH/POP/LEAVE、RET |
 | byte/bit操作 | 32/64-bit BSWAP、16/32/64-bitレジスタのBT/BTS/BTR/BTC |
+| bit数の計数 | 16/32/64-bit POPCNT、レジスタ・メモリsource |
 | メモリのbyte順変換 | 16/32/64-bit MOVBE load/store |
 | その他 | NOP、ENDBR64 |
 

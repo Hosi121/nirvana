@@ -129,6 +129,8 @@ CLIとprobeへ同じ設定を渡し、選んだCの本文一致、実際に使�
 
 [ビット集合の入力拡張](../tools/corpora/bitsets-v1.m5.json)では、GCC O2のBTS/BTR/BTCを扱い、固定6構成の回収率を3/6→6/6へ広げました。全64ビット位置を含む65入力で比較し、既存のO0出力と36構成の両出力方針のCを維持しました。レジスタの幅・別名・即値・フラグはnativeと照合し、ジャンプテーブルの解析も実際のIR書込みに沿って無効化します。
 
+[POPCNTの入力拡張](../tools/corpora/population-count-v1.m5.json)は、GCC/Clang O0/O2の8構成を未対応からC生成へ進めました。同じ65入力でnative 520件、O0/O2生成C各1,560件を比較し、既存46構成の82通りのC本文を維持しました。新規8構成のbuiltin/helperに対するC値モデルは、未対応として分母に保持しています。
+
 ## 追加入力
 
 [追加入力の探索](../examples/evaluation_witnesses.rs)は、元の非debug objectと入力集合から未観測のCFG遷移を求めます。`checked-memory-path-inputs-v1`は512-byteのRAM、RDI/RSP、他レジスタを固定し、4状態ワードだけを任意値とします。生成Cのprobeと[同じ初期化](../examples/evaluation/fixture.rs)を使います。SAT入力は元IRで命令prefixと次のPCを再現し、正常returnまで実行できたものを`inputs.txt`へ加えます。途中停止やfaultへ至った候補も根拠を残します。

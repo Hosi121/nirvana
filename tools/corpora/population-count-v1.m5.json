@@ -1,0 +1,413 @@
+{
+  "schema": "nirvana-population-count-m5-v1",
+  "milestones": [
+    "M5",
+    "M1"
+  ],
+  "goal": "Lift x86 POPCNT into a semantic integer operation and readable portable C, extending the measured input domain.",
+  "baseline_binary_revision": "36ca4b5c02d6effe5d8509dfdfd8e03407c0ed5e",
+  "observer_revision": "d89add515c0b1dd64150f8137755c3cb690ec0d9",
+  "corpus_revision": "c759f3ba31dc8bdea91859bdd116cdc774156fc7",
+  "ir_revision": "90766c3d10afa30ea1fee5b78cdf6ae56ee8a4ee",
+  "implementation_revision": "0b41421824554c6753dc68453ca309ef10dec719",
+  "git_trees": {
+    "src": "e450c6ebf1aed14e0d73ab85bda1bad883ae43de",
+    "tests": "a1ca67c08e7736d078ae5d7be3e2cc6c54e6bcb0",
+    "examples": "2aca767aeedab8c5f10c5b24e192e878bad57d46",
+    "tools": "3b85a6ef134f2716ad25ab103f78d19c175d7ec0"
+  },
+  "corpus": "tools/corpora/population-count-v1.json",
+  "input_flags": [
+    "-mpopcnt",
+    "-fno-stack-protector"
+  ],
+  "inputs": {
+    "path": "tools/corpora/population-count-v1.inputs.txt",
+    "sha256": "93c15d1f9ca65cb618eb0576f6f42465bce49075bcdebd0becaf3db6cadc1dea",
+    "cases": 65,
+    "coverage": "Low-bit masks cover counts0..64; 32-bit sources also exercise discarded high bits. Hardware tests add isolated bits and alternating patterns."
+  },
+  "contract": {
+    "model": "nirvana-fixture-state4-checked-v1",
+    "steps": 4096,
+    "value_solver_seconds": 3,
+    "native_feature": "CPUID.01H:ECX.POPCNT[23] present on evaluation host",
+    "ir": "PopulationCount counts all64 input bits; 16/32-bit machine reads project the source before the operation.",
+    "flags": "ZF uses projected source==0; CF/PF/SF/OF clear; DF is preserved.",
+    "faults": "Full-width source read completes before destination or flag writes; original instruction PC and budget remain."
+  },
+  "result": {
+    "new_profiles": 8,
+    "before_status": {
+      "unsupported": 8
+    },
+    "after_status": {
+      "measured": 8
+    },
+    "native_ir_c": {
+      "native": 520,
+      "generated_O0": 1560,
+      "generated_O2": 1560,
+      "stage_comparisons": 85800
+    },
+    "architecture": {
+      "passed": 8
+    },
+    "quality": {
+      "expression_nodes": 876,
+      "condition_expression_nodes": 0,
+      "gotos": 0,
+      "c_bytes": 34684,
+      "locals": 20
+    },
+    "c_value_models": {
+      "unsupported": 8
+    },
+    "adoption": "All8 previously unsupported profiles now generate and execute checked C. Existing46 input profiles retain their C under82 emission profiles."
+  },
+  "regression_profile": {
+    "unique_inputs": 54,
+    "emissions": 90,
+    "old_identities": {
+      "development_profiles": 66,
+      "development_identical_objects": 66,
+      "development_identical_c": 66,
+      "holdout_profiles": 16,
+      "holdout_identical_objects": 16,
+      "holdout_identical_c": 16
+    },
+    "all_counts": {
+      "native": 2586,
+      "generated_O0": 7758,
+      "generated_O2": 7758,
+      "stage_comparisons": 338010
+    },
+    "observer": "Identical evaluation-module hashes, inputs, compiler flags and contracts before/after.",
+    "baseline_reuse": "Existing46 use the completed 36ca4b5 SSE-profile after reports, restored into disposable output and verified against every per-file archive hash.",
+    "heldout": "Only aggregate cohort results and identities inspected."
+  },
+  "bounds": [
+    "Numeric upper bounds use bit length, since population count is nonmonotone.",
+    "Known-bit checking enumerates the attainable count interval separately from the producer common-prefix rule.",
+    "Presentation bounds count possible input bit positions and retain faulting operands.",
+    "The result can be64, so a later IR shift keeps modulo64 count semantics."
+  ],
+  "examples": [
+    {
+      "id": "population-gcc-O0",
+      "object_sha256": "1e77833d2531a68c5b20488d12ff4912b2b601260adf6aa9850cb06879ba2b2d",
+      "c_sha256": "6b79d7505dbb806480b28eb159f67dc60643c0c07f2c7cd4d7ab6c8728add1f8",
+      "expression_nodes": 169,
+      "population_calls": 1,
+      "locals": 3
+    },
+    {
+      "id": "population-gcc-O2",
+      "object_sha256": "bfde4ff8d41e6a14472e0ea7c10e3c098bcf7378832fdcd72b14d1834f5bd1b0",
+      "c_sha256": "49aa6c769ab36fedce4399d9907c06f7cee053e1aecadb17f59749ff1d6cc331",
+      "expression_nodes": 58,
+      "population_calls": 1,
+      "locals": 2
+    },
+    {
+      "id": "population-clang18-O0",
+      "object_sha256": "31c4a8e91532d64282462226d7f45e335dd0d20827390c154087f2bedf9d04b5",
+      "c_sha256": "72814016c0139eff0c9ecf06ece382f623f70c7805725e05da5508e4e43a9b5a",
+      "expression_nodes": 159,
+      "population_calls": 1,
+      "locals": 3
+    },
+    {
+      "id": "population-clang18-O2",
+      "object_sha256": "ed3932affe2343199bf2b5501abf2243090ed37fe11b83c30783f541626ac492",
+      "c_sha256": "07f8b5cefb3e4c50302d4bb2ef3c033c6c6c9116d8d24907ee7b4ffcde96c54c",
+      "expression_nodes": 58,
+      "population_calls": 1,
+      "locals": 2
+    },
+    {
+      "id": "population-word-gcc-O0",
+      "object_sha256": "1e030eba87bb379e27d152d04725fabe7e401cc9aea46af3eeef87a21e571bf2",
+      "c_sha256": "6fb562b90993b3572074a7482b7192b5b99dd33b66efb9abb5b662984e6795c5",
+      "expression_nodes": 167,
+      "population_calls": 1,
+      "locals": 3
+    },
+    {
+      "id": "population-word-gcc-O2",
+      "object_sha256": "989cf5d5fd9b6673ceb0905de8774f627d738e9bd5f33d97dcdef9eba672beb3",
+      "c_sha256": "ce3b78d469553f4ded269354dca3706d745e95f5a9be9b083fa011c368a2097b",
+      "expression_nodes": 54,
+      "population_calls": 1,
+      "locals": 2
+    },
+    {
+      "id": "population-word-clang18-O0",
+      "object_sha256": "02c23b7e569acad8c143bfe632de8f090272a64e0ca2d321723a3f443066a6ab",
+      "c_sha256": "b52de81012985b4bec780d03c4e1282c6e50faf555d0797fe82a31988ef6b82d",
+      "expression_nodes": 157,
+      "population_calls": 1,
+      "locals": 3
+    },
+    {
+      "id": "population-word-clang18-O2",
+      "object_sha256": "df70bda526cf8ba5f7a26c1ed91d176dca7996399d25cc8322725a024a90f54c",
+      "c_sha256": "ef48c98a753db445cb280446d72a685c7fd258f18b708867b78cd50c3e94d326",
+      "expression_nodes": 54,
+      "population_calls": 1,
+      "locals": 2
+    }
+  ],
+  "comparisons": [
+    {
+      "kind": "population8",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "a14084ff2d880c951dea8f3c76ddd8021763b82bc6058734170373d6f9a404b0",
+        "after_sha256": "2dc65e6899794df7ba61af53e5b9bb37506604d979bb1986a71812fc42a7c38c"
+      },
+      "identities": {
+        "development_profiles": 8,
+        "development_identical_objects": 8
+      },
+      "counts": {
+        "native": 520,
+        "generated_O0": 1560,
+        "generated_O2": 1560,
+        "stage_comparisons": 85800
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "passed": 8
+      }
+    },
+    {
+      "kind": "sse4",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "8deb92a687f7b6f865552918063a116440141e0341408efe8d23c1df5ea6c128",
+        "after_sha256": "3b719f666cbc5e2abeb4f5faa732e5f342dbb2bab78aa311e92b35bd967b4c42"
+      },
+      "identities": {
+        "development_profiles": 4,
+        "development_identical_objects": 4,
+        "development_identical_c": 4
+      },
+      "counts": {
+        "native": 68,
+        "generated_O0": 204,
+        "generated_O2": 204,
+        "stage_comparisons": 9180
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "inconclusive": 1,
+        "passed": 3
+      }
+    },
+    {
+      "kind": "bits6",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "645fbddd7fd1732f319827ca3389252a34be7efb62f6e19417b356ac9cc6dd3d",
+        "after_sha256": "b07ab14580f792e4417a9cf2fb6b91939c0e2e58926a985bc8835ce6d3d148cb"
+      },
+      "identities": {
+        "development_profiles": 6,
+        "development_identical_objects": 6,
+        "development_identical_c": 6
+      },
+      "counts": {
+        "native": 390,
+        "generated_O0": 1170,
+        "generated_O2": 1170,
+        "stage_comparisons": 64350
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "passed": 6
+      }
+    },
+    {
+      "kind": "pair2",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "067dd3baa4d575df46dbd5da1fce883aeeddf580475c43d9b23eca56c6aadbcf",
+        "after_sha256": "328156960602504f53ddb23a78bebe0f175dcafc2c3699ea85108859a6c533ec"
+      },
+      "identities": {
+        "development_profiles": 2,
+        "development_identical_objects": 2,
+        "development_identical_c": 2
+      },
+      "counts": {
+        "native": 130,
+        "generated_O0": 390,
+        "generated_O2": 390,
+        "stage_comparisons": 15600
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "passed": 2
+      }
+    },
+    {
+      "kind": "pair2",
+      "mode": "selected",
+      "reports": {
+        "before_sha256": "a286ebeffb7e1bcd358a4cb1ddb033c385c8507f1fe398c3ee5bee6fd20e690a",
+        "after_sha256": "93d1ba653a85e21f3b75662a959f3d4a635c220d440f6c651ea3f097b61bb3f8"
+      },
+      "identities": {
+        "development_profiles": 2,
+        "development_identical_objects": 2,
+        "development_identical_c": 2
+      },
+      "counts": {
+        "native": 130,
+        "generated_O0": 390,
+        "generated_O2": 390,
+        "stage_comparisons": 15600
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "passed": 2
+      }
+    },
+    {
+      "kind": "nested2",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "589ae4366dcf2c2890d461c78666da4dd8417996fcc3ac837258128a0c21443c",
+        "after_sha256": "5199a1d204513face1527ee0ad7f3ce4e0c1b0bfc25f50edd68acb1ee1d8a5f9"
+      },
+      "identities": {
+        "development_profiles": 2,
+        "development_identical_objects": 2,
+        "development_identical_c": 2
+      },
+      "counts": {
+        "native": 130,
+        "generated_O0": 390,
+        "generated_O2": 390,
+        "stage_comparisons": 15600
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "passed": 2
+      }
+    },
+    {
+      "kind": "nested2",
+      "mode": "selected",
+      "reports": {
+        "before_sha256": "c72b74b3ac5679354a938a3d84e41be01afee790a74fe9aa35285aa35eb23e52",
+        "after_sha256": "81e990ac48216f3f89ab2b056a1b15c7e9767ceda1acb8b8db7cf37d70ec8359"
+      },
+      "identities": {
+        "development_profiles": 2,
+        "development_identical_objects": 2,
+        "development_identical_c": 2
+      },
+      "counts": {
+        "native": 130,
+        "generated_O0": 390,
+        "generated_O2": 390,
+        "stage_comparisons": 15600
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "passed": 2
+      }
+    },
+    {
+      "kind": "fresh32",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "6eae1ac29702878e4e7a5b60c2d568739d753156839cd79dc0427ba03ec7520d",
+        "after_sha256": "0c70f6185df8768fc6009a162962f56853bf90618b48278ca04e89a35b3d8984"
+      },
+      "identities": {
+        "development_profiles": 24,
+        "development_identical_objects": 24,
+        "development_identical_c": 24,
+        "holdout_profiles": 8,
+        "holdout_identical_objects": 8,
+        "holdout_identical_c": 8
+      },
+      "counts": {
+        "native": 544,
+        "generated_O0": 1632,
+        "generated_O2": 1632,
+        "stage_comparisons": 58140
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "passed": 32
+      }
+    },
+    {
+      "kind": "fresh32",
+      "mode": "selected",
+      "reports": {
+        "before_sha256": "e840cd84c64cc7f76671b7ef2aad0474a9138a004842c54010322bbb72ad9f34",
+        "after_sha256": "b0b23d0949c204f49275434536f8dad740e8e942c4571099171190fd24e10bf2"
+      },
+      "identities": {
+        "development_profiles": 24,
+        "development_identical_objects": 24,
+        "development_identical_c": 24,
+        "holdout_profiles": 8,
+        "holdout_identical_objects": 8,
+        "holdout_identical_c": 8
+      },
+      "counts": {
+        "native": 544,
+        "generated_O0": 1632,
+        "generated_O2": 1632,
+        "stage_comparisons": 58140
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "passed": 32
+      }
+    }
+  ],
+  "validation": {
+    "rust_all_targets": {
+      "passed": 1757,
+      "failed": 0,
+      "ignored": 100,
+      "targets": 26
+    },
+    "native_popcnt_comparisons": 28512,
+    "unary_memory_c_comparisons": 8640,
+    "c_shift_64": "Latest raw/SSA/readable output passes O0/O2 UBSan at the count64 boundary.",
+    "smt": "pure-u64-v1: full count equals low32+high32 for every word; a truncated-width mutant yields a replayed counterexample.",
+    "clippy_all_targets": "passed with warnings denied",
+    "format": "passed"
+  },
+  "limits": [
+    "C value-model recovery for the new source builtin and generated helper remains classified unsupported.",
+    "The selected uint8_t local stores counts0..64; source-declared integer types remain a separate recovery target.",
+    "The fixed input comparisons establish concrete behavior; universal claims above apply to the stated expression model.",
+    "SWAR idiom recognition and richer variable-role names remain separate recovery tasks.",
+    "The pre-existing GCC O0 BST unsigned-bounds inconclusive remains in the existing SSE profile."
+  ],
+  "references": [
+    {
+      "title": "Intel SDM volume2B, POPCNT, page4-392",
+      "url": "https://www.intel.com/content/dam/www/public/us/en/documents/manuals/64-ia-32-architectures-software-developer-vol-2b-manual.pdf"
+    },
+    {
+      "title": "LLVM ctpop intrinsic",
+      "url": "https://llvm.org/docs/LangRef.html#llvm-ctpop-intrinsic"
+    }
+  ],
+  "local_evidence": {
+    "root": "target/checkpoints/population-count-v1",
+    "comparison_sha256": "19ea7ded356d4c3f20230d8d90f681a12e80c6eca7e57487f841f94968f0188d",
+    "review_c": "target/checkpoints/population-count-v1/review",
+    "cold_archive_policy": "Per-file SHA verification before removing raw reports; review C, logs and hashes remain."
+  }
+}
