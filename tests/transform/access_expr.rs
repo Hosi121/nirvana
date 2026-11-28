@@ -73,7 +73,9 @@ fn observe(expression: &Expr, input: &[u64], reads: &mut Vec<usize>) -> u64 {
                 }
             }
         }
-        Expr::Load { .. } => panic!("test oracle expects pure expressions"),
+        Expr::Load { .. } | Expr::CheckMemory { .. } => {
+            panic!("test oracle expects pure expressions")
+        }
     }
 }
 
@@ -95,7 +97,9 @@ fn syntax_reads(expression: &Expr, reads: &mut Vec<usize>) {
             syntax_reads(taken, reads);
             syntax_reads(not_taken, reads);
         }
-        Expr::Load { .. } => panic!("test oracle expects pure expressions"),
+        Expr::Load { .. } | Expr::CheckMemory { .. } => {
+            panic!("test oracle expects pure expressions")
+        }
     }
 }
 
@@ -407,7 +411,9 @@ fn drop_iteratively(expression: Expr) {
         match expression {
             Expr::Unary(_, value) => pending.push(*value),
             Expr::Binary(_, left, right) => pending.extend([*left, *right]),
-            Expr::Load { address, .. } => pending.push(*address),
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
+                pending.push(*address)
+            }
             Expr::Select {
                 condition,
                 taken,

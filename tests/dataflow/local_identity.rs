@@ -227,6 +227,7 @@ fn rewrite(expr: &Expr, map: &impl Fn(Reg) -> Reg) -> Expr {
         Expr::Const(_) => expr.clone(),
         Expr::Register(reg) => Expr::Register(map(*reg)),
         Expr::Binary(op, a, z) => b(*op, rewrite(a, map), rewrite(z, map)),
+        Expr::CheckMemory { address, check } => Expr::check_memory(rewrite(address, map), *check),
         Expr::Load { address, width } => Expr::load(rewrite(address, map), *width),
         Expr::Select {
             condition,

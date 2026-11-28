@@ -466,7 +466,7 @@ fn registers(e: &Expr, work: &mut Work) -> Option<BTreeSet<usize>> {
             Expr::Unary(_, value) => s.push(value),
             Expr::Const(_) => {}
             Expr::Binary(_, a, b) => s.extend([&**a, &**b]),
-            Expr::Load { address, .. } => s.push(address),
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => s.push(address),
             Expr::Select {
                 condition,
                 taken,
@@ -494,7 +494,9 @@ fn bounded_expression(e: &Expr, count: usize, nodes: &mut usize, work: &mut Work
             Expr::Unary(_, value) => s.push((value, d + 1)),
             Expr::Const(_) | Expr::Register(_) => {}
             Expr::Binary(_, a, b) => s.extend([(&**a, d + 1), (&**b, d + 1)]),
-            Expr::Load { address, .. } => s.push((address, d + 1)),
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
+                s.push((address, d + 1))
+            }
             Expr::Select {
                 condition,
                 taken,

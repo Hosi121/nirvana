@@ -348,7 +348,9 @@ fn validate_expression(
                 pending.push((right, depth + 1));
                 pending.push((left, depth + 1));
             }
-            Expr::Load { address, .. } => pending.push((address, depth + 1)),
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
+                pending.push((address, depth + 1))
+            }
             Expr::Select {
                 condition,
                 taken,
@@ -423,7 +425,7 @@ impl Collector<'_> {
             self.work.spend(1)?;
             nodes = nodes.checked_add(1)?;
             match expression {
-                Expr::Load { .. } => return Some(None),
+                Expr::Load { .. } | Expr::CheckMemory { .. } => return Some(None),
                 Expr::Unary(_, value) => pending.push(value),
                 Expr::Binary(_, left, right) => {
                     pending.push(right);
@@ -477,6 +479,7 @@ impl Collector<'_> {
                 }
                 Visit::Expression(expression) => match expression {
                     Expr::Unary(_, value) => pending.push(Visit::Expression(value)),
+                    Expr::CheckMemory { address, .. } => pending.push(Visit::Expression(address)),
                     Expr::Load { address, width } => {
                         pending.push(Visit::Load(address, *width));
                         pending.push(Visit::Expression(address));

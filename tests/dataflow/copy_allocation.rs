@@ -58,6 +58,9 @@ fn rewrite(expression: &Expr, register: &impl Fn(Reg) -> Reg) -> Expr {
         Expr::Unary(op, value) => Expr::unary(*op, rewrite(value, register)),
         Expr::Register(reg) => Expr::Register(register(*reg)),
         Expr::Binary(op, x, y) => b(*op, rewrite(x, register), rewrite(y, register)),
+        Expr::CheckMemory { address, check } => {
+            Expr::check_memory(rewrite(address, register), *check)
+        }
         Expr::Load { address, width } => Expr::load(rewrite(address, register), *width),
         Expr::Select {
             condition,

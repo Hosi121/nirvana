@@ -114,7 +114,9 @@ fn eval(expr: &Expr, registers: &[u64]) -> u64 {
                 eval(not_taken, registers)
             }
         }
-        Expr::Load { .. } => panic!("pure arithmetic test contains Load"),
+        Expr::Load { .. } | Expr::CheckMemory { .. } => {
+            panic!("pure arithmetic test contains Load")
+        }
     }
 }
 fn deps(expr: &Expr) -> BTreeSet<usize> {
@@ -132,7 +134,7 @@ fn deps(expr: &Expr) -> BTreeSet<usize> {
                 taken,
                 not_taken,
             } => pending.extend([&**condition, &**taken, &**not_taken]),
-            Expr::Load { address, .. } => pending.push(address),
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => pending.push(address),
             _ => {}
         }
     }
@@ -548,7 +550,7 @@ fn actual_division_fixture_keeps_native_ir_results_and_adopts_only_pure_reduced_
                 visit(taken, views);
                 visit(not_taken, views)
             }
-            Expr::Load { address, .. } => visit(address, views),
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => visit(address, views),
             _ => {}
         }
     }

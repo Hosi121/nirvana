@@ -304,7 +304,9 @@ impl Projection<'_> {
                     pending.push((b, depth + 1));
                     pending.push((a, depth + 1));
                 }
-                Expr::Load { address, .. } => pending.push((address, depth + 1)),
+                Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
+                    pending.push((address, depth + 1))
+                }
                 Expr::Select {
                     condition,
                     taken,

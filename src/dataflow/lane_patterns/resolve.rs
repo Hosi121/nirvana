@@ -221,7 +221,7 @@ impl Resolve<'_, '_> {
                 }
                 PatternExpr::Loaded
             }
-            Expr::Load { .. } => return None,
+            Expr::Load { .. } | Expr::CheckMemory { .. } => return None,
         })
     }
 }

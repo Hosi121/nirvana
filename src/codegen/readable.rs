@@ -278,7 +278,7 @@ fn needs_sequence(expression: &Expr) -> bool {
         match expr {
             Expr::Const(_) | Expr::Register(_) => {}
             Expr::Unary(_, value) => pending.push(value),
-            Expr::Load { address, .. } => {
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
                 loads += 1;
                 if loads > 1 {
                     return true;

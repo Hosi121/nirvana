@@ -70,6 +70,10 @@ pub enum Operation {
         address: ValueId,
         width: Width,
     },
+    CheckMemory {
+        address: ValueId,
+        check: ir::MemoryCheck,
+    },
     /// Perform the checked read, then yield a source-bound proved value.
     /// Memory recovery checks every byte against all reaching definitions.
     KnownLoad {

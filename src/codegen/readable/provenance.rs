@@ -172,7 +172,9 @@ impl Budget {
             self.bytes(1, size_of::<Expr>() + 16)?;
             match expression {
                 Expr::Const(_) | Expr::Register(_) => {}
-                Expr::Unary(_, value) | Expr::Load { address: value, .. } => {
+                Expr::Unary(_, value)
+                | Expr::Load { address: value, .. }
+                | Expr::CheckMemory { address: value, .. } => {
                     pending.push((value, depth + 1));
                 }
                 Expr::Binary(_, left, right) => {

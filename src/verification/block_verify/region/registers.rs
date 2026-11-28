@@ -90,7 +90,9 @@ fn used(program: &Program) -> BTreeSet<usize> {
                 Expr::Register(reg) => {
                     used.insert(reg.0);
                 }
-                Expr::Unary(_, value) | Expr::Load { address: value, .. } => pending.push(value),
+                Expr::Unary(_, value)
+                | Expr::Load { address: value, .. }
+                | Expr::CheckMemory { address: value, .. } => pending.push(value),
                 Expr::Binary(_, a, b) => pending.extend([&**a, &**b]),
                 Expr::Select {
                     condition,

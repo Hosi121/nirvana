@@ -46,6 +46,16 @@ impl Text {
                     indent,
                     format_args!("%{id} = load{} %{}", width.bits(), address.0),
                 )?,
+                Operation::CheckMemory { address, check } => self.line(
+                    indent,
+                    format_args!(
+                        "%{id} = check-memory {:?} {} bytes align {} %{}",
+                        check.access(),
+                        check.width().bytes(),
+                        check.alignment(),
+                        address.0
+                    ),
+                )?,
                 Operation::KnownLoad {
                     address,
                     width,

@@ -93,7 +93,7 @@ fn check_stability(
 fn checked_memory(e: &Expr, work: &mut Work) -> Result<bool, Error> {
     work.charge(1)?;
     Ok(match e {
-        Expr::Load { .. } => true,
+        Expr::Load { .. } | Expr::CheckMemory { .. } => true,
         Expr::Unary(_, x) => checked_memory(x, work)?,
         Expr::Binary(_, a, b) => checked_memory(a, work)? | checked_memory(b, work)?,
         Expr::Select {

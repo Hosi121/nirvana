@@ -144,6 +144,7 @@ impl Observer {
                     self.value(not_taken, point)?
                 }
             }
+            Expr::CheckMemory { .. } => panic!("this oracle models scalar memory transfers"),
             Expr::Load { address, width } => {
                 let address = self.value(address, point)?;
                 self.events.push(Event::Read(point, address, *width));

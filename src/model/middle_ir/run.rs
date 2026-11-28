@@ -13,6 +13,9 @@ fn evaluate(region: &Region, function: &Function, machine: &Machine) -> Result<u
                 machine.registers[function.storages[storage.0].0]
             }
             Operation::Load { address, width } => machine.load(values[address], *width)?,
+            Operation::CheckMemory { address, check } => {
+                machine.check_memory(values[address], *check)?
+            }
             Operation::KnownLoad {
                 address,
                 width,

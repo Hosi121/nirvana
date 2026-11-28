@@ -237,6 +237,7 @@ fn constant(region: &Region, constants: &[ssa_constants::ConstantValue]) -> Opti
     for binding in &region.bindings {
         let value = match &binding.operation {
             Operation::Pure(Pure::Constant(n)) => Some(*n),
+            Operation::CheckMemory { address, .. } => values[address],
             Operation::Pure(Pure::Unary(op, id)) => values[id].map(|n| op.evaluate(n)),
             Operation::Pure(Pure::Binary(op, a, b)) => {
                 values[a].zip(values[b]).map(|(a, b)| op.evaluate(a, b))

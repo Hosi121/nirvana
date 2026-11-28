@@ -255,6 +255,9 @@ fn evaluate(
             Evaluated::new(state.get(reg.0).copied().unwrap_or(Value::Unknown), true)
         }
         Expr::Load { .. } => Evaluated::new(Value::Unknown, false),
+        Expr::CheckMemory { address, .. } => {
+            Evaluated::new(evaluate(address, state, budget, depth + 1)?.value, false)
+        }
         Expr::Binary(op, left, right) => {
             let left = evaluate(left, state, budget, depth + 1)?;
             let right = evaluate(right, state, budget, depth + 1)?;
@@ -323,6 +326,7 @@ impl Collector<'_> {
                 self.expression(left, depth + 1)?;
                 self.expression(right, depth + 1)?;
             }
+            Expr::CheckMemory { address, .. } => self.expression(address, depth + 1)?,
             Expr::Load { address, width } => {
                 self.expression(address, depth + 1)?;
                 self.access(address, *width, AccessKind::Read)?;

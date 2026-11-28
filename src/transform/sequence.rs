@@ -8,7 +8,7 @@ use crate::model::ir::{Control, Place, Program};
 
 use std::fmt;
 
-use crate::model::ir::{Expr, Reg, Width};
+use crate::model::ir::{Expr, MemoryCheck, Reg, Width};
 
 /// Hard limits keep validation, recursive construction, and metadata cloning
 /// bounded even for expressions supplied by an untrusted frontend.
@@ -30,6 +30,12 @@ pub enum Evaluation {
         /// This may contain loads; it is analysis metadata, never executable.
         original_address: Expr,
         width: Width,
+    },
+    CheckMemory {
+        destination: Reg,
+        address: Expr,
+        original_address: Expr,
+        check: MemoryCheck,
     },
     If {
         condition: Expr,
@@ -146,7 +152,7 @@ fn validate(expression: &Expr, first_temporary: usize) -> Result<(), SequenceErr
                 pending.push((right, depth + 1, load_ancestors));
                 pending.push((left, depth + 1, load_ancestors));
             }
-            Expr::Load { address, .. } => {
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
                 pending.push((address, depth + 1, load_ancestors + 1));
             }
             Expr::Select {
@@ -208,6 +214,18 @@ impl Builder {
                     address: pure_address,
                     original_address: (**address).clone(),
                     width: *width,
+                });
+                Ok((steps, Expr::Register(destination)))
+            }
+            Expr::CheckMemory { address, check } => {
+                let (mut steps, pure_address) = self.expression(address)?;
+                let destination = self.temporary()?;
+                self.step(1)?;
+                steps.push(Evaluation::CheckMemory {
+                    destination,
+                    address: pure_address,
+                    original_address: (**address).clone(),
+                    check: *check,
                 });
                 Ok((steps, Expr::Register(destination)))
             }
@@ -278,7 +296,7 @@ pub(crate) fn validate_program(program: &Program) -> Result<(), SequenceError> {
                     pending.push((right, depth + 1, ancestors));
                     pending.push((left, depth + 1, ancestors));
                 }
-                Expr::Load { address, .. } => {
+                Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
                     loads += 1;
                     pending.push((address, depth + 1, ancestors + 1));
                 }

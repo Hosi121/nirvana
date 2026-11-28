@@ -199,6 +199,19 @@ pub(crate) fn runtime_header(module: &Module) -> String {
         code.push_str("}\n");
     }
     code.push_str(RUNTIME);
+    if module.program.shape().uses_memory_checks() {
+        code.push_str(r#"
+static inline uint64_t nirvana_check_memory(struct nirvana_memory *m, uint64_t address, uint64_t width, unsigned alignment, unsigned access) {
+    struct nv_module *s=m->state;
+    (void)nv_check(s, address, width, access);
+    if (address & (alignment - UINT64_C(1))) {
+        s->status=1; s->fault_address=address; s->fault_width=width; s->fault_access=access;
+        longjmp(s->jump,1);
+    }
+    return address;
+}
+"#);
+    }
     code
 }
 

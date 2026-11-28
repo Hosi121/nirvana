@@ -111,7 +111,7 @@ fn expression(value: &Expr, registers: &BTreeMap<usize, u64>) -> u64 {
             },
             registers,
         ),
-        Expr::Load { .. } => panic!("pure replay excludes memory"),
+        Expr::Load { .. } | Expr::CheckMemory { .. } => panic!("pure replay excludes memory"),
         Expr::Binary(op, a, z) => ir_value(
             b(
                 *op,

@@ -26,7 +26,7 @@ fn pure_inputs(
         match value {
             Expr::Register(r) => registers.push(*r),
             Expr::Const(_) => {}
-            Expr::Load { .. } => return Ok(None),
+            Expr::Load { .. } | Expr::CheckMemory { .. } => return Ok(None),
             Expr::Unary(_, v) => pending.push(v),
             Expr::Binary(_, a, b) => pending.extend([&**b, &**a]),
             Expr::Select {
@@ -166,7 +166,9 @@ pub(super) fn validate(context: &Context<'_>, claims: &Stability) -> Result<(), 
                 Expr::Const(_) => {}
                 Expr::Unary(_, v) => pending.push(v),
                 Expr::Binary(_, a, b) => pending.extend([&**a, &**b]),
-                Expr::Load { address, .. } => pending.push(address),
+                Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
+                    pending.push(address)
+                }
                 Expr::Select {
                     condition,
                     taken,

@@ -346,6 +346,13 @@ fn evaluate(
             value: registers.get(reg.0).copied().flatten(),
             pure: true,
         },
+        Expr::CheckMemory { address, .. } => {
+            let address = evaluate(address, registers, memory, budget, depth + 1)?;
+            Evaluated {
+                value: address.value,
+                pure: false,
+            }
+        }
         Expr::Load { address, width } => {
             let address = evaluate(address, registers, memory, budget, depth + 1)?;
             Evaluated {
@@ -455,6 +462,7 @@ impl Collector<'_> {
                 self.expression(left, depth + 1)?;
                 self.expression(right, depth + 1)?;
             }
+            Expr::CheckMemory { address, .. } => self.expression(address, depth + 1)?,
             Expr::Load { address, width } => {
                 self.expression(address, depth + 1)?;
                 self.access(address, *width, AccessKind::Read)?;

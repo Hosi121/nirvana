@@ -150,6 +150,7 @@ fn expr_bits(
             }
             *bits.get(entry.value.0)?
         }
+        Expr::CheckMemory { address, .. } => expr_bits(address, point, bits, cursor, budget)?,
         Expr::Load { address, width } => {
             expr_bits(address, point, bits, cursor, budget)?;
             width.bits() as u8
@@ -245,7 +246,7 @@ fn mark(
             }
             Expr::Unary(_, value) => pending.push(value),
             Expr::Binary(_, a, b) => pending.extend([&**b, &**a]),
-            Expr::Load { address, .. } => pending.push(address),
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => pending.push(address),
             Expr::Select {
                 condition,
                 taken,
@@ -337,7 +338,7 @@ fn walk_uses(
             walk_uses(a, map, facts, budget)?;
             walk_uses(b, map, facts, budget)?;
         }
-        Expr::Load { address, .. } => {
+        Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
             if matches!(**address, Expr::Register(_)) {
                 mark(
                     address,

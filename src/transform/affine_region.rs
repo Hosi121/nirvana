@@ -435,7 +435,7 @@ fn scan(nodes: &[Node], pure: bool, bounds: &mut Bounds, work: &mut Work) -> Res
                         (&**taken, depth + 1),
                         (&**not_taken, depth + 1),
                     ]),
-                    Expr::Load { address, .. } => {
+                    Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
                         if pure {
                             return Err(unsupported("region contains a load"));
                         }
@@ -506,7 +506,9 @@ impl Machine<'_> {
                 let branch = self.expression(condition)?.truth()?;
                 self.expression(if branch { taken } else { not_taken })
             }
-            Expr::Load { .. } => Err(unsupported("region contains a load")),
+            Expr::Load { .. } | Expr::CheckMemory { .. } => {
+                Err(unsupported("region contains a load"))
+            }
         }
     }
     fn nodes(&mut self, nodes: &[Node]) -> Result<Flow> {

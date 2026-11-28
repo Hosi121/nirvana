@@ -253,7 +253,9 @@ fn scan(
             Expr::Binary(_, left, right) => {
                 pending.extend([(&**right, depth + 1), (&**left, depth + 1)])
             }
-            Expr::Load { address, .. } => pending.push((address, depth + 1)),
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
+                pending.push((address, depth + 1))
+            }
             Expr::Select {
                 condition,
                 taken,
@@ -286,6 +288,7 @@ fn upper(
             }
             value
         }
+        Expr::CheckMemory { address, .. } => upper(address, state, storage, work)?,
         Expr::Load { address, width } => {
             upper(address, state, storage, work)?;
             unsigned_caps::load(*width)

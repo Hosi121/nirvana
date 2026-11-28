@@ -103,6 +103,7 @@ impl Oracle {
             Expr::Const(value) => *value,
             Expr::Unary(op, value) => crate::support::ir::unary_value(*op, self.expr(value)?),
             Expr::Register(reg) => self.registers[reg.0],
+            Expr::CheckMemory { .. } => panic!("this event oracle models scalar memory transfers"),
             Expr::Load { address, width } => {
                 let address = self.expr(address)?;
                 self.events.push((1, address, width.bytes() as u64));

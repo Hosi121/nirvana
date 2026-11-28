@@ -122,7 +122,9 @@ fn validate_expr(expr: &Expr, depth: usize, remaining: &mut usize) -> Option<()>
             validate_expr(a, depth + 1, remaining)?;
             validate_expr(b, depth + 1, remaining)?;
         }
-        Expr::Load { address, .. } => validate_expr(address, depth + 1, remaining)?,
+        Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
+            validate_expr(address, depth + 1, remaining)?
+        }
         Expr::Select {
             condition,
             taken,
@@ -286,7 +288,7 @@ impl<F: Fn(Reg) -> Option<usize>> Analysis<'_, F> {
                 self.data_expression(taken, data)?;
                 self.data_expression(not_taken, data)?;
             }
-            Expr::Const(_) | Expr::Load { .. } => {}
+            Expr::Const(_) | Expr::Load { .. } | Expr::CheckMemory { .. } => {}
         }
         Some(())
     }
@@ -330,7 +332,7 @@ impl<F: Fn(Reg) -> Option<usize>> Analysis<'_, F> {
         spend(&mut self.work, 1)?;
         match expr {
             Expr::Unary(_, value) => self.expression(value)?,
-            Expr::Load { address, .. } => {
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
                 self.address_use(address)?;
                 self.expression(address)?;
             }
@@ -633,7 +635,9 @@ impl<F: Fn(Reg) -> Option<usize>> Analysis<'_, F> {
                     }
                     Expr::Unary(_, value) => pending.push(value),
                     Expr::Binary(_, a, b) => pending.extend([&**a, &**b]),
-                    Expr::Load { address, .. } => pending.push(address),
+                    Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
+                        pending.push(address)
+                    }
                     Expr::Select {
                         condition,
                         taken,

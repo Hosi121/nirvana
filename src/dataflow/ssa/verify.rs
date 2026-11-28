@@ -143,7 +143,7 @@ fn check_reads(
             }
             Expr::Unary(_, value) => pending.push(value),
             Expr::Binary(_, left, right) => pending.extend([&**right, &**left]),
-            Expr::Load { address, .. } => pending.push(address),
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => pending.push(address),
             Expr::Select {
                 condition,
                 taken,

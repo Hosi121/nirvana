@@ -390,6 +390,16 @@ impl Collector<'_> {
                     _ => None,
                 }
             }
+            Expr::CheckMemory { address, .. } => self.child(
+                address,
+                PathEdge::Address,
+                point,
+                cursor,
+                path,
+                operand,
+                emit,
+                depth,
+            )?,
             Expr::Load { address, width } => {
                 let form = self.child(
                     address,

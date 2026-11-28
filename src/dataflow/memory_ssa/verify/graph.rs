@@ -169,6 +169,9 @@ impl BlockCheck<'_, '_> {
                 self.child(left, operand, path, PathEdge::Left)?;
                 self.child(right, operand, path, PathEdge::Right)?;
             }
+            Expr::CheckMemory { address, .. } => {
+                self.child(address, operand, path, PathEdge::Address)?;
+            }
             Expr::Load { address, width } => {
                 self.child(address, operand, path, PathEdge::Address)?;
                 self.access(operand, path, AccessKind::Read, *width, result)?;

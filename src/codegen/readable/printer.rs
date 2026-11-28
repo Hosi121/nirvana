@@ -226,6 +226,13 @@ impl Printer<'_> {
                 self.widths.get(&reg.0).copied().unwrap_or(Width::U64) == Width::U64,
             ),
             Expr::Load { address, width } => atom(self.load(point, address, address, *width), true),
+            Expr::CheckMemory { address, check } => atom(
+                crate::codegen::emit::memory_check_expression(
+                    *check,
+                    &self.expression_at(address, point).u64(),
+                ),
+                true,
+            ),
             Expr::Select {
                 condition,
                 taken,
@@ -507,6 +514,22 @@ impl Printer<'_> {
                     width,
                 } => {
                     let value = self.load(point, address, original_address, *width);
+                    line(
+                        code,
+                        indent,
+                        &format!("{} = {value};", self.register(*destination)),
+                    );
+                }
+                Evaluation::CheckMemory {
+                    destination,
+                    address,
+                    check,
+                    ..
+                } => {
+                    let value = crate::codegen::emit::memory_check_expression(
+                        *check,
+                        &self.expression_at(address, point).u64(),
+                    );
                     line(
                         code,
                         indent,
@@ -1210,7 +1233,9 @@ impl Printer<'_> {
                     taken,
                     not_taken,
                 } => pending.extend([&**condition, &**taken, &**not_taken]),
-                Expr::Load { address, .. } => pending.push(address),
+                Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
+                    pending.push(address)
+                }
                 _ => {}
             }
         }
@@ -1236,7 +1261,9 @@ impl Printer<'_> {
                     Expr::Const(_) => {}
                     Expr::Unary(_, value) => pending.push(value),
                     Expr::Binary(_, a, b) => pending.extend([&**a, &**b]),
-                    Expr::Load { address, .. } => pending.push(address),
+                    Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
+                        pending.push(address)
+                    }
                     Expr::Select {
                         condition,
                         taken,

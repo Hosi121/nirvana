@@ -191,7 +191,7 @@ fn unique_sites(nodes: &[Node], budget: &mut Budget) -> Option<BTreeMap<Point, b
                     Expr::Unary(_, value) => {
                         push(&mut pending, budget, Item::Expression(value, depth + 1))?
                     }
-                    Expr::Load { address, .. } => {
+                    Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
                         push(&mut pending, budget, Item::Expression(address, depth + 1))?
                     }
                     Expr::Binary(_, left, right) => {
@@ -236,7 +236,7 @@ fn reads<'a>(
                     seen.insert(name.as_str());
                 }
             }
-            Expr::Load { address, .. } => {
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
                 loads = loads.checked_add(1)?;
                 pending.push(address);
             }

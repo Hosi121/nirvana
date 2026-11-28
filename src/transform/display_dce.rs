@@ -194,7 +194,7 @@ fn inspect(expression: &Expr, program: &Program, budget: &mut Budget) -> Option<
                 stack.push((right, depth + 1));
                 stack.push((left, depth + 1));
             }
-            Expr::Load { address, .. } => {
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
                 has_load = true;
                 stack.push((address, depth + 1));
             }
@@ -432,7 +432,7 @@ fn proof_reads(
                 pending.push(left);
                 pending.push(right);
             }
-            Expr::Load { address, .. } => {
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
                 if require_pure {
                     return None;
                 }

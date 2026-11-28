@@ -149,7 +149,9 @@ fn expression(value: &Expr, bounds: &mut Bounds, work: &mut Work) -> Option<()> 
             Expr::Const(_) | Expr::Register(_) => {}
             Expr::Unary(_, value) => pending.push((value, depth + 1)),
             Expr::Binary(_, a, b) => pending.extend([(&**a, depth + 1), (&**b, depth + 1)]),
-            Expr::Load { address, .. } => pending.push((address, depth + 1)),
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
+                pending.push((address, depth + 1))
+            }
             Expr::Select {
                 condition,
                 taken,
@@ -245,7 +247,7 @@ fn pure(value: &Expr, work: &mut Work) -> Option<()> {
                 taken,
                 not_taken,
             } => pending.extend([&**condition, &**taken, &**not_taken]),
-            Expr::Load { .. } => return None,
+            Expr::Load { .. } | Expr::CheckMemory { .. } => return None,
         }
     }
     Some(())

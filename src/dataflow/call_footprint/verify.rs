@@ -266,7 +266,9 @@ fn expression_reads(expression: &Expr) -> Registers {
     while let Some(expression) = pending.pop() {
         match expression {
             Expr::Register(reg) => bits |= 1 << reg.0,
-            Expr::Unary(_, value) | Expr::Load { address: value, .. } => pending.push(value),
+            Expr::Unary(_, value)
+            | Expr::Load { address: value, .. }
+            | Expr::CheckMemory { address: value, .. } => pending.push(value),
             Expr::Binary(_, a, b) => pending.extend([a.as_ref(), b.as_ref()]),
             Expr::Select {
                 condition,

@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum Effect {
     Load(ValueId),
+    CheckMemory(ValueId),
     Select(ValueId, Vec<Effect>, Vec<Effect>),
 }
 #[derive(Clone)]
@@ -135,6 +136,15 @@ impl Lower<'_> {
                         value.nodes += 4;
                         value.depth += 2;
                     }
+                    value
+                }
+                Operation::CheckMemory { address, check } => {
+                    let mut value = self.get(&values, *address)?;
+                    value.expr = Expr::check_memory(value.expr, *check);
+                    value.effects.push(Effect::CheckMemory(binding.id));
+                    expected_effects.push(Effect::CheckMemory(binding.id));
+                    value.nodes += 1;
+                    value.depth += 1;
                     value
                 }
                 Operation::Select {

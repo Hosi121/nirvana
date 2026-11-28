@@ -69,6 +69,20 @@ impl Expressions {
                         width.bytes()
                     ),
                 ),
+                Evaluation::CheckMemory {
+                    destination,
+                    address,
+                    check,
+                    ..
+                } => line(
+                    code,
+                    indent,
+                    &format!(
+                        "{} = {};",
+                        self.register(*destination),
+                        super::memory_check_expression(*check, &self.expression(address))
+                    ),
+                ),
                 Evaluation::If {
                     condition,
                     taken,
@@ -218,6 +232,9 @@ impl Expressions {
                 self.expression(address),
                 width.bytes()
             ),
+            Expr::CheckMemory { address, check } => {
+                super::memory_check_expression(*check, &self.expression(address))
+            }
             Expr::Select {
                 condition,
                 taken,
@@ -280,7 +297,7 @@ fn needs_sequence(root: &Expr) -> bool {
                 pending.push(right);
                 pending.push(left);
             }
-            Expr::Load { address, .. } => {
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
                 loads += 1;
                 if loads > 1 {
                     return true;

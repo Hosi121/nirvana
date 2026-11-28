@@ -304,7 +304,7 @@ impl Walker<'_, '_> {
                 self.uses.merge(read.value, demand);
             }
             Expr::Const(_) => {}
-            Expr::Load { address, .. } => {
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
                 let demand = self.address(part, path)?;
                 self.child(address, demand, part, path, PathEdge::Address, cursor)?;
             }

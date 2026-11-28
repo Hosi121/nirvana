@@ -16,7 +16,9 @@ pub(super) fn consume_reads<D: Domain>(
             Expr::Register(_) => {
                 read(expression, point, states, cursor)?;
             }
-            Expr::Unary(_, x) | Expr::Load { address: x, .. } => pending.push(x),
+            Expr::Unary(_, x)
+            | Expr::Load { address: x, .. }
+            | Expr::CheckMemory { address: x, .. } => pending.push(x),
             Expr::Binary(_, a, b) => {
                 pending.push(b);
                 pending.push(a);

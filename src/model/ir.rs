@@ -189,6 +189,12 @@ pub enum Expr {
         address: Box<Expr>,
         width: Width,
     },
+    /// Validate the entire byte span and alignment, then yield its address.
+    /// This is an ordered, faulting operation even when the result is unused.
+    CheckMemory {
+        address: Box<Expr>,
+        check: MemoryCheck,
+    },
     Select {
         condition: Box<Expr>,
         taken: Box<Expr>,
@@ -197,6 +203,20 @@ pub enum Expr {
 }
 
 impl Expr {
+    pub(crate) fn children(&self) -> [Option<&Self>; 3] {
+        match self {
+            Self::Const(_) | Self::Register(_) => [None, None, None],
+            Self::Unary(_, value)
+            | Self::Load { address: value, .. }
+            | Self::CheckMemory { address: value, .. } => [Some(value), None, None],
+            Self::Binary(_, left, right) => [Some(left), Some(right), None],
+            Self::Select {
+                condition,
+                taken,
+                not_taken,
+            } => [Some(condition), Some(taken), Some(not_taken)],
+        }
+    }
     pub fn unary(op: UnaryOp, value: Self) -> Self {
         Self::Unary(op, Box::new(value))
     }
@@ -208,6 +228,12 @@ impl Expr {
         Self::Load {
             address: Box::new(address),
             width,
+        }
+    }
+    pub fn check_memory(address: Self, check: MemoryCheck) -> Self {
+        Self::CheckMemory {
+            address: Box::new(address),
+            check,
         }
     }
     pub fn select(condition: Self, taken: Self, not_taken: Self) -> Self {
@@ -224,6 +250,9 @@ impl Expr {
             Self::Register(Reg(index)) => machine.registers[*index],
             Self::Unary(op, value) => op.evaluate(value.evaluate(machine)?),
             Self::Load { address, width } => machine.load(address.evaluate(machine)?, *width)?,
+            Self::CheckMemory { address, check } => {
+                machine.check_memory(address.evaluate(machine)?, *check)?
+            }
             Self::Select {
                 condition,
                 taken,
@@ -251,7 +280,9 @@ impl Expr {
             Self::Binary(_, left, right) => left
                 .invalid_register(count)
                 .or_else(|| right.invalid_register(count)),
-            Self::Load { address, .. } => address.invalid_register(count),
+            Self::Load { address, .. } | Self::CheckMemory { address, .. } => {
+                address.invalid_register(count)
+            }
             Self::Select {
                 condition,
                 taken,
@@ -265,7 +296,7 @@ impl Expr {
 
     pub(crate) fn uses_memory(&self) -> bool {
         match self {
-            Self::Load { .. } => true,
+            Self::Load { .. } | Self::CheckMemory { .. } => true,
             Self::Unary(_, value) => value.uses_memory(),
             Self::Binary(_, left, right) => left.uses_memory() || right.uses_memory(),
             Self::Select {
@@ -285,7 +316,9 @@ impl Expr {
                     || left.uses_binary_matching(predicate)
                     || right.uses_binary_matching(predicate)
             }
-            Self::Load { address, .. } => address.uses_binary_matching(predicate),
+            Self::Load { address, .. } | Self::CheckMemory { address, .. } => {
+                address.uses_binary_matching(predicate)
+            }
             Self::Select {
                 condition,
                 taken,
@@ -305,7 +338,9 @@ impl Expr {
             Self::Binary(_, a, b) => {
                 a.uses_unary_operator(operator) || b.uses_unary_operator(operator)
             }
-            Self::Load { address, .. } => address.uses_unary_operator(operator),
+            Self::Load { address, .. } | Self::CheckMemory { address, .. } => {
+                address.uses_unary_operator(operator)
+            }
             Self::Select {
                 condition,
                 taken,
@@ -438,6 +473,38 @@ impl AccessSize {
 impl From<Width> for AccessSize {
     fn from(width: Width) -> Self {
         Self(width.bytes() as u32)
+    }
+}
+
+/// Validated preflight descriptor for a bundled memory operation.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct MemoryCheck {
+    width: AccessSize,
+    alignment: u32,
+    access: AccessKind,
+}
+
+impl MemoryCheck {
+    pub const fn new(width: AccessSize, alignment: u32, access: AccessKind) -> Option<Self> {
+        if alignment.is_power_of_two() {
+            Some(Self {
+                width,
+                alignment,
+                access,
+            })
+        } else {
+            None
+        }
+    }
+
+    pub const fn width(self) -> AccessSize {
+        self.width
+    }
+    pub const fn alignment(self) -> u32 {
+        self.alignment
+    }
+    pub const fn access(self) -> AccessKind {
+        self.access
     }
 }
 
@@ -643,6 +710,26 @@ impl Machine {
             })
     }
 
+    pub(crate) fn check_memory(
+        &self,
+        address: u64,
+        check: MemoryCheck,
+    ) -> Result<u64, MemoryFault> {
+        if address & (u64::from(check.alignment()) - 1) == 0
+            && self
+                .checked_range(address, check.width().bytes(), check.access())
+                .is_some()
+        {
+            Ok(address)
+        } else {
+            Err(MemoryFault {
+                access: check.access(),
+                address,
+                width: check.width(),
+            })
+        }
+    }
+
     pub(crate) fn load(&self, address: u64, width: Width) -> Result<u64, MemoryFault> {
         let offset = self.offset(address, width, AccessKind::Read)?;
         let mut bytes = [0; 8];
@@ -714,6 +801,31 @@ impl Machine {
 }
 
 impl Program {
+    pub(crate) fn uses_memory_checks(&self) -> bool {
+        let mut pending = Vec::new();
+        for instruction in &self.instructions {
+            for assignment in &instruction.assignments {
+                pending.push(&assignment.value);
+                if let Place::Memory { address, .. } = &assignment.destination {
+                    pending.push(address);
+                }
+            }
+            match &instruction.control {
+                Control::Branch {
+                    condition: value, ..
+                }
+                | Control::Return(value) => pending.push(value),
+                _ => {}
+            }
+        }
+        while let Some(expression) = pending.pop() {
+            if matches!(expression, Expr::CheckMemory { .. }) {
+                return true;
+            }
+            pending.extend(expression.children().into_iter().flatten());
+        }
+        false
+    }
     pub fn new(
         entry: Address,
         register_count: usize,

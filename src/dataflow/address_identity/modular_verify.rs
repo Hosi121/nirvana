@@ -279,6 +279,9 @@ impl Checker<'_> {
                     _ => None,
                 }
             }
+            Expr::CheckMemory { address, .. } => {
+                self.expression(address, point, cursor, depth + 1)?
+            }
             Expr::Load { address, .. } => {
                 self.expression(address, point, cursor, depth + 1)?;
                 None
@@ -503,6 +506,17 @@ impl Checker<'_> {
             Expr::Binary(_, a, b) => {
                 self.child(a, PathEdge::Left, point, operand, path, cursor, depth)?;
                 self.child(b, PathEdge::Right, point, operand, path, cursor, depth)?;
+            }
+            Expr::CheckMemory { address, .. } => {
+                self.child(
+                    address,
+                    PathEdge::Address,
+                    point,
+                    operand,
+                    path,
+                    cursor,
+                    depth,
+                )?;
             }
             Expr::Load { address, width } => {
                 let first_read = *cursor;

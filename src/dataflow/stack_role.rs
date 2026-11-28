@@ -177,7 +177,9 @@ impl StackRoles {
                     // Opaque/mixed reads and lazy choices cannot seed a
                     // register identity merely because their value is spilled.
                     let safe = sources[reg.0].is_none_or(|(site, value)| match value {
-                        Expr::Load { .. } => projection.loaded(value, site).is_some(),
+                        Expr::Load { .. } | Expr::CheckMemory { .. } => {
+                            projection.loaded(value, site).is_some()
+                        }
                         Expr::Select { .. } => false,
                         _ => true,
                     });
@@ -204,7 +206,9 @@ impl StackRoles {
         }
         for (register, candidates) in evidence.iter().enumerate() {
             let safe = sources[register].is_none_or(|(site, value)| match value {
-                Expr::Load { .. } => projection.loaded(value, site).is_some(),
+                Expr::Load { .. } | Expr::CheckMemory { .. } => {
+                    projection.loaded(value, site).is_some()
+                }
                 Expr::Select { .. } => false,
                 _ => true,
             });
@@ -338,7 +342,7 @@ impl Projection<'_> {
             Expr::Unary(op, value) => Expr::unary(*op, self.expression(value, site, budget)?),
             Expr::Register(reg) => Expr::Register(self.reg(*reg)),
             Expr::Const(_) => value.clone(),
-            Expr::Load { .. } => {
+            Expr::Load { .. } | Expr::CheckMemory { .. } => {
                 if let Some(root) = site.and_then(|site| self.loaded(value, site)) {
                     Expr::Register(Reg(self.first + root))
                 } else {
@@ -442,7 +446,9 @@ fn validate_expr(value: &Expr, count: usize, depth: usize, budget: &mut Budget) 
             validate_expr(a, count, depth + 1, budget)?;
             validate_expr(b, count, depth + 1, budget)?;
         }
-        Expr::Load { address, .. } => validate_expr(address, count, depth + 1, budget)?,
+        Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
+            validate_expr(address, count, depth + 1, budget)?
+        }
         Expr::Select {
             condition,
             taken,

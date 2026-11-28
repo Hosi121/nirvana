@@ -428,6 +428,9 @@ impl Reads<'_> {
                 Expr::Register(Reg(self.raw + self.plan.by_value[read.value.0]))
             }
             Expr::Binary(op, a, b) => Expr::binary(*op, self.expression(a)?, self.expression(b)?),
+            Expr::CheckMemory { address, check } => {
+                Expr::check_memory(self.expression(address)?, *check)
+            }
             Expr::Load { address, width } => Expr::load(self.expression(address)?, *width),
             Expr::Select {
                 condition,

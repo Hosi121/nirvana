@@ -113,7 +113,7 @@ fn bounded_pure(expression: &Expr) -> Option<()> {
         match expression {
             Expr::Const(_) | Expr::Register(_) => {}
             Expr::Unary(_, value) => pending.push((value, depth + 1)),
-            Expr::Load { .. } => return None,
+            Expr::Load { .. } | Expr::CheckMemory { .. } => return None,
             Expr::Binary(_, left, right) => {
                 pending.extend([(&**left, depth + 1), (&**right, depth + 1)]);
             }
@@ -144,7 +144,7 @@ fn has_register(expression: &Expr) -> bool {
                 taken,
                 not_taken,
             } => pending.extend([&**condition, &**taken, &**not_taken]),
-            Expr::Load { .. } => return false, // Preflight excludes this case.
+            Expr::Load { .. } | Expr::CheckMemory { .. } => return false, // Preflight excludes this case.
         }
     }
     false

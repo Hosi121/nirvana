@@ -11,7 +11,9 @@ pub fn node_count(expression: &Expr) -> usize {
     match expression {
         Expr::Const(_) | Expr::Register(_) => 1,
         Expr::Unary(_, value) => 1usize.saturating_add(node_count(value)),
-        Expr::Load { address, .. } => 1usize.saturating_add(node_count(address)),
+        Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
+            1usize.saturating_add(node_count(address))
+        }
         Expr::Binary(_, left, right) => 1usize
             .saturating_add(node_count(left))
             .saturating_add(node_count(right)),
@@ -47,6 +49,7 @@ fn simplify_impl(expression: &Expr, words: bool, opaque: &dyn Fn(&Expr) -> bool)
     let mut result = match expression {
         Expr::Const(_) | Expr::Register(_) => expression.clone(),
         Expr::Unary(op, value) => Expr::unary(*op, child(value)),
+        Expr::CheckMemory { address, check } => Expr::check_memory(child(address), *check),
         Expr::Load { address, width } => Expr::load(child(address), *width),
         Expr::Binary(op, left, right) => Expr::binary(*op, child(left), child(right)),
         Expr::Select {
@@ -85,7 +88,7 @@ fn pure(expression: &Expr) -> bool {
     match expression {
         Expr::Const(_) | Expr::Register(_) => true,
         Expr::Unary(_, value) => pure(value),
-        Expr::Load { .. } => false,
+        Expr::Load { .. } | Expr::CheckMemory { .. } => false,
         Expr::Binary(_, left, right) => pure(left) && pure(right),
         Expr::Select {
             condition,

@@ -262,6 +262,9 @@ impl Replay<'_> {
                 self.work.evidence.reads += 1;
                 value
             }
+            Expr::CheckMemory { address, .. } => {
+                self.expression(address, point, cursor, depth + 1)?
+            }
             Expr::Load { address, width } => {
                 self.expression(address, point, cursor, depth + 1)?;
                 kernel::load(*width)

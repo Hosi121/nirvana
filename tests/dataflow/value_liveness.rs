@@ -340,7 +340,9 @@ fn read_registers(expr: &Expr, reads: &mut Vec<usize>) {
             read_registers(a, reads);
             read_registers(b, reads);
         }
-        Expr::Load { address, .. } => read_registers(address, reads),
+        Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
+            read_registers(address, reads)
+        }
         Expr::Select {
             condition,
             taken,

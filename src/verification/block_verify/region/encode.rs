@@ -64,7 +64,7 @@ fn known(expression: &Expr, values: &[Option<u64>]) -> Option<u64> {
         Expr::Register(Reg(id)) => values[*id],
         Expr::Unary(op, value) => Some(op.evaluate(known(value, values)?)),
         Expr::Binary(op, a, b) => Some(op.evaluate(known(a, values)?, known(b, values)?)),
-        Expr::Load { .. } => None,
+        Expr::Load { .. } | Expr::CheckMemory { .. } => None,
         Expr::Select {
             condition,
             taken,
@@ -89,7 +89,7 @@ fn known(expression: &Expr, values: &[Option<u64>]) -> Option<u64> {
 
 fn may_load(expression: &Expr) -> bool {
     match expression {
-        Expr::Load { .. } => true,
+        Expr::Load { .. } | Expr::CheckMemory { .. } => true,
         Expr::Const(_) | Expr::Register(_) => false,
         Expr::Unary(_, value) => may_load(value),
         Expr::Binary(_, left, right) => may_load(left) || may_load(right),

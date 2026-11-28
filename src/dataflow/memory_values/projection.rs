@@ -12,7 +12,7 @@ fn reads(e: &Expr, budget: &mut Budget) -> Option<usize> {
             Expr::Register(_) => count = count.checked_add(1)?,
             Expr::Unary(_, v) => pending.push(v),
             Expr::Binary(_, a, b) => pending.extend([&**a, &**b]),
-            Expr::Load { address, .. } => pending.push(address),
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => pending.push(address),
             Expr::Select {
                 condition,
                 taken,

@@ -223,7 +223,7 @@ impl Work {
             }
             match e {
                 Expr::Const(_) | Expr::Register(_) => {}
-                Expr::Load { .. } => return None,
+                Expr::Load { .. } | Expr::CheckMemory { .. } => return None,
                 Expr::Unary(_, value) => pending.push((value, d + 1)),
                 Expr::Binary(_, a, b) => pending.extend([(&**a, d + 1), (&**b, d + 1)]),
                 Expr::Select {

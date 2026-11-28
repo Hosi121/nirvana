@@ -340,7 +340,7 @@ fn abstract_value(
         },
         Expr::Const(value) => Values::constant(*value),
         Expr::Register(reg) => facts.get(&reg.0).cloned().unwrap_or(Values::Unknown),
-        Expr::Load { .. } => Values::Unknown,
+        Expr::Load { .. } | Expr::CheckMemory { .. } => Values::Unknown,
         Expr::Binary(op, left, right) => {
             let left = abstract_value(left, facts, work)?;
             let right = abstract_value(right, facts, work)?;
@@ -586,7 +586,7 @@ fn scan(nodes: &[Node], pure: bool, bounds: &mut Bounds, work: &mut Work) -> Res
                         bounds.registers.insert(reg.0);
                     }
                     Expr::Const(_) => {}
-                    Expr::Load { address, .. } => {
+                    Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
                         if pure {
                             return Err(unsupported("region contains a load"));
                         }
@@ -656,7 +656,9 @@ impl Machine<'_> {
                 let condition = self.expression(condition)?;
                 self.expression(if condition != 0 { taken } else { not_taken })?
             }
-            Expr::Load { .. } => return Err(unsupported("region contains a load")),
+            Expr::Load { .. } | Expr::CheckMemory { .. } => {
+                return Err(unsupported("region contains a load"));
+            }
         })
     }
     fn nodes(&mut self, nodes: &[Node]) -> Result<Flow> {

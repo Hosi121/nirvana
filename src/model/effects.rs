@@ -294,7 +294,9 @@ fn validate_syntax(count: usize, instructions: &[Instruction]) -> Result<(), Bui
                     expressions.push((left, depth + 1));
                     expressions.push((right, depth + 1));
                 }
-                Expr::Load { address, .. } => expressions.push((address, depth + 1)),
+                Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
+                    expressions.push((address, depth + 1))
+                }
                 Expr::Select {
                     condition,
                     taken,
@@ -334,7 +336,9 @@ fn discard(instructions: Vec<Instruction>) {
                 expressions.push(*left);
                 expressions.push(*right);
             }
-            Expr::Load { address, .. } => expressions.push(*address),
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
+                expressions.push(*address)
+            }
             Expr::Select {
                 condition,
                 taken,

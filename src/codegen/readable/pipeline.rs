@@ -366,6 +366,9 @@ fn emit_prepared_layout(
     }
     if program.uses_memory() {
         code.push_str(MEMORY_HELPERS);
+        if program.uses_memory_checks() {
+            code.push_str(crate::codegen::emit::MEMORY_CHECK_HELPER);
+        }
         if views.is_some() || options.compact_memory || options.recover_objects {
             code.push_str(VIEW_HELPERS);
         }

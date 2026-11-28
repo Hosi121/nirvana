@@ -63,6 +63,9 @@ fn remap(program: &Program, allocation: &LocalAllocation) -> Program {
             Expr::Unary(op, value) => Expr::unary(*op, expression(value, map)),
             Expr::Register(reg) => Expr::Register(map(*reg)),
             Expr::Binary(op, a, z) => b(*op, expression(a, map), expression(z, map)),
+            Expr::CheckMemory { address, check } => {
+                Expr::check_memory(expression(address, map), *check)
+            }
             Expr::Load { address, width } => Expr::load(expression(address, map), *width),
             Expr::Select {
                 condition,

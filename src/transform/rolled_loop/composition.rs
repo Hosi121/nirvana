@@ -40,7 +40,7 @@ fn dependencies(expression: &Expr) -> Option<BTreeSet<usize>> {
             Expr::Register(Reg(id)) => {
                 read.insert(*id);
             }
-            Expr::Load { .. } => return None,
+            Expr::Load { .. } | Expr::CheckMemory { .. } => return None,
             Expr::Unary(_, value) => pending.push(value),
             Expr::Binary(_, a, b) => pending.extend([&**a, &**b]),
             Expr::Select {

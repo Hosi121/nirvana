@@ -100,7 +100,9 @@ pub(super) fn bounded(
                     Expr::Const(_) | Expr::Register(_) => {}
                     Expr::Unary(_, value) => pending.push((value, depth + 1)),
                     Expr::Binary(_, a, b) => pending.extend([(&**a, depth + 1), (&**b, depth + 1)]),
-                    Expr::Load { address, .. } => pending.push((address, depth + 1)),
+                    Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
+                        pending.push((address, depth + 1))
+                    }
                     Expr::Select {
                         condition,
                         taken,
@@ -154,7 +156,7 @@ fn proposed_reads(
             }
             Expr::Unary(_, value) => pending.push(value),
             Expr::Binary(_, a, b) => pending.extend([&**a, &**b]),
-            Expr::Load { address, .. } => pending.push(address),
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => pending.push(address),
             Expr::Select {
                 condition,
                 taken,
@@ -177,6 +179,16 @@ pub(super) fn same(a: &Expr, b: &Expr, work: &mut Work) -> Result<bool, Error> {
             (Expr::Binary(a, al, ar), Expr::Binary(b, bl, br)) if a == b => {
                 pending.extend([(&**al, &**bl), (&**ar, &**br)])
             }
+            (
+                Expr::CheckMemory {
+                    address: a,
+                    check: x,
+                },
+                Expr::CheckMemory {
+                    address: b,
+                    check: y,
+                },
+            ) if x == y => pending.push((a, b)),
             (
                 Expr::Load {
                     address: a,
@@ -293,7 +305,9 @@ pub(super) fn unique_private(
                 }
                 Expr::Unary(_, value) => pending.push(value),
                 Expr::Binary(_, a, b) => pending.extend([&**a, &**b]),
-                Expr::Load { address, .. } => pending.push(address),
+                Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
+                    pending.push(address)
+                }
                 Expr::Select {
                     condition,
                     taken,

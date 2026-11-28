@@ -160,7 +160,9 @@ fn bounded_expression(expression: &Expr, remaining: &mut usize) -> Option<()> {
         }
         *remaining = remaining.checked_sub(1)?;
         match expression {
-            Expr::Unary(_, value) | Expr::Load { address: value, .. } => {
+            Expr::Unary(_, value)
+            | Expr::Load { address: value, .. }
+            | Expr::CheckMemory { address: value, .. } => {
                 pending.push((value, depth + 1));
             }
             Expr::Binary(_, left, right) => {

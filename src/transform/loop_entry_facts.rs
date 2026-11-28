@@ -230,6 +230,7 @@ impl Bounds<'_> {
                 }
                 self.value(read.value, depth + 1)?
             }
+            Expr::CheckMemory { address, .. } => self.expr(address, reads, cursor, depth + 1)?,
             Expr::Load { address, width } => {
                 self.expr(address, reads, cursor, depth + 1)?;
                 (0, width.mask())

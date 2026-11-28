@@ -32,6 +32,16 @@ static inline uint64_t nirvana_test_read_offset(struct nirvana_memory *m, uint64
         load,
         "uint64_t offset = nirvana_test_read_offset(m, address, width), value = 0;",
     );
+    let code = if code.contains("static inline uint64_t nirvana_check_memory(") {
+        let check = "(void)nirvana_offset(m, address, width);";
+        assert_eq!(code.matches(check).count(), 1);
+        code.replace(
+            check,
+            "(void)nirvana_test_offset(m, address, width, access);",
+        )
+    } else {
+        code
+    };
     let prefix = "#include <stdint.h>\n#include <setjmp.h>\nstatic uint64_t nirvana_test_address, nirvana_test_width;\nstatic unsigned nirvana_test_access;\n_Noreturn void nirvana_test_abort(void);\n#define abort nirvana_test_abort\n";
     prefix.to_owned() + &code
 }
@@ -62,12 +72,6 @@ pub fn source_with_stack(
     memory_size: usize,
     stack: u64,
 ) -> String {
-    assert!((1..=4).contains(&initialized_words));
-    assert!((8..=65_536).contains(&memory_size) && memory_size & 7 == 0);
-    let last_word = memory_size - 8;
-    let words = memory_size / 8;
-    assert!((4096..=4096 + memory_size as u64).contains(&stack));
-    let code = instrument(&output.code);
     let mut arguments: Vec<_> = output
         .parameters
         .iter()
@@ -75,6 +79,30 @@ pub fn source_with_stack(
         .collect();
     arguments.extend(["memory", "UINT64_C(4096)", "sizeof(memory)"].map(String::from));
     let arguments = arguments.join(", ");
+    source_for_call(
+        &output.code,
+        &format!("nirvana_readable({arguments})"),
+        register_count,
+        initialized_words,
+        memory_size,
+        stack,
+    )
+}
+
+pub fn source_for_call(
+    code: &str,
+    call: &str,
+    register_count: usize,
+    initialized_words: usize,
+    memory_size: usize,
+    stack: u64,
+) -> String {
+    assert!((1..=4).contains(&initialized_words));
+    assert!((8..=65_536).contains(&memory_size) && memory_size & 7 == 0);
+    let last_word = memory_size - 8;
+    let words = memory_size / 8;
+    assert!((4096..=4096 + memory_size as u64).contains(&stack));
+    let code = instrument(code);
     let harness = format!(
         r#"
 #undef abort
@@ -104,7 +132,7 @@ int main(void) {{
         registers[{rsp}]=UINT64_C({stack});
         (void)registers;
         result=0;fault=0;nirvana_test_address=0;nirvana_test_access=0;nirvana_test_width=0;
-        if(setjmp(jump)==0) result=nirvana_readable({arguments});
+        if(setjmp(jump)==0) result={call};
         else fault=1;
         uint64_t words[{words}]={{0}};
         for(unsigned i=0;i<{memory_size};++i) words[i/8]|=(uint64_t)memory[i]<<((i%8)*8);

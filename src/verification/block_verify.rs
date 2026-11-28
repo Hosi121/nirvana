@@ -153,8 +153,27 @@ impl Builder {
         write: bool,
         guard: &str,
     ) {
-        let bytes = width.bytes() as u64;
-        let valid = self.bool(format!("(and (bvule {address} {}) (bvuge {address} base) (bvuge size {}) (bvule (bvsub {address} base) (bvsub size {})))", word(u64::MAX - bytes + 1), word(bytes), word(bytes)));
+        self.check_span(state, address, width.bytes() as u64, 1, write, guard);
+    }
+    fn check_span(
+        &mut self,
+        state: &mut State,
+        address: &str,
+        bytes: u64,
+        alignment: u32,
+        write: bool,
+        guard: &str,
+    ) {
+        let range = self.bool(format!("(and (bvule {address} {}) (bvuge {address} base) (bvuge size {}) (bvule (bvsub {address} base) (bvsub size {})))", word(u64::MAX - bytes + 1), word(bytes), word(bytes)));
+        let valid = if alignment == 1 {
+            range
+        } else {
+            self.bool(format!(
+                "(and {range} (= (bvand {address} {}) {}))",
+                word(u64::from(alignment) - 1),
+                word(0)
+            ))
+        };
         let bad = self.bool(format!("(and {} {guard} (not {valid}))", state.alive));
         state.fault_access = self.value(format!(
             "(ite {bad} {} {})",
@@ -179,6 +198,18 @@ impl Builder {
         }
         Ok(match expression {
             Expr::Const(value) => word(*value),
+            Expr::CheckMemory { address, check } => {
+                let address = self.expression(address, state, guard, depth + 1)?;
+                self.check_span(
+                    state,
+                    &address,
+                    check.width().bytes() as u64,
+                    check.alignment(),
+                    check.access() == crate::model::ir::AccessKind::Write,
+                    guard,
+                );
+                address
+            }
             Expr::Unary(op, value) => {
                 let value = self.expression(value, state, guard, depth + 1)?;
                 self.value(unary_term(op, &value))
@@ -541,7 +572,7 @@ fn dependencies(expression: &Expr, registers: &mut Registers) -> bool {
             let b = dependencies(right, registers);
             a || b
         }
-        Expr::Load { address, .. } => {
+        Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
             dependencies(address, registers);
             true
         }

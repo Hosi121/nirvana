@@ -342,7 +342,9 @@ fn expression_rollback(
             }
             expression_rollback(b, initial, candidate, known, work)
         }
-        Expr::Load { address, .. } => expression_rollback(address, initial, candidate, known, work),
+        Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
+            expression_rollback(address, initial, candidate, known, work)
+        }
         Expr::Select {
             condition,
             taken,

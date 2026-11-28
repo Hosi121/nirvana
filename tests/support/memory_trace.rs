@@ -112,6 +112,9 @@ impl Replay<'_> {
                 self.child(site, operand, left, path, PathEdge::Left)?;
                 self.child(site, operand, right, path, PathEdge::Right)?;
             }
+            Expr::CheckMemory { address, .. } => {
+                self.child(site, operand, address, path, PathEdge::Address)?
+            }
             Expr::Load { address, width } => {
                 self.child(site, operand, address, path, PathEdge::Address)?;
                 let address = self.evaluate(address)?;

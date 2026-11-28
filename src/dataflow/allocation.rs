@@ -486,7 +486,9 @@ fn reads(
             reads(left, indices, uses, budget, depth + 1)?;
             reads(right, indices, uses, budget, depth + 1)?;
         }
-        Expr::Load { address, .. } => reads(address, indices, uses, budget, depth + 1)?,
+        Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
+            reads(address, indices, uses, budget, depth + 1)?
+        }
         Expr::Select {
             condition,
             taken,

@@ -11,6 +11,21 @@ pub(crate) fn runtime_header() -> &'static str {
     helpers::HEADER
 }
 
+pub(crate) fn append_memory_check_helper(program: &crate::model::ir::Program, code: &mut String) {
+    if program.uses_memory_checks() {
+        code.push_str(r#"
+static inline uint64_t nirvana_check_memory(struct nirvana_memory *m, uint64_t address, uint64_t width, unsigned alignment, unsigned access) {
+    (void)nirvana_checked_offset(m, address, width, access);
+    if (address & (alignment - UINT64_C(1))) {
+        m->effects->status=1; m->effects->fault_address=address; m->effects->fault_width=width; m->effects->fault_access=access;
+        longjmp(*m->jump,1);
+    }
+    return address;
+}
+"#);
+    }
+}
+
 pub(crate) const FUNCTION_OPEN: &str = "\nunsigned nirvana_effect_run(uint64_t *r, uint8_t *memory, uint64_t base, uint64_t size, struct nirvana_effects *e) {\n    jmp_buf jump;\n    struct nirvana_memory m = {memory,base,size,e,&jump};\n    (void)r; (void)m;\n    e->status=0; e->result=0; e->output_size=0; e->consumed=0; e->started=0;\n    e->fault_address=0; e->fault_width=0; e->fault_access=0; e->unknown_target=0;\n    if(setjmp(jump)!=0) return e->status;\n";
 
 /// Registers, memory, output and outcome storage are distinct host objects.
@@ -21,6 +36,7 @@ pub fn emit_c(program: &Program) -> Result<String, SequenceError> {
     let mut code = String::from("#include <stdint.h>\n#include <setjmp.h>\n");
     integer::append_helpers(program.shape(), &mut code);
     code.push_str(runtime_header());
+    append_memory_check_helper(program.shape(), &mut code);
     writeln!(
         code,
         "\n#define NIRVANA_EFFECT_REGISTERS {}",

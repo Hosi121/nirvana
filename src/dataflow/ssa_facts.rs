@@ -326,6 +326,10 @@ fn evaluate<D: Domain>(
         }
         Expr::Const(n) => (D::constant(*n), true),
         Expr::Register(_) => (read(expr, point, states, cursor)?, true),
+        Expr::CheckMemory { address, .. } => {
+            let (value, _) = evaluate(address, point, states, cursor, budget)?;
+            (value, false)
+        }
         Expr::Load { address, width } => {
             evaluate(address, point, states, cursor, budget)?;
             (D::load(*width), false)
@@ -370,6 +374,10 @@ fn rewrite<D: Domain>(
         }
         Expr::Const(n) => (expr.clone(), D::constant(*n), true),
         Expr::Register(_) => (expr.clone(), read(expr, point, values, cursor)?, true),
+        Expr::CheckMemory { address, check } => {
+            let (address, value, _) = rewrite(address, point, values, cursor, budget)?;
+            (Expr::check_memory(address, *check), value, false)
+        }
         Expr::Load { address, width } => {
             let (a, _, _) = rewrite(address, point, values, cursor, budget)?;
             (Expr::load(a, *width), D::load(*width), false)
@@ -571,6 +579,16 @@ fn check_expr<D: Domain>(
             Ok(check_expr(l, x, point, states, cursor, budget)?
                 + check_expr(r, y, point, states, cursor, budget)?)
         }
+        (
+            Expr::CheckMemory {
+                address: a,
+                check: x,
+            },
+            Expr::CheckMemory {
+                address: b,
+                check: y,
+            },
+        ) if x == y => check_expr(a, b, point, states, cursor, budget),
         (
             Expr::Load {
                 address: a,

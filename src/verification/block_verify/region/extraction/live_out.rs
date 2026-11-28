@@ -156,7 +156,9 @@ fn reads(expression: &Expr, register: Reg, work: &mut usize) -> Result<bool, Ext
         spend(work)?;
         match expression {
             Expr::Register(value) if *value == register => return Ok(true),
-            Expr::Unary(_, value) | Expr::Load { address: value, .. } => pending.push(value),
+            Expr::Unary(_, value)
+            | Expr::Load { address: value, .. }
+            | Expr::CheckMemory { address: value, .. } => pending.push(value),
             Expr::Binary(_, left, right) => pending.extend([&**left, &**right]),
             Expr::Select {
                 condition,

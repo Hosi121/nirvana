@@ -182,7 +182,9 @@ fn scan(expr: &Expr, regs: usize, nodes: &mut usize, budget: &mut Budget) -> Res
             Expr::Const(_) | Expr::Register(_) => {}
             Expr::Unary(_, value) => pending.push((value, depth + 1)),
             Expr::Binary(_, a, b) => pending.extend([(&**b, depth + 1), (&**a, depth + 1)]),
-            Expr::Load { address, .. } => pending.push((address, depth + 1)),
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
+                pending.push((address, depth + 1))
+            }
             Expr::Select {
                 condition,
                 taken,

@@ -52,7 +52,7 @@ fn prefix(base: u64, memory_len: usize) -> Vec<Assignment> {
 fn has_load(expression: &Expr) -> bool {
     match expression {
         Expr::Unary(_, value) => has_load(value),
-        Expr::Load { .. } => true,
+        Expr::Load { .. } | Expr::CheckMemory { .. } => true,
         Expr::Const(_) | Expr::Register(_) => false,
         Expr::Binary(_, left, right) => has_load(left) || has_load(right),
         Expr::Select {
@@ -70,7 +70,12 @@ fn check_steps(steps: &[Evaluation], first: usize, end: usize) {
                 assert!((first..end).contains(&destination.0));
                 assert!(!has_load(value));
             }
-            Evaluation::Load {
+            Evaluation::CheckMemory {
+                destination,
+                address,
+                ..
+            }
+            | Evaluation::Load {
                 destination,
                 address,
                 ..
@@ -111,6 +116,21 @@ impl Lowering {
                     self.instructions.push(instruction(
                         address,
                         vec![assignment(destination.0, value.clone())],
+                        Control::Jump(continuation),
+                    ));
+                    address
+                }
+                Evaluation::CheckMemory {
+                    destination,
+                    address,
+                    check,
+                    ..
+                } => {
+                    let value = Expr::check_memory(address.clone(), *check);
+                    let address = self.address();
+                    self.instructions.push(instruction(
+                        address,
+                        vec![assignment(destination.0, value)],
                         Control::Jump(continuation),
                     ));
                     address

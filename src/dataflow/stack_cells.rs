@@ -119,6 +119,7 @@ impl CellBindings {
                 Expr::Const(_)
                 | Expr::Unary(_, _)
                 | Expr::Binary(_, _, _)
+                | Expr::CheckMemory { .. }
                 | Expr::Select { .. } => {}
             }
         }
@@ -241,7 +242,9 @@ fn validate_expression(
             Expr::Binary(_, left, right) => {
                 pending.extend([(right.as_ref(), depth + 1), (left.as_ref(), depth + 1)]);
             }
-            Expr::Load { address, .. } => pending.push((address, depth + 1)),
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
+                pending.push((address, depth + 1))
+            }
             Expr::Select {
                 condition,
                 taken,
@@ -263,7 +266,7 @@ fn pure_address(root: &Expr, work: &mut Work) -> Option<bool> {
         work.spend(1)?;
         nodes = nodes.checked_add(1)?;
         match expression {
-            Expr::Load { .. } => return Some(false),
+            Expr::Load { .. } | Expr::CheckMemory { .. } => return Some(false),
             Expr::Unary(_, value) => pending.push(value),
             Expr::Binary(_, left, right) => pending.extend([right.as_ref(), left.as_ref()]),
             Expr::Select {

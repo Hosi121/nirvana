@@ -342,6 +342,9 @@ fn term(
             Term::new(affine, true)
         }
         Expr::Load { .. } => Term::new(None, false),
+        Expr::CheckMemory { address, .. } => {
+            Term::new(term(address, state, work, depth + 1)?.affine, false)
+        }
         Expr::Unary(op, child) => {
             let child = term(child, state, work, depth + 1)?;
             let affine = match child.affine {
@@ -504,6 +507,9 @@ impl AccessCheck<'_> {
                         Expr::Binary(_, left, right) => {
                             pending.push(Visit::Expression(right, depth + 1));
                             pending.push(Visit::Expression(left, depth + 1));
+                        }
+                        Expr::CheckMemory { address, .. } => {
+                            pending.push(Visit::Expression(address, depth + 1));
                         }
                         Expr::Load { address, width } => {
                             pending.push(Visit::Read(address, *width));

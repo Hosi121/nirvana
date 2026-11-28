@@ -341,7 +341,10 @@ fn actual_four_fixture_presentations_contain_pure_matchable_operands() {
                         visit(taken, counts);
                         visit(not_taken, counts);
                     }
-                    Expr::Load { .. } | Expr::Register(_) | Expr::Const(_) => {}
+                    Expr::Load { .. }
+                    | Expr::CheckMemory { .. }
+                    | Expr::Register(_)
+                    | Expr::Const(_) => {}
                 }
             }
             for instruction in program.instructions() {

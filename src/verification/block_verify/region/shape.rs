@@ -105,9 +105,9 @@ pub(super) fn bounded_source(
             }
             remaining -= 1;
             match expression {
-                Expr::Unary(_, value) | Expr::Load { address: value, .. } => {
-                    expressions.push((value, depth + 1))
-                }
+                Expr::Unary(_, value)
+                | Expr::Load { address: value, .. }
+                | Expr::CheckMemory { address: value, .. } => expressions.push((value, depth + 1)),
                 Expr::Binary(_, a, b) => expressions.extend([(&**a, depth + 1), (&**b, depth + 1)]),
                 Expr::Select {
                     condition,

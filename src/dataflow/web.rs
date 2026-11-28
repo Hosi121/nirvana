@@ -172,7 +172,7 @@ fn visit(
                 pending.push(b);
                 pending.push(a);
             }
-            Expr::Load { address, .. } => pending.push(address),
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => pending.push(address),
             Expr::Select {
                 condition,
                 taken,
@@ -204,7 +204,9 @@ fn validate(program: &Program) -> Option<()> {
                     pending.push((b, depth + 1));
                     pending.push((a, depth + 1));
                 }
-                Expr::Load { address, .. } => pending.push((address, depth + 1)),
+                Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
+                    pending.push((address, depth + 1))
+                }
                 Expr::Select {
                     condition,
                     taken,
@@ -571,6 +573,9 @@ fn rename(
             rename(a, state, indices, names, work)?,
             rename(b, state, indices, names, work)?,
         ),
+        Expr::CheckMemory { address, check } => {
+            Expr::check_memory(rename(address, state, indices, names, work)?, *check)
+        }
         Expr::Load { address, width } => {
             Expr::load(rename(address, state, indices, names, work)?, *width)
         }

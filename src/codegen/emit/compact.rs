@@ -59,6 +59,10 @@ fn render(expr: &Expr, register: &impl Fn(Reg) -> String) -> Rendered {
             render(address, register).code,
             width.bytes()
         )),
+        Expr::CheckMemory { address, check } => Rendered::atom(super::memory_check_expression(
+            *check,
+            &render(address, register).code,
+        )),
         Expr::Select {
             condition,
             taken,

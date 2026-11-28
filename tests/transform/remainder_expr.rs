@@ -105,7 +105,7 @@ fn eval(e: &Expr, rs: &[u64]) -> u64 {
                 B::Ule => (a <= z) as u64,
             }
         }
-        Expr::Load { .. } => panic!("pure oracle containsLoad"),
+        Expr::Load { .. } | Expr::CheckMemory { .. } => panic!("pure oracle containsLoad"),
     }
 }
 fn deps(e: &Expr) -> BTreeSet<usize> {
@@ -118,7 +118,7 @@ fn deps(e: &Expr) -> BTreeSet<usize> {
             }
             Expr::Unary(_, value) => pending.push(value),
             Expr::Binary(_, a, b) => pending.extend([&**a, &**b]),
-            Expr::Load { address, .. } => pending.push(address),
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => pending.push(address),
             Expr::Select {
                 condition,
                 taken,
@@ -608,7 +608,7 @@ fn actual_o2_fixture_exposes_one_u32_remainder_and_no_materialized_u64_remainder
                 visit(a, count);
                 visit(b, count)
             }
-            Expr::Load { address, .. } => visit(address, count),
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => visit(address, count),
             Expr::Select {
                 condition,
                 taken,

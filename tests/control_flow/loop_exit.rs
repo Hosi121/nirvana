@@ -201,6 +201,11 @@ impl Machine {
                 let condition = self.expression(condition, point)?;
                 self.expression(if condition != 0 { taken } else { not_taken }, point)?
             }
+            Expr::CheckMemory { address, check } => {
+                let address = self.expression(address, point)?;
+                self.model(vec![], Expr::check_memory(c(address), *check))?
+                    .0
+            }
             Expr::Load { address, width } => {
                 let address = self.expression(address, point)?;
                 self.accesses.push(Access::Read {

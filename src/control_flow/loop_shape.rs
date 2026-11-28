@@ -69,7 +69,7 @@ pub fn post_test(nodes: &[Node]) -> Option<PostTest<'_>> {
     while let Some(expression) = expressions.pop() {
         work.spend()?;
         match expression {
-            Expr::Load { .. } => return None,
+            Expr::Load { .. } | Expr::CheckMemory { .. } => return None,
             Expr::Binary(_, a, b) => expressions.extend([&**a, &**b]),
             Expr::Select {
                 condition,
@@ -187,7 +187,9 @@ fn post_test_expression_bounds(
         match value {
             Expr::Unary(_, value) => pending.push((value, depth + 1)),
             Expr::Binary(_, a, b) => pending.extend([(&**a, depth + 1), (&**b, depth + 1)]),
-            Expr::Load { address, .. } => pending.push((address, depth + 1)),
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
+                pending.push((address, depth + 1))
+            }
             Expr::Select {
                 condition,
                 taken,
@@ -278,7 +280,7 @@ fn header_expression(expression: &Expr) -> bool {
                 pending.push((right, depth + 1));
                 pending.push((left, depth + 1));
             }
-            Expr::Load { address, .. } => {
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
                 loads += 1;
                 if loads > 1 {
                     return false;

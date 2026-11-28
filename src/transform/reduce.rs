@@ -161,7 +161,7 @@ fn reads(expression: &Expr, live: &mut Live) {
             reads(left, live);
             reads(right, live);
         }
-        Expr::Load { address, .. } => reads(address, live),
+        Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => reads(address, live),
         Expr::Select {
             condition,
             taken,
@@ -239,6 +239,9 @@ fn map_expr(expression: &Expr, lookup: &impl Fn(usize) -> Option<Expr>) -> Expr 
         Expr::Register(reg) => lookup(reg.0).unwrap_or_else(|| expression.clone()),
         Expr::Binary(op, left, right) => {
             Expr::binary(*op, map_expr(left, lookup), map_expr(right, lookup))
+        }
+        Expr::CheckMemory { address, check } => {
+            Expr::check_memory(map_expr(address, lookup), *check)
         }
         Expr::Load { address, width } => Expr::load(map_expr(address, lookup), *width),
         Expr::Select {

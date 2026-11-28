@@ -22,6 +22,7 @@ fn expression(source: &Expr, names: &BTreeMap<usize, Reg>, unmapped: Unmapped) -
         Expr::Register(r) => Expr::Register(name(*r, names, unmapped)?),
         Expr::Unary(op, x) => Expr::unary(*op, e(x)?),
         Expr::Binary(op, a, b) => Expr::binary(*op, e(a)?, e(b)?),
+        Expr::CheckMemory { address, check } => Expr::check_memory(e(address)?, *check),
         Expr::Load { address, width } => Expr::load(e(address)?, *width),
         Expr::Select {
             condition,
@@ -140,6 +141,16 @@ pub(crate) fn validate(
                 (Expr::Binary(a, x, y), Expr::Binary(b, u, v)) if a == b => {
                     expressions.extend([(&**x, &**u), (&**y, &**v)])
                 }
+                (
+                    Expr::CheckMemory {
+                        address: a,
+                        check: x,
+                    },
+                    Expr::CheckMemory {
+                        address: b,
+                        check: y,
+                    },
+                ) if x == y => expressions.push((a, b)),
                 (
                     Expr::Load {
                         address: a,

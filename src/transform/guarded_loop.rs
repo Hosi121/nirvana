@@ -231,7 +231,7 @@ fn substitute(
                 .map(Expr::Const)
                 .unwrap_or(Expr::Register(Reg(slot)))
         }
-        Expr::Load { .. } => return None,
+        Expr::Load { .. } | Expr::CheckMemory { .. } => return None,
         Expr::Binary(op, left, right) => canonical(Expr::binary(
             *op,
             substitute(left, facts, slot)?,
@@ -326,7 +326,7 @@ fn initialized_latch(
                 Expr::Register(replacements.get(&slot(*reg)?).copied().unwrap_or(*reg))
             }
             Expr::Const(value) => Expr::Const(*value),
-            Expr::Load { .. } => return None,
+            Expr::Load { .. } | Expr::CheckMemory { .. } => return None,
             Expr::Binary(op, left, right) => Expr::binary(
                 *op,
                 replace(left, replacements, slot)?,
@@ -372,7 +372,7 @@ fn children<'a>(expression: &'a Expr, pending: &mut Vec<&'a Expr>) {
     match expression {
         Expr::Unary(_, value) => pending.push(value),
         Expr::Binary(_, left, right) => pending.extend([&**right, &**left]),
-        Expr::Load { address, .. } => pending.push(address),
+        Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => pending.push(address),
         Expr::Select {
             condition,
             taken,

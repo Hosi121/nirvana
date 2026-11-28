@@ -194,6 +194,10 @@ fn expression(
             expression(a, point, mapping, cursor, count, budget)?,
             expression(b, point, mapping, cursor, count, budget)?,
         ),
+        Expr::CheckMemory { address, check } => Expr::check_memory(
+            expression(address, point, mapping, cursor, count, budget)?,
+            *check,
+        ),
         Expr::Load { address, width } => Expr::load(
             expression(address, point, mapping, cursor, count, budget)?,
             *width,

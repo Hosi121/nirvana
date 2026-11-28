@@ -22,7 +22,7 @@ fn substitute(value: &Expr, registers: &[Expr]) -> Expr {
             substitute(taken, registers),
             substitute(not_taken, registers),
         ),
-        Expr::Load { .. } => panic!("pure prefix model: Load"),
+        Expr::Load { .. } | Expr::CheckMemory { .. } => panic!("pure prefix model: Load"),
     }
 }
 
@@ -145,6 +145,6 @@ pub fn evaluate(expr: &Expr, inputs: &[u64]) -> u64 {
             },
             inputs,
         ),
-        Expr::Load { .. } => panic!("pure prefix model: Load"),
+        Expr::Load { .. } | Expr::CheckMemory { .. } => panic!("pure prefix model: Load"),
     }
 }

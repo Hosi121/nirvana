@@ -168,7 +168,7 @@ fn dependencies(e: &Expr) -> BTreeSet<usize> {
                 taken,
                 not_taken,
             } => pending.extend([&**condition, &**taken, &**not_taken]),
-            Expr::Load { address, .. } => pending.push(address),
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => pending.push(address),
             _ => {}
         }
     }
@@ -499,7 +499,7 @@ fn actual_candidates(opt: &str) -> Vec<Expr> {
                     visit(x, found)
                 }
             }
-            Expr::Load { address, .. } => visit(address, found),
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => visit(address, found),
             _ => {}
         }
     }

@@ -26,7 +26,7 @@ fn nodes(expression: &Expr) -> usize {
                 pending.push(right);
                 pending.push(left);
             }
-            Expr::Load { address, .. } => pending.push(address),
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => pending.push(address),
             Expr::Select {
                 condition,
                 taken,
@@ -52,6 +52,7 @@ fn load_widths(expression: &Expr) -> Vec<Width> {
                 pending.push(right);
                 pending.push(left);
             }
+            Expr::CheckMemory { address, .. } => pending.push(address),
             Expr::Load { address, width } => {
                 widths.push(*width);
                 pending.push(address);

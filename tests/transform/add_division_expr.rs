@@ -556,7 +556,7 @@ fn actual_divide_seven_fixture_is_exposed_after_reduction_without_changing_ir() 
                     taken,
                     not_taken,
                 } => s.extend([&**condition, &**taken, &**not_taken]),
-                Expr::Load { address, .. } => s.push(address),
+                Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => s.push(address),
                 _ => {}
             }
         }
@@ -585,7 +585,7 @@ fn actual_divide_seven_fixture_is_exposed_after_reduction_without_changing_ir() 
                 visit(taken, count);
                 visit(not_taken, count)
             }
-            Expr::Load { address, .. } => visit(address, count),
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => visit(address, count),
             _ => {}
         }
     }

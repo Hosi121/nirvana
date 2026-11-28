@@ -45,6 +45,9 @@ fn relabeled(p: &Program, allocation: &LocalAllocation) -> Program {
             Expr::Unary(op, value) => Expr::unary(*op, expression(value, map)),
             Expr::Register(reg) => Expr::Register(map(*reg)),
             Expr::Binary(op, left, right) => b(*op, expression(left, map), expression(right, map)),
+            Expr::CheckMemory { address, check } => {
+                Expr::check_memory(expression(address, map), *check)
+            }
             Expr::Load { address, width } => load(expression(address, map), *width),
             Expr::Select {
                 condition,

@@ -381,6 +381,16 @@ fn paired(old: &Expr, new: &Expr, reads: &mut Vec<Pair>, pc: Option<u64>) -> Res
                 pending.extend([(&**y, &**v), (&**x, &**u)]);
             }
             (
+                Expr::CheckMemory {
+                    address: a,
+                    check: x,
+                },
+                Expr::CheckMemory {
+                    address: b,
+                    check: y,
+                },
+            ) if x == y => pending.push((a, b)),
+            (
                 Expr::Load {
                     address: a,
                     width: x,
@@ -469,7 +479,9 @@ fn expression_bounds(
             Expr::Register(reg) => {
                 registers.insert(reg.0);
             }
-            Expr::Load { address, .. } => pending.push((address, depth + 1)),
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
+                pending.push((address, depth + 1))
+            }
             Expr::Binary(_, left, right) => {
                 pending.extend([(&**right, depth + 1), (&**left, depth + 1)])
             }

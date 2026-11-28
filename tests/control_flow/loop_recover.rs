@@ -126,7 +126,7 @@ fn expression(value: &Expr, registers: &[u64]) -> u64 {
             },
             registers,
         ),
-        Expr::Load { .. } => panic!("test interpreter excludes memory"),
+        Expr::Load { .. } | Expr::CheckMemory { .. } => panic!("test interpreter excludes memory"),
         Expr::Binary(op, a, z) => {
             let a = expression(a, registers);
             let z = expression(z, registers);

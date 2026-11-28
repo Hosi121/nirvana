@@ -98,6 +98,10 @@ pub(super) fn rewrite(
             rewrite(a, block, point, plan, work, replaced)?,
             rewrite(b, block, point, plan, work, replaced)?,
         ),
+        Expr::CheckMemory { address, check } => Expr::check_memory(
+            rewrite(address, block, point, plan, work, replaced)?,
+            *check,
+        ),
         Expr::Load { address, width } => Expr::load(
             rewrite(address, block, point, plan, work, replaced)?,
             *width,

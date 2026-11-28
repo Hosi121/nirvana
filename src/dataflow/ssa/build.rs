@@ -352,7 +352,9 @@ fn reads(
             reads(left, budget, visit)?;
             reads(right, budget, visit)?;
         }
-        Expr::Load { address, .. } => reads(address, budget, visit)?,
+        Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
+            reads(address, budget, visit)?
+        }
         Expr::Select {
             condition,
             taken,

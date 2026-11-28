@@ -21,7 +21,7 @@ fn invariants(values: &[Assignment], count: usize) -> Result<(), BuildError> {
                 return Err(BuildError::Limit);
             }
             match value {
-                Expr::Load { .. } => return Err(BuildError::Invariant),
+                Expr::Load { .. } | Expr::CheckMemory { .. } => return Err(BuildError::Invariant),
                 Expr::Register(Reg(id)) if *id >= count => return Err(BuildError::Invariant),
                 Expr::Unary(_, value) => pending.push((value, depth + 1)),
                 Expr::Binary(_, a, b) => pending.extend([(&**a, depth + 1), (&**b, depth + 1)]),

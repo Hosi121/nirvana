@@ -27,7 +27,7 @@ impl Work {
                 return None;
             }
             match e {
-                Expr::Load { .. } => return None,
+                Expr::Load { .. } | Expr::CheckMemory { .. } => return None,
                 Expr::Unary(_, value) => pending.push((value, depth + 1)),
                 Expr::Binary(_, a, b) => {
                     pending.extend([(a.as_ref(), depth + 1), (b.as_ref(), depth + 1)])

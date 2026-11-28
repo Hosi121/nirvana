@@ -6,6 +6,7 @@ mod support {
     pub mod checked_c;
     pub mod ir;
     pub mod loop_headers;
+    pub mod memory_checks;
     pub mod native;
     #[path = "../../examples/programs/mod.rs"]
     pub mod programs;
@@ -84,3 +85,6 @@ mod word_signed_backend;
 
 #[path = "codegen/byte_values_backend.rs"]
 mod byte_values_backend;
+
+#[path = "codegen/memory_checks.rs"]
+mod memory_checks;

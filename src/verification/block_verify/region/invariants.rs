@@ -90,7 +90,9 @@ fn check_normalizers(source: &Program, normalizers: &[Assignment]) -> Result<(),
         match expr {
             Expr::Const(_) => {}
             Expr::Register(Reg(r)) if *r < source.register_count() => {}
-            Expr::Register(_) | Expr::Load { .. } => return Err(Error::Normalizer),
+            Expr::Register(_) | Expr::Load { .. } | Expr::CheckMemory { .. } => {
+                return Err(Error::Normalizer);
+            }
             Expr::Unary(_, value) => pending.push((value, depth + 1)),
             Expr::Binary(_, a, b) => pending.extend([(&**a, depth + 1), (&**b, depth + 1)]),
             Expr::Select {

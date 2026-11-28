@@ -176,7 +176,9 @@ impl Builder<'_> {
                     }
                     pending.extend([&**a, &**b]);
                 }
-                Expr::Load { address, .. } => pending.push(address),
+                Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
+                    pending.push(address)
+                }
                 Expr::Select {
                     condition,
                     taken,

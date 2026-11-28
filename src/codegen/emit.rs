@@ -34,6 +34,30 @@ static inline void nirvana_store(struct nirvana_memory *m, uint64_t address, uns
 }
 "#;
 
+pub(crate) const MEMORY_CHECK_HELPER: &str = r#"
+static inline uint64_t nirvana_check_memory(struct nirvana_memory *m, uint64_t address, uint64_t width, unsigned alignment, unsigned access) {
+    (void)access;
+    (void)nirvana_offset(m, address, width);
+    if (address & (alignment - UINT64_C(1))) abort();
+    return address;
+}
+"#;
+
+pub(crate) fn memory_check_expression(
+    check: crate::model::ir::MemoryCheck,
+    address: &str,
+) -> String {
+    let access = match check.access() {
+        crate::model::ir::AccessKind::Read => 1,
+        crate::model::ir::AccessKind::Write => 2,
+    };
+    format!(
+        "nirvana_check_memory(&m, {address}, {}, {}, {access})",
+        check.width().bytes(),
+        check.alignment()
+    )
+}
+
 #[derive(Clone, Debug)]
 pub struct COutput {
     pub code: String,
@@ -53,6 +77,9 @@ pub fn emit_c(program: &Program) -> Result<COutput, SequenceError> {
     integer::append_helpers(program, &mut code);
     if program.uses_memory() {
         code.push_str(MEMORY_HELPERS);
+        if program.uses_memory_checks() {
+            code.push_str(MEMORY_CHECK_HELPER);
+        }
         code.push_str("\nuint64_t nirvana_fn(uint64_t *r, uint8_t *memory, uint64_t base, uint64_t size) {\n    struct nirvana_memory m = {memory, base, size};\n    (void)m;\n    (void)r;\n");
     } else {
         code.push_str("\nuint64_t nirvana_fn(uint64_t *r) {\n    (void)r;\n");

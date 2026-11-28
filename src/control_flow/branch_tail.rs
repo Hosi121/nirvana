@@ -141,7 +141,7 @@ fn measure(nodes: &[Node]) -> Option<usize> {
                     Expr::Unary(_, value) => {
                         push(&mut pending, &mut count, Item::Expression(value, depth + 1))?
                     }
-                    Expr::Load { address, .. } => push(
+                    Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => push(
                         &mut pending,
                         &mut count,
                         Item::Expression(address, depth + 1),

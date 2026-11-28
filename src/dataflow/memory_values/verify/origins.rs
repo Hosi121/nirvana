@@ -248,6 +248,9 @@ fn expression(
                 }),
             }
         }
+        Expr::CheckMemory { address, .. } => {
+            expression(address, context, point, cursor, budget, values, depth + 1)?
+        }
         Expr::Load { address, width } => {
             expression(address, context, point, cursor, budget, values, depth + 1)?;
             bits(|bit| {

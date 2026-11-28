@@ -196,6 +196,7 @@ fn upper(
                 .get(read.value.0)
                 .ok_or("unsigned bound validation source read identity")?
         }
+        Expr::CheckMemory { address, .. } => upper(address, point, caps, cursor, work, depth + 1)?,
         Expr::Load { address, width } => {
             upper(address, point, caps, cursor, work, depth + 1)?;
             unsigned_caps::load(*width)

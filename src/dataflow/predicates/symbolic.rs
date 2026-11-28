@@ -156,7 +156,7 @@ impl Values {
                     walk(values, taken, point, cursor)?,
                     walk(values, not_taken, point, cursor)?,
                 ),
-                Expr::Load { address, .. } => {
+                Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
                     // Consume SSA reads in source order. Each occurrence gets
                     // a fresh result, including lazy and nested-address reads.
                     walk(values, address, point, cursor)?;

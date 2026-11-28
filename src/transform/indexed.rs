@@ -60,7 +60,7 @@ fn validate(expression: &Expr, remaining: &mut usize, depth: usize) -> Option<()
             validate(left, remaining, depth + 1)?;
             validate(right, remaining, depth + 1)
         }
-        Expr::Load { .. } | Expr::Select { .. } => None,
+        Expr::Load { .. } | Expr::CheckMemory { .. } | Expr::Select { .. } => None,
     }
 }
 

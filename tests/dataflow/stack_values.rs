@@ -206,6 +206,7 @@ impl Concrete<'_> {
                 crate::support::ir::unary_value(*op, self.eval(value, pc, assignment)?)
             }
             Expr::Register(reg) => self.registers[reg.0],
+            Expr::CheckMemory { .. } => panic!("this oracle models scalar memory transfers"),
             Expr::Load { address, width } => {
                 let address = self.eval(address, pc, assignment)?;
                 self.check_read(pc, assignment, address, *width);

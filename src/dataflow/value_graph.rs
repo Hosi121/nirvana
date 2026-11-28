@@ -261,7 +261,7 @@ impl BlockValues {
             }
             Expr::Register(reg) => return current.get(reg.0).copied(),
             Expr::Const(n) => (Key::Constant(*n), ValueNode::Constant(*n)),
-            Expr::Load { .. } => {
+            Expr::Load { .. } | Expr::CheckMemory { .. } => {
                 // Do not inspect/reconstruct the address here. Preflight bounds
                 // it, and this unique value denotes the original checked read.
                 return self.push(
@@ -345,7 +345,7 @@ impl BlockValues {
                     None => return Some(None),
                 },
             ),
-            Expr::Load { .. } => return Some(None),
+            Expr::Load { .. } | Expr::CheckMemory { .. } => return Some(None),
         };
         Some(self.intern.get(&key).copied())
     }
@@ -393,7 +393,9 @@ fn bounded(e: &Expr, regs: usize, nodes: &mut usize, work: &mut Work) -> Option<
             Expr::Const(_) | Expr::Register(_) => {}
             Expr::Unary(_, value) => pending.push((value, depth + 1)),
             Expr::Binary(_, a, b) => pending.extend([(&**a, depth + 1), (&**b, depth + 1)]),
-            Expr::Load { address, .. } => pending.push((address, depth + 1)),
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
+                pending.push((address, depth + 1))
+            }
             Expr::Select {
                 condition,
                 taken,
@@ -418,7 +420,7 @@ pub(crate) fn pure(e: &Expr, work: &mut Work) -> Option<bool> {
             return None;
         }
         match e {
-            Expr::Load { .. } => return Some(false),
+            Expr::Load { .. } | Expr::CheckMemory { .. } => return Some(false),
             Expr::Unary(_, value) => pending.push((value, depth + 1)),
             Expr::Binary(_, a, b) => pending.extend([(&**a, depth + 1), (&**b, depth + 1)]),
             Expr::Select {

@@ -114,7 +114,7 @@ fn dependencies(expression: &Expr) -> BTreeSet<usize> {
             }
             Expr::Unary(_, value) => pending.push(value),
             Expr::Binary(_, a, z) => pending.extend([&**a, &**z]),
-            Expr::Load { address, .. } => pending.push(address),
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => pending.push(address),
             Expr::Select {
                 condition,
                 taken,
@@ -486,7 +486,9 @@ fn actual_signed_fixtures_keep_native_ir_results_and_only_explicit_raw_candidate
                             visit(x, counts);
                         }
                     }
-                    Expr::Load { address, .. } => visit(address, counts),
+                    Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
+                        visit(address, counts)
+                    }
                     _ => {}
                 }
             }

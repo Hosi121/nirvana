@@ -84,6 +84,10 @@ impl Builder {
                     width: *width,
                 }
             }
+            Expr::CheckMemory { address, check } => Operation::CheckMemory {
+                address: self.value(address, origin, cursor, bindings, intern)?,
+                check: *check,
+            },
             Expr::Select {
                 condition,
                 taken,
@@ -101,6 +105,7 @@ impl Builder {
             Operation::Pure(pure) => Some(Key::Pure(pure.clone())),
             Operation::ReadStorage { storage, version } => Some(Key::Read(*storage, *version)),
             Operation::Load { .. }
+            | Operation::CheckMemory { .. }
             | Operation::KnownLoad { .. }
             | Operation::Select { .. }
             | Operation::ReadSaved { .. } => None,

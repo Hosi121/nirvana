@@ -52,6 +52,7 @@ pub fn emit_c(program: &Program) -> Result<COutput, SequenceError> {
     let mut code = String::from("#include <stdint.h>\n#include <setjmp.h>\n");
     integer::append_helpers(program.shape(), &mut code);
     code.push_str(runtime_header());
+    crate::codegen::effects_emit::append_memory_check_helper(program.shape(), &mut code);
     writeln!(
         code,
         "\n#define NIRVANA_EFFECT_REGISTERS {}",
@@ -250,7 +251,7 @@ fn initial_string_views(program: &Program, image: &crate::binary::loader::Linked
                 }
                 pending.extend([&**left, &**right]);
             }
-            Expr::Load { address, .. } => pending.push(address),
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => pending.push(address),
             Expr::Select {
                 condition,
                 taken,

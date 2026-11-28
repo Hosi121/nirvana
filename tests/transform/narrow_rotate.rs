@@ -170,7 +170,7 @@ fn exact_raw_values_are_borrowed_and_pure_dependencies_are_retained() {
                 registers(not_taken, into);
             }
             Expr::Const(_) => {}
-            Expr::Load { .. } => panic!("pure test"),
+            Expr::Load { .. } | Expr::CheckMemory { .. } => panic!("pure test"),
         }
     }
     let value = Expr::select(r(2), b(B::Add, r(0), c(0)), b(B::Xor, r(0), c(7)));

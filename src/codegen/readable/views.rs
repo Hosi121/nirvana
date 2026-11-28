@@ -474,6 +474,7 @@ fn memory_sites(program: &Program) -> Option<Vec<MemorySite<'_>>> {
                 expression(taken, point, depth + 1, result)?;
                 expression(not_taken, point, depth + 1, result)?;
             }
+            Expr::CheckMemory { address, .. } => expression(address, point, depth + 1, result)?,
             Expr::Load { address, width } => {
                 expression(address, point, depth + 1, result)?;
                 result.push(MemorySite {
@@ -676,7 +677,7 @@ pub(super) fn rendered_reads(program: &Program, views: Option<&MemoryViews>) -> 
             Expr::Register(reg) => {
                 result.insert(reg.0);
             }
-            Expr::Load { address, .. } => {
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
                 read_address(address, point, views, result);
             }
             Expr::Binary(_, l, r) => {

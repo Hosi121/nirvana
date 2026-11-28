@@ -86,7 +86,9 @@ impl Budget {
                 }
                 Expr::Unary(_, value) => pending.push((value, depth + 1)),
                 Expr::Binary(_, a, b) => pending.extend([(&**b, depth + 1), (&**a, depth + 1)]),
-                Expr::Load { address, .. } => pending.push((address, depth + 1)),
+                Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
+                    pending.push((address, depth + 1))
+                }
                 Expr::Select {
                     condition,
                     taken,
@@ -746,7 +748,9 @@ fn dense_names(locals: &mut Locals, budget: &mut Budget) -> Result<(), String> {
                     Expr::Register(r) => rename(r)?,
                     Expr::Unary(_, value) => pending.push(value),
                     Expr::Binary(_, a, b) => pending.extend([&mut **a, &mut **b]),
-                    Expr::Load { address, .. } => pending.push(address),
+                    Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
+                        pending.push(address)
+                    }
                     Expr::Select {
                         condition,
                         taken,
@@ -837,6 +841,9 @@ impl Reads<'_> {
                         .ok_or("module local read identity")?))
             }
             Expr::Binary(op, a, b) => Expr::binary(*op, self.expression(a)?, self.expression(b)?),
+            Expr::CheckMemory { address, check } => {
+                Expr::check_memory(self.expression(address)?, *check)
+            }
             Expr::Load { address, width } => Expr::load(self.expression(address)?, *width),
             Expr::Select {
                 condition,
@@ -916,7 +923,9 @@ fn validate_observation(
                 Expr::Register(r) => expected.push(*r),
                 Expr::Unary(_, value) => pending.push(value),
                 Expr::Binary(_, a, b) => pending.extend([&**b, &**a]),
-                Expr::Load { address, .. } => pending.push(address),
+                Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
+                    pending.push(address)
+                }
                 Expr::Select {
                     condition,
                     taken,
@@ -1046,7 +1055,7 @@ fn collect_used(
             }
             Expr::Unary(_, value) => pending.push(value),
             Expr::Binary(_, a, b) => pending.extend([&**b, &**a]),
-            Expr::Load { address, .. } => pending.push(address),
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => pending.push(address),
             Expr::Select {
                 condition,
                 taken,

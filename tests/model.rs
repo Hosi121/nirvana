@@ -6,6 +6,7 @@ mod support {
     #[allow(dead_code)]
     pub mod checked_c;
     pub mod ir;
+    pub mod memory_checks;
     #[allow(dead_code)]
     pub mod native;
     #[path = "../../examples/programs/mod.rs"]
@@ -45,3 +46,6 @@ mod semantic_ir;
 mod sparse_memory;
 #[path = "model/unary_ops.rs"]
 mod unary_ops;
+
+#[path = "model/memory_checks.rs"]
+mod memory_checks;

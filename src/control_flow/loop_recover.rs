@@ -408,7 +408,7 @@ fn inspect_expression(value: &Expr, depth: usize, budget: &mut Budget) -> Option
             child(taken, depth + 1)?;
             child(not_taken, depth + 1)?;
         }
-        Expr::Load { address, .. } => {
+        Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
             child(address, depth + 1)?;
             pure = false;
         }

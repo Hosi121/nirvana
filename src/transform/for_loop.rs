@@ -280,6 +280,7 @@ impl MemoryRecurrence {
                 Some(&value) => Some(value),
                 None => self.intern(Symbol::Register(reg.0)),
             },
+            Expr::CheckMemory { .. } => None,
             Expr::Load { address, width } => {
                 let address = self.expression(address, registers)?;
                 self.intern(Symbol::Load(address, width.bytes()))
@@ -404,7 +405,7 @@ fn children<'a>(expression: &'a Expr, pending: &mut Vec<&'a Expr>) {
     match expression {
         Expr::Unary(_, value) => pending.push(value),
         Expr::Binary(_, left, right) => pending.extend([&**right, &**left]),
-        Expr::Load { address, .. } => pending.push(address),
+        Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => pending.push(address),
         Expr::Select {
             condition,
             taken,

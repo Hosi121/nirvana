@@ -284,6 +284,7 @@ fn bits(
             }
             value
         }
+        Expr::CheckMemory { address, .. } => bits(address, state, observed, budget, depth + 1)?,
         Expr::Load { address, width } => {
             bits(address, state, observed, budget, depth + 1)?;
             width.bits() as u8

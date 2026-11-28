@@ -99,7 +99,7 @@ fn proposed_producer(e: &Expr, kind: ContextKind, work: &mut Work) -> Result<boo
     while let Some(e) = pending.pop() {
         work.charge(1)?;
         match e {
-            Expr::Load { .. } => return Ok(true),
+            Expr::Load { .. } | Expr::CheckMemory { .. } => return Ok(true),
             Expr::Unary(_, x) => pending.push(x),
             Expr::Binary(_, a, b) => pending.extend([&**a, &**b]),
             Expr::Select {

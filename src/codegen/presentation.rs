@@ -35,7 +35,9 @@ fn bounded(expression: &Expr) -> bool {
                 pending.push((right, depth + 1));
                 pending.push((left, depth + 1));
             }
-            Expr::Load { address, .. } => pending.push((address, depth + 1)),
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => {
+                pending.push((address, depth + 1))
+            }
             Expr::Select {
                 condition,
                 taken,
@@ -125,6 +127,14 @@ fn visit(expression: &Expr, width: &impl Fn(Reg) -> Width) -> Value {
             possible: width(*reg).mask(),
             pure: true,
         },
+        Expr::CheckMemory { address, check } => {
+            let address = visit(address, width);
+            Value {
+                expression: Expr::check_memory(address.expression, *check),
+                possible: address.possible,
+                pure: false,
+            }
+        }
         Expr::Load {
             address,
             width: load_width,
@@ -356,6 +366,7 @@ fn copy_iterative(expression: &Expr) -> Expr {
         Unary(UnaryOp),
         Binary(B),
         Load(Width),
+        CheckMemory(crate::model::ir::MemoryCheck),
         Select,
     }
     let mut pending = vec![Task::Visit(expression)];
@@ -376,6 +387,10 @@ fn copy_iterative(expression: &Expr) -> Expr {
                 }
                 Expr::Load { address, width } => {
                     pending.push(Task::Load(*width));
+                    pending.push(Task::Visit(address));
+                }
+                Expr::CheckMemory { address, check } => {
+                    pending.push(Task::CheckMemory(*check));
                     pending.push(Task::Visit(address));
                 }
                 Expr::Select {
@@ -401,6 +416,10 @@ fn copy_iterative(expression: &Expr) -> Expr {
             Task::Load(width) => {
                 let address = built.pop().expect("visited load address");
                 built.push(Expr::load(address, width));
+            }
+            Task::CheckMemory(check) => {
+                let address = built.pop().expect("visited checked address");
+                built.push(Expr::check_memory(address, check));
             }
             Task::Select => {
                 let not_taken = built.pop().expect("visited not-taken arm");

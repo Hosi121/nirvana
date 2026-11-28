@@ -89,7 +89,7 @@ fn nodes(expr: &Expr) -> usize {
                 pending.push(a);
                 pending.push(b);
             }
-            Expr::Load { address, .. } => pending.push(address),
+            Expr::Load { address, .. } | Expr::CheckMemory { address, .. } => pending.push(address),
             Expr::Select {
                 condition,
                 taken,

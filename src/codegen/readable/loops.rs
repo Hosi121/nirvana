@@ -110,6 +110,10 @@ impl Project<'_, '_> {
                 let (b, b_load) = self.expression(b, depth + 1)?;
                 (Expr::binary(*op, a, b), a_load || b_load)
             }
+            Expr::CheckMemory { address, check } => {
+                let (address, _) = self.expression(address, depth + 1)?;
+                (Expr::check_memory(address, *check), true)
+            }
             Expr::Load { address, width } => {
                 let (address, _) = self.expression(address, depth + 1)?;
                 (Expr::load(address, *width), true)

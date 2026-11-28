@@ -61,6 +61,9 @@ fn remap(program: &Program, mapping: &[(Reg, usize)]) -> Program {
             Expr::Binary(op, left, right) => {
                 binary(*op, expression(left, name), expression(right, name))
             }
+            Expr::CheckMemory { address, check } => {
+                Expr::check_memory(expression(address, name), *check)
+            }
             Expr::Load { address, width } => Expr::load(expression(address, name), *width),
             Expr::Select {
                 condition,

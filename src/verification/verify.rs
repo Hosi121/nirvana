@@ -131,7 +131,9 @@ impl Encoder {
                 self.registers.insert(*index);
                 return Ok(format!("r{index}"));
             }
-            Expr::Load { .. } => return Err(UnknownReason::MemoryExpression),
+            Expr::Load { .. } | Expr::CheckMemory { .. } => {
+                return Err(UnknownReason::MemoryExpression);
+            }
             Expr::Select {
                 condition,
                 taken,
