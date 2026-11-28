@@ -118,6 +118,8 @@ CLIとprobeへ同じ設定を渡し、選んだCの本文一致、実際に使�
 
 [単一関数のSSE対応](../tools/corpora/core-sse-v1.m5.json)では、未対応だったGCC O2の二分探索木から7,284 bytesのCを生成しました。同じobjectを保持し、アルゴリズムcorpusは9/10→10/10、IR比較は767→850件、生成Cの返り値・全RAM digest比較は3,068→3,400件となりました。範囲・整列違反は全80レジスタとRAMを比較し、Cの事前検査では64 bytes全てと最初のfaultを直接比較しています。既存36構成のC本文は両出力方針で同じでした。
 
+[word比較の表示](../tools/corpora/word-comparisons-v1.m4.json)は、切り詰めた差のゼロ判定を両辺の下位ビットの比較へ戻し、保存幅の根拠を使って式を簡潔にします。同じ二分探索木のO0/O2で、条件式node数92/22→32/10、C全体9,598/7,284→9,221/7,209 bytesとなりました。既存の入れ子ループ2構成にも条件式の削減があり、固定32構成と回復済みループのCは同じでした。36構成の両出力方針で、構造距離・局所変数数・goto数と既存の意味比較を維持しています。
+
 ## 追加入力
 
 [追加入力の探索](../examples/evaluation_witnesses.rs)は、元の非debug objectと入力集合から未観測のCFG遷移を求めます。`checked-memory-path-inputs-v1`は512-byteのRAM、RDI/RSP、他レジスタを固定し、4状態ワードだけを任意値とします。生成Cのprobeと[同じ初期化](../examples/evaluation/fixture.rs)を使います。SAT入力は元IRで命令prefixと次のPCを再現し、正常returnまで実行できたものを`inputs.txt`へ加えます。途中停止やfaultへ至った候補も根拠を残します。
