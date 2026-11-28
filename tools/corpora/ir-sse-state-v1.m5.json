@@ -1,0 +1,453 @@
+{
+  "schema": "nirvana-sse-state-profile-m5-v1",
+  "milestones": [
+    "M5",
+    "M0"
+  ],
+  "goal": "Integrate original SSE words and 16-byte access faults into the ordinary-function evaluation profile, retaining scalar contracts and C output.",
+  "baseline_binary_revision": "60edb447298c83b3a589178686ba5bc85a2f6bff",
+  "observer_revision": "d89add515c0b1dd64150f8137755c3cb690ec0d9",
+  "implementation_revision": "36ca4b5c02d6effe5d8509dfdfd8e03407c0ed5e",
+  "source_tree_unchanged": true,
+  "profile": {
+    "schema": "nirvana-evaluation-stages-v10",
+    "contract": "nirvana-stage-input-state-v10",
+    "machine_state": {
+      "model": "x86-64-sse128-state4-v1",
+      "registers": 80,
+      "scalar_slots": {
+        "start": 0,
+        "count": 32
+      },
+      "xmm": {
+        "start": 32,
+        "count": 16,
+        "words": 2,
+        "order": "low-high"
+      },
+      "scratch_slots": {
+        "start": 64,
+        "count": 16
+      },
+      "fault_access_bytes": [
+        1,
+        2,
+        4,
+        8,
+        16
+      ]
+    },
+    "initialization": "Original80 slots start at zero with RSP=4600 and RDI set to each case pointer. Display/capture slots after that prefix use zero and UINT64_MAX.",
+    "observation": "Machine stages retain all80 original slots; Semantic IR and load-consumer stages retain their respective explicit source-register and private-value contracts.",
+    "scalar": "Scalar32 sources retain stage v9 and the existing fault widths. An SSE declaration is accepted only in v10 with the exact layout."
+  },
+  "corpus": "tools/corpora/core-sse-v2.json",
+  "input_flags": [
+    "-fno-stack-protector"
+  ],
+  "input_setup": {
+    "pilot_revision": "823c9aa",
+    "pilot_corpus_sha256": "60a2975a925ba3104c8428c29099572dbbc7303b828966c5f2578f36614fbaf0",
+    "pilot_report_sha256": "de88c5b16ec72bf057ce9b4f8826dd4a4b29a2a0f515f9d2cad34c8442a55438",
+    "pilot_status": {
+      "unsupported": 2,
+      "tool_error": 2
+    },
+    "pilot_failures": {
+      "decompile": 2,
+      "source_ast": 2
+    },
+    "diagnosis": [
+      "Default GCC stack protection adds unresolved __stack_chk_fail calls in the closed ET_REL function profile.",
+      "The first copy fixture included preprocessed glibc attributes unsupported by the Clang AST reader."
+    ],
+    "decision": "Version the corpus and fix input compiler flags before collecting a fresh baseline. Keep the earlier failed pilot in the denominator of its own profile."
+  },
+  "fixed_object_scout": {
+    "before": {
+      "object_sha256": "d0ea076e475032eecbbdca30c5e8ab85aac945ed37e1d5eddf63ff3d1f3ad37c",
+      "registers": 80,
+      "stage_schema": "nirvana-evaluation-stages-v9",
+      "rust_stage_status": "passed",
+      "reader": {
+        "status": "rejected",
+        "class": "ProtocolError",
+        "reason": "semantic state-pair ABI profile"
+      },
+      "c_sha256": "a8d140e3c7dc6127dbc8b7948003549d71362e14b10ca33416a61c7070f23d7e",
+      "native_cases": 17
+    },
+    "after": {
+      "object_sha256": "d0ea076e475032eecbbdca30c5e8ab85aac945ed37e1d5eddf63ff3d1f3ad37c",
+      "registers": 80,
+      "stage_schema": "nirvana-evaluation-stages-v10",
+      "rust_stage_status": "passed",
+      "reader": {
+        "status": "passed"
+      },
+      "c_sha256": "a8d140e3c7dc6127dbc8b7948003549d71362e14b10ca33416a61c7070f23d7e",
+      "native_cases": 17
+    }
+  },
+  "examples": [
+    {
+      "id": "bst-lookup-gcc-O0",
+      "object_sha256": "3e9af6d40a73c896aed794ea79b283dda12353b70d2a275f47ae1e2beed9474d",
+      "identical_c_sha256": "b47c3160ea9267ae031c145f2994aa7afa4d53b0481aba8a539c2af097230db8",
+      "registers": 32,
+      "before_architecture": "inconclusive",
+      "after_architecture": "inconclusive",
+      "before_row": "measured",
+      "after_row": "measured",
+      "fault_observations": {
+        "read-8": 34
+      },
+      "stage_schema": "nirvana-evaluation-stages-v9"
+    },
+    {
+      "id": "bst-lookup-gcc-O2",
+      "object_sha256": "f5e38303420b81f55c665cf3f55a0fb53ffef94358fdcb4dd883a9c737ef3bc0",
+      "identical_c_sha256": "a8d140e3c7dc6127dbc8b7948003549d71362e14b10ca33416a61c7070f23d7e",
+      "registers": 80,
+      "before_architecture": "evaluator_error",
+      "after_architecture": "passed",
+      "before_row": "evaluator_error",
+      "after_row": "measured",
+      "fault_observations": {
+        "read-8": 34
+      },
+      "stage_schema": "nirvana-evaluation-stages-v10"
+    },
+    {
+      "id": "pair-copy-gcc-O0",
+      "object_sha256": "02109e71f1e64447dabda2ab184559403c1eebd3da3a3e85804af3bf5ecd8853",
+      "identical_c_sha256": "13edec7733e0de06ba0f2fb4a859c4945e4eeb1a8d124c58e78bddcbc06b13de",
+      "registers": 32,
+      "before_architecture": "passed",
+      "after_architecture": "passed",
+      "before_row": "measured",
+      "after_row": "measured",
+      "fault_observations": {
+        "read-8": 34
+      },
+      "stage_schema": "nirvana-evaluation-stages-v9"
+    },
+    {
+      "id": "pair-copy-gcc-O2",
+      "object_sha256": "7b798d8cee806ac2fc9beff68649ea4ab6a95f87d10ddf48275358dae1840044",
+      "identical_c_sha256": "b0614a86c7b87631e5f24e191b3e7a827ee9e8bc5414c925b5664a389b6e7d5f",
+      "registers": 80,
+      "before_architecture": "passed",
+      "after_architecture": "passed",
+      "before_row": "measured",
+      "after_row": "measured",
+      "fault_observations": {
+        "read-16": 34
+      },
+      "stage_schema": "nirvana-evaluation-stages-v10"
+    }
+  ],
+  "result": {
+    "unique_input_profiles": 46,
+    "emission_profiles": 82,
+    "identical_c_bodies": 82,
+    "all_regressions": 0,
+    "checked_gates": [
+      "analysis_regressions",
+      "architecture_regressions",
+      "c_footprint_regressions",
+      "loop_recovery_regressions",
+      "semantic_regressions",
+      "state_memory_regressions",
+      "state_value_counterexamples",
+      "state_value_regressions",
+      "structure_distance_regressions",
+      "structure_regressions"
+    ],
+    "new4_before_architecture": {
+      "inconclusive": 1,
+      "evaluator_error": 1,
+      "passed": 2
+    },
+    "new4_after_architecture": {
+      "inconclusive": 1,
+      "passed": 3
+    },
+    "new4_before_rows": {
+      "measured": 3,
+      "evaluator_error": 1
+    },
+    "new4_after_rows": {
+      "measured": 4
+    },
+    "counts": {
+      "native": 2066,
+      "generated_O0": 6198,
+      "generated_O2": 6198,
+      "stage_comparisons": 252210
+    },
+    "meaning": "One retained-state replay rejection is resolved; both SSE cases declare their original layout. The existing C generation coverage and output remain stable."
+  },
+  "comparisons": [
+    {
+      "group": "sse4",
+      "policy": "default",
+      "profiles": 4,
+      "gate_status": "passed",
+      "c_identity": {
+        "development_profiles": 4,
+        "development_identical_c": 4
+      },
+      "checks": {
+        "native": 68,
+        "generated_O0": 204,
+        "generated_O2": 204,
+        "stage_comparisons": 9180
+      },
+      "architecture": {
+        "inconclusive": 1,
+        "passed": 3
+      },
+      "state_value_models": {
+        "unsupported": 4
+      },
+      "report_hashes": {
+        "before_sha256": "65dd1667833f7c6b4b2fed7b83c36dd5f2de6dc5fe963a46a61d5a51e7fe7475",
+        "after_sha256": "8deb92a687f7b6f865552918063a116440141e0341408efe8d23c1df5ea6c128"
+      }
+    },
+    {
+      "group": "bits6",
+      "policy": "default",
+      "profiles": 6,
+      "gate_status": "passed",
+      "c_identity": {
+        "development_profiles": 6,
+        "development_identical_c": 6
+      },
+      "checks": {
+        "native": 390,
+        "generated_O0": 1170,
+        "generated_O2": 1170,
+        "stage_comparisons": 64350
+      },
+      "architecture": {
+        "passed": 6
+      },
+      "state_value_models": {
+        "unsupported": 6
+      },
+      "report_hashes": {
+        "before_sha256": "cade7013cfa0c07bdc686843018438a446ec6b3fb45bedf770007eb7bb3414a3",
+        "after_sha256": "645fbddd7fd1732f319827ca3389252a34be7efb62f6e19417b356ac9cc6dd3d"
+      }
+    },
+    {
+      "group": "pair2",
+      "policy": "default",
+      "profiles": 2,
+      "gate_status": "passed",
+      "c_identity": {
+        "development_profiles": 2,
+        "development_identical_c": 2
+      },
+      "checks": {
+        "native": 130,
+        "generated_O0": 390,
+        "generated_O2": 390,
+        "stage_comparisons": 15600
+      },
+      "architecture": {
+        "passed": 2
+      },
+      "state_value_models": {
+        "unsupported": 1,
+        "unknown": 1
+      },
+      "report_hashes": {
+        "before_sha256": "03ba26ed1eaa82b2219b7b16b2bfd2fba376feeed048d17c2178fe5ddee63b1d",
+        "after_sha256": "067dd3baa4d575df46dbd5da1fce883aeeddf580475c43d9b23eca56c6aadbcf"
+      }
+    },
+    {
+      "group": "pair2",
+      "policy": "selected",
+      "profiles": 2,
+      "gate_status": "passed",
+      "c_identity": {
+        "development_profiles": 2,
+        "development_identical_c": 2
+      },
+      "checks": {
+        "native": 130,
+        "generated_O0": 390,
+        "generated_O2": 390,
+        "stage_comparisons": 15600
+      },
+      "architecture": {
+        "passed": 2
+      },
+      "state_value_models": {
+        "unsupported": 2
+      },
+      "report_hashes": {
+        "before_sha256": "d4353a5a832d401e72dab1b0dbdb911e7c6421c21bf230830c96960769b0b9d9",
+        "after_sha256": "a286ebeffb7e1bcd358a4cb1ddb033c385c8507f1fe398c3ee5bee6fd20e690a"
+      }
+    },
+    {
+      "group": "nested2",
+      "policy": "default",
+      "profiles": 2,
+      "gate_status": "passed",
+      "c_identity": {
+        "development_profiles": 2,
+        "development_identical_c": 2
+      },
+      "checks": {
+        "native": 130,
+        "generated_O0": 390,
+        "generated_O2": 390,
+        "stage_comparisons": 15600
+      },
+      "architecture": {
+        "passed": 2
+      },
+      "state_value_models": {
+        "unknown": 1,
+        "unsupported": 1
+      },
+      "report_hashes": {
+        "before_sha256": "528f755c47abd7a4d85fe7e704fa58cae5aff4047ef836c3886dc239640beb69",
+        "after_sha256": "589ae4366dcf2c2890d461c78666da4dd8417996fcc3ac837258128a0c21443c"
+      }
+    },
+    {
+      "group": "nested2",
+      "policy": "selected",
+      "profiles": 2,
+      "gate_status": "passed",
+      "c_identity": {
+        "development_profiles": 2,
+        "development_identical_c": 2
+      },
+      "checks": {
+        "native": 130,
+        "generated_O0": 390,
+        "generated_O2": 390,
+        "stage_comparisons": 15600
+      },
+      "architecture": {
+        "passed": 2
+      },
+      "state_value_models": {
+        "unknown": 1,
+        "unsupported": 1
+      },
+      "report_hashes": {
+        "before_sha256": "350799f9f2eea8e056662751f469573233aee342bd9dba34bb8b50e1a29ebcc3",
+        "after_sha256": "c72b74b3ac5679354a938a3d84e41be01afee790a74fe9aa35285aa35eb23e52"
+      }
+    },
+    {
+      "group": "fresh32",
+      "policy": "default",
+      "profiles": 32,
+      "gate_status": "passed",
+      "c_identity": {
+        "development_profiles": 24,
+        "development_identical_c": 24,
+        "holdout_profiles": 8,
+        "holdout_identical_c": 8
+      },
+      "checks": {
+        "native": 544,
+        "generated_O0": 1632,
+        "generated_O2": 1632,
+        "stage_comparisons": 58140
+      },
+      "architecture": {
+        "passed": 32
+      },
+      "state_value_models": {
+        "equivalent_under_model": 17,
+        "unsupported": 11,
+        "unknown": 4
+      },
+      "report_hashes": {
+        "before_sha256": "f8eaace70069e3588b67b4f31a0b88d69aff525f943f913539b1c9644a1aa2fe",
+        "after_sha256": "6eae1ac29702878e4e7a5b60c2d568739d753156839cd79dc0427ba03ec7520d"
+      }
+    },
+    {
+      "group": "fresh32",
+      "policy": "selected",
+      "profiles": 32,
+      "gate_status": "passed",
+      "c_identity": {
+        "development_profiles": 24,
+        "development_identical_c": 24,
+        "holdout_profiles": 8,
+        "holdout_identical_c": 8
+      },
+      "checks": {
+        "native": 544,
+        "generated_O0": 1632,
+        "generated_O2": 1632,
+        "stage_comparisons": 58140
+      },
+      "architecture": {
+        "passed": 32
+      },
+      "state_value_models": {
+        "equivalent_under_model": 17,
+        "unsupported": 11,
+        "unknown": 4
+      },
+      "report_hashes": {
+        "before_sha256": "230b8aa9ab4fd80567ac29906e0a72673dc5ac322c831c8d67fb36ad348e9923",
+        "after_sha256": "e840cd84c64cc7f76671b7ef2aad0474a9138a004842c54010322bbb72ad9f34"
+      }
+    }
+  ],
+  "validation": {
+    "probe_tests": {
+      "passed": 20,
+      "ignored": 1
+    },
+    "clippy": "all targets, warnings denied",
+    "format": "cargo fmt --check",
+    "core_rust": {
+      "revision": "60edb44",
+      "passed": 1752,
+      "failed": 0,
+      "ignored": 99,
+      "scope": "The source tree and Rust integration tests remain unchanged; the probe producer and Python observation code were tested separately."
+    },
+    "python": "Profile5, pair17, semantic16, loop9, analysis18, report14 and runner11 tests;88 passed,2 skipped. No complete Python-suite pass claimed.",
+    "negative_controls": [
+      "Undeclared SSE layout, wrong register count, swapped XMM word order, boolean fields and widened fault sizes reject.",
+      "Mutations of XMM/scratch words32/63/64/79, fresh initial state, memory fault width and record length reject.",
+      "A load-consumer private capture can differ; an original XMM word outside its declared projection must match.",
+      "Input flag drift and manifest/CLI flag conflicts reject."
+    ]
+  },
+  "limitations": [
+    "GCC O0 BST unsigned-bound analysis remains unavailable before and after; architecture retains one inconclusive result.",
+    "The additional four C value-model cases remain unsupported; native/IR/C and stage observations are separate results.",
+    "The fixed ABI observes512 bytes of guest RAM. Native execution compares valid-pointer return/state4; invalid-pointer first faults are checked between IR and generated C.",
+    "The existing optional Python range SMT test has a recorded20-second timeout."
+  ],
+  "reproduction": {
+    "build": "python3 tools/dev.py cargo build --bin nirvana --example evaluation_probe",
+    "evaluation": "python3 tools/dev.py run -- python3 tools/evaluate_structure.py --cases tools/corpora/core-sse-v2.json --decompiler target/debug/nirvana --clang target/toolchains/bin/clang-18 --compiler gcc=cc --optimization O0 --optimization O2 --c-compiler cc --semantic-cases 17 --semantic-inputs tools/corpora/structure-branch-inputs-v1.txt --semantic-steps 4096 --semantic-seed 7956016069493023024 --semantic-probe target/debug/examples/evaluation_probe --c-footprint --state-memory-sites --measure-rss --state-values --value-solver target/toolchains/z3-toolchain/bin/z3 --value-seconds 3 --out {out}",
+    "baseline": "Build binary/probe at baseline_binary_revision, then use unchanged observer_revision files and the fixed v2 corpus for both comparisons."
+  },
+  "local_evidence": {
+    "directory": "target/checkpoints/sse-state-profile-v1",
+    "before_tools_sha256": "d6b0790157571d3ec2cb0381da6063790d17c1cae93e9645a5080e6b1350cb7d",
+    "after_tools_sha256": "bf0870d125e9f627cefff85941fa3e2028b088cdaba5a711abc9e332208a98ae",
+    "restart": "The first completed frozen SSE report was reused by binary/source hash after correcting a private expectation that overlooked the preexisting O0 bound-analysis omission.",
+    "retention": "Per-file hashed lossless cold archives after replay; no extra debug binary copies."
+  }
+}

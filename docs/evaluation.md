@@ -83,6 +83,8 @@ NIRVANA_MODULE_PROBE="$PWD/target/debug/examples/evaluation_probe" \
 `encoding: register-rle-u64-v1`を持つ記録は、各snapshotの`registers`をdense配列か`{"rle":[[個数,値],...]}`で保存し、短い表現を選びます。元IRのレジスタ数を使って展開前に個数と論理バイト数を検査し、上記の容量上限を物理・復元後の両方へ適用します。`sha256`は保存ファイル、`decoded_sha256`は従来のdense JSON Linesへ戻した正確なバイト列、`decoded_bytes`はその長さです。RAM・fault・PC・traceなどのバイト列はそのまま保持します。encodingの宣言がない旧記録はdense形式として再検査し、未知のencodingや宣言のないRLEを拒否します。
 [固定比較](../tools/corpora/state-records-v1.m0.json)では、Semantic IRの4,080記録が46.3→21.9 MB、MIRの7,140記録が38.3→37.8 MBとなりました。全件の復元hash・生成C・IR dump・検査結果を維持しています。レジスタ数の小さいMIRでは、RAMが記録量の多くを占めます。
 
+SSEの段階形式v10は、`machine_state`で80スロットの配置と16-byteアクセスを宣言します。32個のscalarスロット、XMMの32〜63、scratchの64〜79を元の状態へ結び、その後の仮想レジスタを各変換の初期化規則で比較します。scalar32は従来のv9を使います。[固定比較](../tools/corpora/ir-sse-state-v1.m5.json)には、同じC本文を保った再検査の対応範囲と、継続するO0の幅解析の未判定を記録しています。
+
 段階形式v4の`analysis_checks`は、元のLow IRに対するMemorySSAの世代グラフ検査と候補被覆検査を、具体入力の実行比較と別に記録します。入力IR・MemorySSAのJSON・検査器名・件数・未判定理由を保持し、`architecture_analysis`は生成できなかった行も含む全構成を集計します。保存データの再検査ではhash・形・件数とprobeの生JSONとの一致を確認し、通過した解析検査の脱落を回帰に含めます。世代・byte・SSAの意味の検査はRustの検査器が担当します。旧版v1〜v3のprobeも同じ評価器で比較できます。
 
 v5は`memory_addresses`と`unsigned_bounds`を加え、元Low IR・MemorySSA・型制約の報告をhashで結びます。前者は64-bitアフィン等式と全アクセス位置、後者はunsigned整数の上限と全SSA入力を検査します。`phi_checked`はアドレスのφ入力まで検査できたかを表し、その範囲の縮退も回帰へ含めます。型制約のレイアウトと元C型は引き続き候補として扱います。評価器は旧版の分母を保持し、v4/v5を同じ入力で比較できます。
