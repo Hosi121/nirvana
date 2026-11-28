@@ -1,0 +1,519 @@
+{
+  "schema": "nirvana-word-counter-m3-v1",
+  "milestone": "M3",
+  "goal": "Separate traversal-counter and key-generation lifetimes in readable C using explicit word updates as role evidence.",
+  "baseline_revision": "bd0f7b00d521d7b31a426c11b342e8e07cc92bb3",
+  "implementation_revision": "b7a3ef6ada6e323c8bec7e49b92be7e49a374264",
+  "baseline_checkpoint": "tools/corpora/word-comparisons-v1.m4.json",
+  "git_trees": {
+    "src": "692894d9b370bb5ff4fbf8de133a1dd8f4aa5661",
+    "tests": "ddfb50971132b3bb10c8c88732d1a4dd4a59b45e",
+    "examples": "e9b00c750f26d4a585f48dc7ccc0d3dc851dc496",
+    "tools": "d98653c3a702976bce1a0eda57ccb9a1916c695a"
+  },
+  "changes": [
+    "Recognize nonzero constant steps under an unsigned low-word projection, including producer/copyback pairs.",
+    "Keep full-word identity handling separate; zero residues, mask holes, sign extension and invalidated producers remain ambiguous.",
+    "Use role evidence to separate incompatible variable lifetimes; retain independent allocation and copy-sharing validation."
+  ],
+  "example": {
+    "source": "tests/fixtures/algorithms/bst-lookup.c",
+    "results": {
+      "O0": {
+        "object": "target/checkpoints/core-sse-v1/O0.o",
+        "object_sha256": "39877753cba32d5bd68871dce00f0c34ffc59fddc227903b539171d46a63442c",
+        "before": {
+          "c_bytes": 9221,
+          "c_sha256": "2b8157065ce132856a34237e3bf768843bbd0dc352e0938af9c17fb937c313e0",
+          "integer_locals": [
+            {
+              "name": "value0",
+              "type": "uint32_t"
+            },
+            {
+              "name": "value1",
+              "type": "uint64_t"
+            },
+            {
+              "name": "value10",
+              "type": "uint64_t"
+            },
+            {
+              "name": "value11",
+              "type": "uint64_t"
+            },
+            {
+              "name": "value13",
+              "type": "uint64_t"
+            },
+            {
+              "name": "value14",
+              "type": "uint64_t"
+            },
+            {
+              "name": "value2",
+              "type": "uint64_t"
+            },
+            {
+              "name": "value3",
+              "type": "uint32_t"
+            },
+            {
+              "name": "value4",
+              "type": "uint32_t"
+            },
+            {
+              "name": "value5",
+              "type": "uint64_t"
+            },
+            {
+              "name": "value6",
+              "type": "uint64_t"
+            },
+            {
+              "name": "value7",
+              "type": "uint32_t"
+            },
+            {
+              "name": "value8",
+              "type": "uint64_t"
+            },
+            {
+              "name": "value9",
+              "type": "uint64_t"
+            }
+          ],
+          "expression_nodes": 1000,
+          "condition_expression_nodes": 32
+        },
+        "after": {
+          "c_bytes": 9228,
+          "c_sha256": "b47c3160ea9267ae031c145f2994aa7afa4d53b0481aba8a539c2af097230db8",
+          "integer_locals": [
+            {
+              "name": "counter",
+              "type": "uint32_t"
+            },
+            {
+              "name": "value0",
+              "type": "uint32_t"
+            },
+            {
+              "name": "value1",
+              "type": "uint64_t"
+            },
+            {
+              "name": "value10",
+              "type": "uint64_t"
+            },
+            {
+              "name": "value11",
+              "type": "uint64_t"
+            },
+            {
+              "name": "value13",
+              "type": "uint64_t"
+            },
+            {
+              "name": "value14",
+              "type": "uint64_t"
+            },
+            {
+              "name": "value2",
+              "type": "uint64_t"
+            },
+            {
+              "name": "value3",
+              "type": "uint32_t"
+            },
+            {
+              "name": "value4",
+              "type": "uint32_t"
+            },
+            {
+              "name": "value5",
+              "type": "uint64_t"
+            },
+            {
+              "name": "value6",
+              "type": "uint64_t"
+            },
+            {
+              "name": "value8",
+              "type": "uint64_t"
+            },
+            {
+              "name": "value9",
+              "type": "uint64_t"
+            }
+          ],
+          "expression_nodes": 1000,
+          "condition_expression_nodes": 32
+        }
+      },
+      "O2": {
+        "object": "target/checkpoints/core-sse-v1/O2.o",
+        "object_sha256": "d0ea076e475032eecbbdca30c5e8ab85aac945ed37e1d5eddf63ff3d1f3ad37c",
+        "before": {
+          "c_bytes": 7209,
+          "c_sha256": "a745cb286b7819f0ee669bcbc8fa787eb2a1cec2525a2a5c59d49cb96cff67de",
+          "integer_locals": [
+            {
+              "name": "accumulator",
+              "type": "uint64_t"
+            },
+            {
+              "name": "address",
+              "type": "uint64_t"
+            },
+            {
+              "name": "value0",
+              "type": "uint64_t"
+            },
+            {
+              "name": "value10",
+              "type": "uint8_t"
+            },
+            {
+              "name": "value2",
+              "type": "uint64_t"
+            },
+            {
+              "name": "value3",
+              "type": "uint64_t"
+            },
+            {
+              "name": "value5",
+              "type": "uint32_t"
+            },
+            {
+              "name": "value6",
+              "type": "uint16_t"
+            },
+            {
+              "name": "value7",
+              "type": "uint8_t"
+            },
+            {
+              "name": "value8",
+              "type": "uint8_t"
+            },
+            {
+              "name": "value9",
+              "type": "uint8_t"
+            }
+          ],
+          "expression_nodes": 558,
+          "condition_expression_nodes": 10
+        },
+        "after": {
+          "c_bytes": 7224,
+          "c_sha256": "a8d140e3c7dc6127dbc8b7948003549d71362e14b10ca33416a61c7070f23d7e",
+          "integer_locals": [
+            {
+              "name": "accumulator",
+              "type": "uint64_t"
+            },
+            {
+              "name": "address",
+              "type": "uint64_t"
+            },
+            {
+              "name": "counter",
+              "type": "uint8_t"
+            },
+            {
+              "name": "value0",
+              "type": "uint64_t"
+            },
+            {
+              "name": "value10",
+              "type": "uint8_t"
+            },
+            {
+              "name": "value11",
+              "type": "uint8_t"
+            },
+            {
+              "name": "value2",
+              "type": "uint64_t"
+            },
+            {
+              "name": "value3",
+              "type": "uint64_t"
+            },
+            {
+              "name": "value5",
+              "type": "uint32_t"
+            },
+            {
+              "name": "value6",
+              "type": "uint16_t"
+            },
+            {
+              "name": "value7",
+              "type": "uint8_t"
+            },
+            {
+              "name": "value9",
+              "type": "uint8_t"
+            }
+          ],
+          "expression_nodes": 556,
+          "condition_expression_nodes": 10
+        }
+      }
+    },
+    "O2_traversal": "uint8_t counter = 0; ... ++counter; ... if (6 < counter) ...",
+    "tradeoff": "Separating traversal from key-generation values adds one integer local (11 to12), while expression nodes fall558 to556. O0 keeps14 locals and gains a counter role name."
+  },
+  "regressions": {
+    "fresh32": {
+      "default": {
+        "profiles": 32,
+        "cohort_identities": {
+          "development_profiles": 24,
+          "development_identical_c": 24,
+          "holdout_profiles": 8,
+          "holdout_identical_c": 8
+        },
+        "regression_counters": {
+          "structure_regressions": 0,
+          "structure_distance_regressions": 0,
+          "architecture_regressions": 0,
+          "analysis_regressions": 0,
+          "c_footprint_regressions": 0,
+          "state_memory_regressions": 0,
+          "state_value_regressions": 0,
+          "state_value_counterexamples": 0,
+          "semantic_regressions": 0,
+          "loop_recovery_regressions": 0
+        },
+        "execution_counts": {
+          "native": 544,
+          "generated_O0": 1632,
+          "generated_O2": 1632,
+          "stage_comparisons": 58140
+        },
+        "reports": {
+          "before_sha256": "fba328323d5586cfcbaf96353305762d259330185064abf80101908e0a186463",
+          "after_sha256": "ab805e849bf5cdf823969d59bcb816811c89fd88fba99b4e86c00f3972166dcf"
+        }
+      },
+      "selected": {
+        "profiles": 32,
+        "cohort_identities": {
+          "development_profiles": 24,
+          "development_identical_c": 24,
+          "holdout_profiles": 8,
+          "holdout_identical_c": 8
+        },
+        "regression_counters": {
+          "structure_regressions": 0,
+          "structure_distance_regressions": 0,
+          "architecture_regressions": 0,
+          "analysis_regressions": 0,
+          "c_footprint_regressions": 0,
+          "state_memory_regressions": 0,
+          "state_value_regressions": 0,
+          "state_value_counterexamples": 0,
+          "semantic_regressions": 0,
+          "loop_recovery_regressions": 0
+        },
+        "execution_counts": {
+          "native": 544,
+          "generated_O0": 1632,
+          "generated_O2": 1632,
+          "stage_comparisons": 58140
+        },
+        "reports": {
+          "before_sha256": "66f747450d75c818a7d78a010955c711246a84c885e58686715b8f17fab702b7",
+          "after_sha256": "305b79f3a02cf7d90c74513a8732d48a06102411af62936c4fab809c22c96984"
+        }
+      }
+    },
+    "nested2": {
+      "default": {
+        "profiles": 2,
+        "cohort_identities": {
+          "development_profiles": 2,
+          "development_identical_c": 2
+        },
+        "regression_counters": {
+          "structure_regressions": 0,
+          "structure_distance_regressions": 0,
+          "architecture_regressions": 0,
+          "analysis_regressions": 0,
+          "c_footprint_regressions": 0,
+          "state_memory_regressions": 0,
+          "state_value_regressions": 0,
+          "state_value_counterexamples": 0,
+          "semantic_regressions": 0,
+          "loop_recovery_regressions": 0
+        },
+        "execution_counts": {
+          "native": 130,
+          "generated_O0": 390,
+          "generated_O2": 390,
+          "stage_comparisons": 15600
+        },
+        "reports": {
+          "before_sha256": "af3799ccf8c2af05a97f01be1597d82adfebec18fcbef412eee5722428444210",
+          "after_sha256": "00258a30ee7e378e74ccd3831ea967622486d24ad57f5d3c6f73e25b31c87ab9"
+        }
+      },
+      "selected": {
+        "profiles": 2,
+        "cohort_identities": {
+          "development_profiles": 2,
+          "development_identical_c": 2
+        },
+        "regression_counters": {
+          "structure_regressions": 0,
+          "structure_distance_regressions": 0,
+          "architecture_regressions": 0,
+          "analysis_regressions": 0,
+          "c_footprint_regressions": 0,
+          "state_memory_regressions": 0,
+          "state_value_regressions": 0,
+          "state_value_counterexamples": 0,
+          "semantic_regressions": 0,
+          "loop_recovery_regressions": 0
+        },
+        "execution_counts": {
+          "native": 130,
+          "generated_O0": 390,
+          "generated_O2": 390,
+          "stage_comparisons": 15600
+        },
+        "reports": {
+          "before_sha256": "5cc6e8b2cfcf96a7c64d9799dda1bfd099bb8906c59e801f5fe4ea8d503357bd",
+          "after_sha256": "d3228a49d545fe518baf8ee0d951d17444e4f832c4d6cd91b7cf876112e25317"
+        }
+      }
+    },
+    "pair2": {
+      "default": {
+        "profiles": 2,
+        "cohort_identities": {
+          "development_profiles": 2,
+          "development_identical_c": 2
+        },
+        "regression_counters": {
+          "structure_regressions": 0,
+          "structure_distance_regressions": 0,
+          "architecture_regressions": 0,
+          "analysis_regressions": 0,
+          "c_footprint_regressions": 0,
+          "state_memory_regressions": 0,
+          "state_value_regressions": 0,
+          "state_value_counterexamples": 0,
+          "semantic_regressions": 0,
+          "loop_recovery_regressions": 0
+        },
+        "execution_counts": {
+          "native": 130,
+          "generated_O0": 390,
+          "generated_O2": 390,
+          "stage_comparisons": 15600
+        },
+        "reports": {
+          "before_sha256": "ff94d60a3ae11f7294fb74bab18238d61f3189714e97de9e0f29a1456e870e1c",
+          "after_sha256": "c4bf0b5664db362c95799a662df3aa8263bd0e0880d9665635dd042eb907b34e"
+        }
+      },
+      "selected": {
+        "profiles": 2,
+        "cohort_identities": {
+          "development_profiles": 2,
+          "development_identical_c": 2
+        },
+        "regression_counters": {
+          "structure_regressions": 0,
+          "structure_distance_regressions": 0,
+          "architecture_regressions": 0,
+          "analysis_regressions": 0,
+          "c_footprint_regressions": 0,
+          "state_memory_regressions": 0,
+          "state_value_regressions": 0,
+          "state_value_counterexamples": 0,
+          "semantic_regressions": 0,
+          "loop_recovery_regressions": 0
+        },
+        "execution_counts": {
+          "native": 130,
+          "generated_O0": 390,
+          "generated_O2": 390,
+          "stage_comparisons": 15600
+        },
+        "reports": {
+          "before_sha256": "c63bec3dfbb81f90804a87a16c752a981a5372128d97e8fac237aead93871c09",
+          "after_sha256": "c5058a127ed27df432e5f71d5cd4d4175f9e8058d97cc1301cfb08781c64f86a"
+        }
+      }
+    }
+  },
+  "validation": {
+    "dataflow": {
+      "passed": 394,
+      "ignored": 0
+    },
+    "codegen": {
+      "passed": 153,
+      "ignored": 1
+    },
+    "end_to_end": {
+      "passed": 37,
+      "ignored": 7
+    },
+    "targeted_role_cases": 45,
+    "clippy_all_targets": "passed",
+    "logs": {
+      "word-counter-roles.log": "2dbaa5f40735b2ecf2de65b0b66e0f30bbe9549a86a37917c9ba36f1c23e84e7",
+      "word-counter-regression.log": "046ee503db6861e1c2acc9562bfbaea33d170482526c514a41b2e02d14fb5aea",
+      "word-counter-clippy.log": "32c533432b14bc187b5f039a9720320f38cc358a37c8e15e24d31f697946ccc4"
+    }
+  },
+  "tools": {
+    "decompiler": {
+      "version": "nirvana 0.1.0 git=b7a3ef6ada6e323c8bec7e49b92be7e49a374264 source_dirty=false",
+      "sha256": "bec34b9fc4cb1f1dfe964c40f9d9bab56759493b810c67054b8e593d6f110c51"
+    },
+    "candidate_revision": "b7a3ef6ada6e323c8bec7e49b92be7e49a374264",
+    "pair2_default": {
+      "version": "nirvana 0.1.0 git=b7a3ef6ada6e323c8bec7e49b92be7e49a374264 source_dirty=false",
+      "sha256": "196076c6fecf347deb351e6d759e1d3d961044c0e293f79b0bc9005f076a5168"
+    },
+    "pair2_selected": {
+      "version": "nirvana 0.1.0 git=b7a3ef6ada6e323c8bec7e49b92be7e49a374264 source_dirty=false",
+      "sha256": "196076c6fecf347deb351e6d759e1d3d961044c0e293f79b0bc9005f076a5168"
+    },
+    "nested2_default": {
+      "version": "nirvana 0.1.0 git=b7a3ef6ada6e323c8bec7e49b92be7e49a374264 source_dirty=false",
+      "sha256": "196076c6fecf347deb351e6d759e1d3d961044c0e293f79b0bc9005f076a5168"
+    },
+    "nested2_selected": {
+      "version": "nirvana 0.1.0 git=b7a3ef6ada6e323c8bec7e49b92be7e49a374264 source_dirty=false",
+      "sha256": "196076c6fecf347deb351e6d759e1d3d961044c0e293f79b0bc9005f076a5168"
+    },
+    "fresh32_default": {
+      "version": "nirvana 0.1.0 git=b7a3ef6ada6e323c8bec7e49b92be7e49a374264 source_dirty=false",
+      "sha256": "196076c6fecf347deb351e6d759e1d3d961044c0e293f79b0bc9005f076a5168"
+    },
+    "fresh32_selected": {
+      "version": "nirvana 0.1.0 git=b7a3ef6ada6e323c8bec7e49b92be7e49a374264 source_dirty=false",
+      "sha256": "196076c6fecf347deb351e6d759e1d3d961044c0e293f79b0bc9005f076a5168"
+    }
+  },
+  "adoption": "The actual optimized BST exposes an independent traversal counter and preserves native/IR/recompiled-C comparisons. All prior36 inputs retain identical C in both policies.",
+  "limitations": [
+    "A role describes observed use; it does not establish original names, source types, monotonicity or termination.",
+    "The optimized example uses one more local to distinguish unrelated lifetimes.",
+    "The ordinary SSE profile is covered by the algorithm/guard tests; the existing M0 state reader still declares32 machine registers.",
+    "The previously recorded20-second Python numeric-range SMT timeout remains open."
+  ],
+  "reproduce": [
+    "python3 tools/dev.py cargo test --locked --test dataflow value_role:: -- --nocapture",
+    "python3 tools/dev.py cargo test --locked --test end_to_end algorithm_fixtures::bounded_algorithms_match_native_binary_ir_and_checked_generated_c -- --nocapture"
+  ]
+}

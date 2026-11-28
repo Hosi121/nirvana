@@ -99,6 +99,8 @@ manifestにはNirvana・compiler・solverの版、CPU機能、全フラグ、bin
 
 [単一関数のSSE経路](../tools/corpora/core-sse-v1.m5.json)は、GCC O2の二分探索木を通常の機械語→IR→Cへ通し、アルゴリズムcorpusの回収率を9/10→10/10へ広げた。全幅と整列を代入前に検査する実行IRを使い、既存36構成のCを両出力方針で維持した。続く[M4のword比較](../tools/corpora/word-comparisons-v1.m4.json)では、同じbinaryのフラグ式を通常の比較へ戻し、O0/O2の条件式node数を92/22→32/10へ減らした。
 
+[M3のword更新](../tools/corpora/word-counter-v1.m3.json)は、走査カウンタの寿命をキー生成から分離した。O2の局所変数は1個増え、用途を示す`counter`が独立する。役割の推論を元変数の同定と分け、保存先の割当ては従来の検査を通す。
+
 語幅付きの商・剰余をCの演算へ結び、SSAの保存範囲を検査してsigned局所変数を選べるようになった。式の整理は認識済みの意味演算を保持する描画段階へ置き、追加整数例の式node数はGCCで103→92、Clangで99→96となった。
 
 [M1の部分チェックポイント](../tools/corpora/ir-contracts-v1.m1.json)には、選ばれたSemantic IRの実入力・計画・下ろしたIRと、保存した全状態の再検査を固定した。初回24構成と追加12構成で、生成できる32構成のC本文を保ち、既存の意味・構造・値モデルの回収率を維持した。算術例4構成の4,080組は、表示IRの入力レジスタ空間を保ったprefix比較で、初期RAMをnative入力へ対応付けて再検査できた。

@@ -120,6 +120,8 @@ CLIとprobeへ同じ設定を渡し、選んだCの本文一致、実際に使�
 
 [word比較の表示](../tools/corpora/word-comparisons-v1.m4.json)は、切り詰めた差のゼロ判定を両辺の下位ビットの比較へ戻し、保存幅の根拠を使って式を簡潔にします。同じ二分探索木のO0/O2で、条件式node数92/22→32/10、C全体9,598/7,284→9,221/7,209 bytesとなりました。既存の入れ子ループ2構成にも条件式の削減があり、固定32構成と回復済みループのCは同じでした。36構成の両出力方針で、構造距離・局所変数数・goto数と既存の意味比較を維持しています。
 
+[word更新の役割推論](../tools/corpora/word-counter-v1.m3.json)では、同じO2 binaryの走査回数を`counter`としてキー生成の一時値から分離しました。局所変数11→12個、式node数558→556、C全体7,209→7,224 bytesです。用途の区別を採用理由とし、元の名前や型との対応は別の評価対象とします。10構成のアルゴリズム比較を通し、既存36構成のCは両出力方針で維持しました。
+
 ## 追加入力
 
 [追加入力の探索](../examples/evaluation_witnesses.rs)は、元の非debug objectと入力集合から未観測のCFG遷移を求めます。`checked-memory-path-inputs-v1`は512-byteのRAM、RDI/RSP、他レジスタを固定し、4状態ワードだけを任意値とします。生成Cのprobeと[同じ初期化](../examples/evaluation/fixture.rs)を使います。SAT入力は元IRで命令prefixと次のPCを再現し、正常returnまで実行できたものを`inputs.txt`へ加えます。途中停止やfaultへ至った候補も根拠を残します。
