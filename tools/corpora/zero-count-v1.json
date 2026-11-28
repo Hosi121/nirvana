@@ -1,0 +1,63 @@
+{
+  "schema": "nirvana-structure-corpus-v1",
+  "corpus_id": "nirvana-zero-count-v1",
+  "profile": "nirvana-fixture-state4-checked-v1",
+  "compiler_profiles": [
+    "gcc-O0",
+    "gcc-O2",
+    "clang18-O0",
+    "clang18-O2"
+  ],
+  "input_flags": [
+    "-mbmi",
+    "-mlzcnt",
+    "-fno-stack-protector"
+  ],
+  "cpu_features": [
+    "bmi1",
+    "lzcnt"
+  ],
+  "cohort_policy": "Development-only BMI1/LZCNT input profile. Existing62 inputs and sealed holdout retain their cohorts.",
+  "cases": [
+    {
+      "id": "leading-zeros",
+      "family": "leading-zero-count-64",
+      "cohort": "development",
+      "source": "tests/fixtures/bitsets/leading-zeros.c",
+      "source_sha256": "f40ac8d647dc19d4ebdb685f52c988a554eca9fb3388cb83995a42e6bfa20e15",
+      "function": "fixture",
+      "shape": "64-bit leading zero count with a defined zero input and observable memory updates",
+      "origin": "repository-authored zero-count fixture"
+    },
+    {
+      "id": "leading-zeros-word",
+      "family": "leading-zero-count-32",
+      "cohort": "development",
+      "source": "tests/fixtures/bitsets/leading-zeros-word.c",
+      "source_sha256": "c34065f7386fafe778568d04f54df00b2dfcc8f6e0895fae33cbd9eaa985dd7f",
+      "function": "fixture",
+      "shape": "32-bit leading zero count with a defined zero input and observable memory updates",
+      "origin": "repository-authored zero-count fixture"
+    },
+    {
+      "id": "trailing-zeros",
+      "family": "trailing-zero-count-64",
+      "cohort": "development",
+      "source": "tests/fixtures/bitsets/trailing-zeros.c",
+      "source_sha256": "2bb5e5f480c0a8b2b64f58d7b9a59978cb4ea047a854b257b7638135851c7c01",
+      "function": "fixture",
+      "shape": "64-bit trailing zero count with a defined zero input and observable memory updates",
+      "origin": "repository-authored zero-count fixture"
+    },
+    {
+      "id": "trailing-zeros-word",
+      "family": "trailing-zero-count-32",
+      "cohort": "development",
+      "source": "tests/fixtures/bitsets/trailing-zeros-word.c",
+      "source_sha256": "c4d503d96e431e71bacf6a7e4626111ea839c8ea1165f196de5cdbadc93aeb21",
+      "function": "fixture",
+      "shape": "32-bit trailing zero count with a defined zero input and observable memory updates",
+      "origin": "repository-authored zero-count fixture"
+    }
+  ]
+}
