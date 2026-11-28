@@ -4,6 +4,7 @@ import re
 
 from .semantics import ProtocolError
 from .state_record_codec import Decoder, EXTRA_FIELDS
+from . import state_profiles
 
 MODEL = 'selected-semantic-state-pairs-v1'
 FILENAME = 'selected-semantic-states.jsonl'
@@ -21,7 +22,7 @@ def u64(value):
     return type(value) is int and 0 <= value <= MAX_U64
 
 
-def snapshot(value, registers, budget):
+def snapshot(value, registers, budget, *, profile=state_profiles.SCALAR):
     fields = {'status', 'registers', 'memory_base', 'memory', 'instruction', 'trace'}
     require(isinstance(value, dict) and set(value) == fields, 'semantic state snapshot fields')
     words = value['registers']
@@ -34,7 +35,7 @@ def snapshot(value, registers, budget):
     require(isinstance(status, list) and len(status) == 4 and all(map(u64, status)), 'semantic state status')
     kind, _, access, width = status
     require(kind == 0 and access == width == 0
-            or kind == 1 and access in [1, 2] and width in [1, 2, 4, 8]
+            or kind == 1 and access in [1, 2] and width in profile.fault_sizes
             or status == [2, 0, 0, 0], 'semantic state status variant')
     require(value['instruction'] is None or u64(value['instruction']), 'semantic state PC')
     require(isinstance(value['trace'], list) and len(value['trace']) <= budget
@@ -56,10 +57,11 @@ def unique_object(pairs):
     return result
 
 
-def validate(metadata, entry, evidence, budgets, requested, directory, machine_registers, *, retained=False):
+def validate(metadata, entry, evidence, budgets, requested, directory, machine_registers,
+             *, retained=False, profile=state_profiles.SCALAR):
     return validate_projected(metadata, entry, evidence, budgets, requested, directory,
                               machine_registers, model=MODEL, filename=FILENAME,
-                              private=(), retained=retained)
+                              private=(), retained=retained, profile=profile)
 
 
 def equal_public(left, right, private):
@@ -71,7 +73,7 @@ def equal_public(left, right, private):
 
 
 def validate_projected(metadata, entry, evidence, budgets, requested, directory, machine_registers,
-                       *, model, filename, private, retained=False):
+                       *, model, filename, private, retained=False, profile=state_profiles.SCALAR):
     # The semantic wrapper always uses full register equality. Only the load
     # observer supplies a private set, after checking its exact fold evidence.
     require((model, filename) == (MODEL, FILENAME) and not private
@@ -83,8 +85,9 @@ def validate_projected(metadata, entry, evidence, budgets, requested, directory,
                 | ({'private_difference_rows'} if projection else set())
             and metadata.get('model') == model and metadata.get('file') == filename,
             'semantic state-pair model or filename')
-    require(machine_registers == 32 and type(requested) is int and 0 < requested <= 768
+    require(machine_registers == profile.registers and type(requested) is int and 0 < requested <= 768
             and requested % 3 == 0, 'semantic state-pair ABI profile')
+    require(evidence['source_registers'] >= machine_registers, 'semantic source register prefix')
     path = directory / filename
     require(path.stat().st_size <= MAX_BYTES, 'semantic state-pair file budget')
     with (directory / evidence['input_ir']).open() as stream:
@@ -116,15 +119,14 @@ def validate_projected(metadata, entry, evidence, budgets, requested, directory,
             require(all(type(n) is int for n in key) and key == next(order, None), 'semantic state-pair coverage order')
             case, budget, fresh = key
             pointer = [4224, 4592, MAX_U64][case % 3]
-            initial = [0] * 32
-            initial[4], initial[7] = 4600, pointer
+            initial = profile.initial(pointer)
             require(isinstance(row['input'], list) and all(map(u64, row['input']))
                     and row['input'] == initial, 'semantic state-pair machine input')
             for side in ['expected', 'actual']:
-                snapshot(row[side], evidence['source_registers'], budget)
+                snapshot(row[side], evidence['source_registers'], budget, profile=profile)
             if budget == 0:
                 state = row['expected']
-                require(state['registers'] == initial + [fresh] * (evidence['source_registers'] - 32)
+                require(state['registers'] == initial + [fresh] * (evidence['source_registers'] - machine_registers)
                         and state['status'] == [2, 0, 0, 0] and not state['trace']
                         and state['instruction'] == int(header[1]), 'semantic initial input state')
                 require(not projection or row['actual'] == state,

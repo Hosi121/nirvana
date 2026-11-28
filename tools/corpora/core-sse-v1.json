@@ -1,0 +1,32 @@
+{
+  "schema": "nirvana-structure-corpus-v1",
+  "corpus_id": "nirvana-core-sse-v1",
+  "profile": "nirvana-fixture-state4-checked-v1",
+  "compiler_profiles": [
+    "gcc-O0",
+    "gcc-O2"
+  ],
+  "cohort_policy": "Development extension for ordinary SSE state and guarded 16-byte accesses; existing structure holdout remains separate.",
+  "cases": [
+    {
+      "id": "bst-lookup",
+      "family": "bounded-binary-search-tree",
+      "cohort": "development",
+      "source": "tests/fixtures/algorithms/bst-lookup.c",
+      "source_sha256": "3b5cbf52696c1f6671516ba79194ab6541d027a0f9874a0868a1dbaa391379a0",
+      "function": "fixture",
+      "shape": "stack records, self-references and ordinary compiler SSE construction",
+      "origin": "repository-authored fixture"
+    },
+    {
+      "id": "pair-copy",
+      "family": "fixed-pair-copy",
+      "cohort": "development",
+      "source": "tests/fixtures/evaluation/pair-copy.c",
+      "source_sha256": "df5161790a9be2c55903b9f1729a0be7aa72fff212934ea84358a26880122a2b",
+      "function": "fixture",
+      "shape": "fixed 16-byte copy with whole-span first faults and prior stores",
+      "origin": "repository-authored fixture"
+    }
+  ]
+}

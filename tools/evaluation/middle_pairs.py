@@ -5,18 +5,20 @@ import re
 from . import semantic_pairs as pairs
 from .semantics import ProtocolError
 from .state_record_codec import Decoder, EXTRA_FIELDS
+from . import state_profiles
 
 MODEL = 'middle-state-pairs-v1'
 
 
-def validate(metadata, entry, evidence, budgets, requested, directory, registers, *, retained=False):
+def validate(metadata, entry, evidence, budgets, requested, directory, registers,
+             *, retained=False, profile=state_profiles.SCALAR):
     require = pairs.require
     filename = entry['name'] + '.states.jsonl'
     require(isinstance(metadata, dict) and set(metadata) <= {
                 'model', 'file', 'sha256', 'rows', 'mismatches', 'input_binding'} | EXTRA_FIELDS
             and metadata.get('model') == MODEL and metadata.get('file') == filename,
             'MIR state-pair metadata')
-    require(registers == 32 and type(requested) is int and 0 < requested <= 768 and requested % 3 == 0,
+    require(registers == profile.registers and type(requested) is int and 0 < requested <= 768 and requested % 3 == 0,
             'MIR state-pair input profile')
     path = directory / filename
     require(path.stat().st_size <= pairs.MAX_BYTES, 'MIR state-pair file budget')
@@ -47,12 +49,11 @@ def validate(metadata, entry, evidence, budgets, requested, directory, registers
                     and key == next(order, None), 'MIR state-pair coverage order')
             case, budget, _ = key
             pointer = [4224, 4592, pairs.MAX_U64][case % 3]
-            initial = [0] * 32
-            initial[4], initial[7] = 4600, pointer
+            initial = profile.initial(pointer)
             require(isinstance(row['input'], list) and all(map(pairs.u64, row['input']))
                     and row['input'] == initial, 'MIR machine input')
             for side in ['expected', 'actual']:
-                pairs.snapshot(row[side], registers, budget)
+                pairs.snapshot(row[side], registers, budget, profile=profile)
             if budget == 0:
                 state = row['expected']
                 require(state['registers'] == initial and state['status'] == [2, 0, 0, 0]

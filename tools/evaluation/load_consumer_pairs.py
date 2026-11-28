@@ -6,6 +6,7 @@ validates retained boundaries, coverage, input binding and raw observations.
 
 import re
 from . import semantic_pairs
+from . import state_profiles
 from .semantics import sha
 
 MODEL = "checked-strict-load-consumer-v1"
@@ -42,7 +43,8 @@ def register_list(value, registers, *, nonempty=False):
 
 
 def validate(
-    entry, budgets, requested, directory, machine_registers, *, retained=False
+    entry, budgets, requested, directory, machine_registers, *, retained=False,
+    profile=state_profiles.SCALAR
 ):
     e = entry["transition"]
     require(
@@ -189,5 +191,6 @@ def validate(
         filename=PAIR_FILE,
         private=tuple(private),
         retained=retained,
+        profile=profile,
     )
     return e

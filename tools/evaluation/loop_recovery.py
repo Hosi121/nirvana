@@ -11,6 +11,7 @@ from collections import Counter
 
 from .semantics import ProtocolError, sha
 from .semantic_pairs import unique_object
+from . import state_profiles
 
 MODEL = 'checked-readable-loop-selection-v1'
 CONTRACT = 'return-all-ram-first-fault-v1'
@@ -28,7 +29,7 @@ def unsigned(value):
     return type(value) is int and 0 <= value <= U64
 
 
-def endpoint(value):
+def endpoint(value, *, profile=state_profiles.SCALAR):
     require(isinstance(value, dict) and set(value) == {'status', 'memory'}
             and isinstance(value['memory'], str) and HEX.fullmatch(value['memory']), 'RAM record')
     status = value['status']
@@ -38,7 +39,7 @@ def endpoint(value):
     elif status.get('kind') == 'fault':
         require(set(status) == {'kind', 'address', 'access', 'width'}
                 and unsigned(status['address']) and status['access'] in ['read', 'write']
-                and type(status['width']) is int and status['width'] in [1, 2, 4, 8], 'first fault record')
+                and type(status['width']) is int and status['width'] in profile.fault_sizes, 'first fault record')
     else:
         require(status == {'kind': 'suspended'}, 'suspension record')
     return status['kind']
@@ -102,7 +103,8 @@ def entry_artifacts(value, attempt):
     return list(files.values())
 
 
-def validate(value, directory, requested, step_limit, parameters, original_registers, *, retained=False):
+def validate(value, directory, requested, step_limit, parameters, original_registers,
+             *, retained=False, profile=state_profiles.SCALAR):
     v2 = isinstance(value, dict) and value.get('schema') == 'nirvana-loop-recovery-evaluation-v2'
     require(isinstance(value, dict) and set(value) == {
         'schema', 'model', 'contract', 'selected', 'retention', 'attempt_seconds', 'baseline', 'candidate', 'endpoint'
@@ -202,7 +204,7 @@ def validate(value, directory, requested, step_limit, parameters, original_regis
                     and isinstance(row['input'], list) and len(row['input']) == original_registers
                     and all(unsigned(word) for word in row['input'])
                     and isinstance(row['ram'], str) and HEX.fullmatch(row['ram']), 'state pair identity')
-            kinds = [endpoint(row[key]) for key in ['machine', 'display', 'recovered']]
+            kinds = [endpoint(row[key], profile=profile) for key in ['machine', 'display', 'recovered']]
             suspended |= 'suspended' in kinds
             mismatch |= ('suspended' not in kinds and any(row[key] != row['machine'] for key in ['display', 'recovered']))
             if status == 'passed':
@@ -241,8 +243,9 @@ def attach(value, row, directory, requested, step_limit, *, required):
     try:
         require(required and value is not None, 'explicit evaluation profile required')
         parameters = row['stage_checks']['selected_c']['parameter_registers']
+        profile = state_profiles.for_stages(row['stage_checks'], row['stage_checks']['original_registers'])
         row['loop_recovery'] = validate(value, directory, requested, step_limit, parameters,
-                                        row['stage_checks']['original_registers'])
+                                        row['stage_checks']['original_registers'], profile=profile)
     except (ProtocolError, OSError, ValueError, KeyError, TypeError, IndexError) as error:
         row['loop_recovery'] = {'status': 'evaluator_error', 'reason': str(error)}
     status = row['loop_recovery']['status']

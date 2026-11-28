@@ -1,7 +1,7 @@
 """Source-entry architecture checks and Low IR coverage, independent of C ABI."""
 from .semantics import ProtocolError, sha
 from collections import Counter
-from . import semantic_pairs, middle_pairs, analysis_checks, load_consumer_pairs
+from . import semantic_pairs, middle_pairs, analysis_checks, load_consumer_pairs, state_profiles
 
 LEGACY_NAMES = ('low_middle', 'middle_predicates', 'selected_semantic')
 EXECUTION_NAMES = ('low_middle', 'middle_predicates', 'middle_memory', 'middle_saved', 'selected_semantic')
@@ -15,7 +15,7 @@ MEMORY_SCHEMAS = ('nirvana-evaluation-stages-v3',) + ANALYSIS_SCHEMAS
 
 
 def execution_names(schema):
-    return V9_EXECUTION_NAMES if schema == 'nirvana-evaluation-stages-v9' else EXECUTION_NAMES
+    return V9_EXECUTION_NAMES if schema in ['nirvana-evaluation-stages-v9', state_profiles.SSE_SCHEMA] else EXECUTION_NAMES
 
 
 def execution_names_for_rows(rows):
@@ -42,9 +42,11 @@ def validate(value, step_limit, directory, requested_cases, original_registers=N
                 ('nirvana-evaluation-stages-v6', 'nirvana-stage-input-state-v6'),
                 ('nirvana-evaluation-stages-v7', 'nirvana-stage-input-state-v7'),
                 ('nirvana-evaluation-stages-v8', 'nirvana-stage-input-state-v8'),
-                ('nirvana-evaluation-stages-v9', 'nirvana-stage-input-state-v9')]
+                ('nirvana-evaluation-stages-v9', 'nirvana-stage-input-state-v9'),
+                (state_profiles.SSE_SCHEMA, state_profiles.SSE_CONTRACT)]
     require(isinstance(value, dict)
             and (value.get('schema'), value.get('contract')) in versions, 'stage check schema or contract')
+    profile = state_profiles.for_stages(value, original_registers)
     extended = value['schema'] != versions[0][0]
     memory_stages = value['schema'] in [v[0] for v in versions[2:]]
     analysis = value['schema'] in [v[0] for v in versions[3:]]
@@ -79,7 +81,7 @@ def validate(value, step_limit, directory, requested_cases, original_registers=N
                     'load-consumer transition evidence')
             if entry['transition'] is not None:
                 load_consumer_pairs.validate(entry, budgets, requested_cases, directory,
-                                             original_registers, retained=retained)
+                                             original_registers, retained=retained, profile=profile)
         if entry['name'] in ['middle_memory', 'middle_saved']:
             evidence = entry['transition']
             require((status not in ['passed', 'counterexample'] or evidence is not None)
@@ -114,7 +116,7 @@ def validate(value, step_limit, directory, requested_cases, original_registers=N
                     require(evidence.get(field + '_sha256', digest) == digest, 'MIR transition artifact hash')
                     evidence[field + '_sha256'] = digest
                 evidence['state_pairs'] = middle_pairs.validate(evidence['state_pairs'], entry, evidence,
-                    budgets, requested_cases, directory, original_registers, retained=retained)
+                    budgets, requested_cases, directory, original_registers, retained=retained, profile=profile)
         if entry['name'] == 'selected_semantic':
             evidence = entry['semantic']
             require((status not in ['passed', 'counterexample'] or evidence is not None)
@@ -152,7 +154,7 @@ def validate(value, step_limit, directory, requested_cases, original_registers=N
                     evidence[field + '_sha256'] = digest
                 if 'state_pairs' in evidence:
                     evidence['state_pairs'] = semantic_pairs.validate(evidence['state_pairs'], entry, evidence,
-                        budgets, requested_cases, directory, original_registers, retained=retained)
+                        budgets, requested_cases, directory, original_registers, retained=retained, profile=profile)
         witness = entry['witness']
         if witness is not None:
             require(isinstance(witness, str) and witness == entry['name'] + '.witness.txt', 'stage witness name')
@@ -188,7 +190,7 @@ def validate(value, step_limit, directory, requested_cases, original_registers=N
         require(isinstance(parameters, list) and len(parameters) <= 1024
                 and all(type(n) is int and 0 <= n < 2**32 for n in parameters)
                 and len(parameters) == len(set(parameters)), 'selected C parameter registers')
-    if value['schema'] == 'nirvana-evaluation-stages-v9':
+    if value['schema'] in ['nirvana-evaluation-stages-v9', state_profiles.SSE_SCHEMA]:
         transition = execution[-1]['transition']
         require('parameter_registers' in c and (transition is None
                 or transition['parameters'] == c['parameter_registers']),
