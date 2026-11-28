@@ -83,6 +83,26 @@ class StateMemory(unittest.TestCase):
         self.assertEqual(value['source']['unclassified_calls'], {'opaque': 1})
         self.assertEqual(value['status'], 'partial')
 
+    def test_integer_helper_contract_keeps_nested_argument_memory_sites(self):
+        value = self.pair('return state[0];',
+                          'uint64_t nirvana_popcount64(uint64_t);'
+                          'return nirvana_popcount64(nirvana_load(&m,address,8));')
+        self.assertEqual(value['status'], 'measured')
+        self.assertEqual(self.sites(value['source']), self.sites(value['generated']))
+        self.assertEqual(value['generated']['unclassified_calls'], {})
+
+    def test_integer_helper_names_require_the_exact_declared_scalar_abi(self):
+        for declaration, arguments in [
+                ('uint32_t nirvana_popcount64(uint64_t);', 'nirvana_load(&m,address,8)'),
+                ('uint64_t nirvana_popcount64(uint32_t);', 'nirvana_load(&m,address,8)'),
+                ('uint64_t nirvana_popcount64(uint64_t,uint64_t);', 'nirvana_load(&m,address,8),0'),
+                ('uint64_t nirvana_popcount64(uint64_t,...);', 'nirvana_load(&m,address,8)')]:
+            with self.subTest(declaration=declaration):
+                value = self.pair('return state[0];', declaration + 'return nirvana_popcount64(' + arguments + ');')
+                self.assertEqual(value['generated']['status'], 'partial')
+                self.assertEqual(value['generated']['unclassified_calls'], {'nirvana_popcount64': 1})
+                self.assertEqual(self.sites(value['generated']), {('read', 0, 8): 1})
+
     def test_integer_widths_preserve_wrapping_constants_and_reject_truncated_bases(self):
         value = self.pair('const uint8_t index=(uint8_t)-254;return state[index];',
                           'const uint64_t offset=UINT64_MAX+17;return nirvana_load(&m,address+offset,8);')

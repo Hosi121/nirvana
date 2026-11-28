@@ -17,6 +17,9 @@ HELPERS = {'nirvana_load': ('read', 'scalar', 3), 'nirvana_store': ('write', 'sc
            'nirvana_view_load': ('read', 'view', 3), 'nirvana_view_store': ('write', 'view', 4)}
 ADAPTERS = {'nirvana_location_address', 'nirvana_location_view', 'nirvana_view_index',
             'nirvana_offset', 'nirvana_test_read_offset'}
+# Fixed generated integer-helper ABI. Argument expressions still contribute
+# their memory sites; value equivalence is checked by the separate observers.
+SCALAR_HELPERS = {'nirvana_popcount64': 'uint64_t(uint64_t)'}
 
 
 def strip(node):
@@ -67,6 +70,15 @@ def callee(node):
     if node.get('kind') != 'CallExpr' or not parts: return None
     ref = cf.strip(parts[0]).get('referencedDecl', {})
     return ref.get('name') if ref.get('kind') == 'FunctionDecl' else None
+
+
+def scalar_helper(node, target, parts):
+    signature = SCALAR_HELPERS.get(target)
+    if signature is None or len(parts) != 2:
+        return False
+    reference = cf.strip(parts[0]).get('referencedDecl', {})
+    return (cf.type_key(reference).replace(' ', '') == signature
+            and u64_type(node) and u64_type(parts[1]))
 
 
 @dataclass(frozen=True)
@@ -221,7 +233,7 @@ def observe(text, name, parameter, source):
                 args = parts[1:]
                 if len(args) != arity: raise cf.Unsupported('state memory helper arity')
                 record(access, (resolver.address(args[1], mode), resolver.constant(args[2])))
-            elif source or target not in ADAPTERS:
+            elif source or (target not in ADAPTERS and not scalar_helper(node, target, parts)):
                 calls[target or '<indirect>'] += 1
         if source:
             if kind == 'ImplicitCastExpr' and node.get('castKind') == 'LValueToRValue' and len(parts) == 1:
