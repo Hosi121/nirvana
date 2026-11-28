@@ -248,11 +248,18 @@ fn raw_ssa_and_readable_c_keep_unsigned_bit_patterns_without_undefined_conversio
     let mut code = String::from("#include <stdint.h>\n#include <inttypes.h>\n#include <stdio.h>\n");
     let mut names = Vec::new();
     let ops = conversion_ops();
-    let expressions = ops.iter().map(|&op| Expr::unary(op, r(0))).chain([
-        // A population count reaches 64; C shifts must keep the IR's modulo
-        // count even when the count itself fits an eight-bit local.
-        b(B::Shl, c(1), Expr::unary(U::PopulationCount, r(0))),
-    ]);
+    let counts = [
+        U::PopulationCount,
+        U::CountLeadingZeros(Width::U64),
+        U::CountTrailingZeros(Width::U64),
+    ];
+    // Every full-width count can reach64. C shifts retain the IR's modulo
+    // count even when the result fits an eight-bit local.
+    let expressions = ops.iter().map(|&op| Expr::unary(op, r(0))).chain(
+        counts
+            .into_iter()
+            .map(|op| b(B::Shl, c(1), Expr::unary(op, r(0)))),
+    );
     for expression in expressions {
         let p = program(expression, 1);
         let graph = nirvana::ssa::SsaFunction::build(&p).unwrap();
@@ -304,7 +311,11 @@ fn raw_ssa_and_readable_c_keep_unsigned_bit_patterns_without_undefined_conversio
         expected.push(
             ops.iter()
                 .flat_map(|op| [unary_value(*op, value); 3])
-                .chain([1u64 << (unary_value(U::PopulationCount, value) & 63); 3])
+                .chain(
+                    counts
+                        .into_iter()
+                        .flat_map(|op| [1u64 << (unary_value(op, value) & 63); 3]),
+                )
                 .collect::<Vec<_>>(),
         );
     }
