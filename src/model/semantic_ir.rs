@@ -39,21 +39,29 @@ pub struct SemanticEvidence {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum SemanticOperation {
+    Division {
+        kind: ArithmeticKind,
+        divisor: i64,
+        evidence: SignedDivisionEvidence,
+    },
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct Equation {
     block: u64,
     result: ValueId,
     point: Point,
     input: ValueId,
     input_point: Point,
-    kind: ArithmeticKind,
-    divisor: i64,
-    evidence: SignedDivisionEvidence,
+    operation: SemanticOperation,
 }
 
 impl Equation {
     fn lower(self, input: Reg) -> Expr {
         use crate::model::ir::BinaryOp as B;
-        let (op, width, project) = match self.kind {
+        let SemanticOperation::Division { kind, divisor, .. } = self.operation;
+        let (op, width, project) = match kind {
             ArithmeticKind::SignedDivide64 => (B::SDiv, None, false),
             ArithmeticKind::SignedRemainder64 => (B::SRem, None, false),
             ArithmeticKind::SignedDivide(w) => (B::SDiv, Some(w), true),
@@ -69,7 +77,7 @@ impl Equation {
         } else {
             Expr::Register(input)
         };
-        let result = Expr::binary(op, value, Expr::Const(self.divisor as u64));
+        let result = Expr::binary(op, value, Expr::Const(divisor as u64));
         if let Some(w) = width.filter(|_| project) {
             Expr::binary(B::And, result, Expr::Const(w.mask()))
         } else {
@@ -359,14 +367,17 @@ fn counts(captures: &[Capture]) -> SemanticEvidence {
         match c.proof {
             Proof::Input(_) => evidence.inputs += 1,
             Proof::Projection(_) => evidence.projections += 1,
-            Proof::Operation { equation, .. } => match equation.kind {
-                ArithmeticKind::SignedDivide64
-                | ArithmeticKind::SignedDivide(_)
-                | ArithmeticKind::SignedDivideExtended(_) => evidence.divisions += 1,
-                ArithmeticKind::SignedRemainder64
-                | ArithmeticKind::SignedRemainder(_)
-                | ArithmeticKind::SignedRemainderExtended(_) => evidence.remainders += 1,
-            },
+            Proof::Operation { equation, .. } => {
+                let SemanticOperation::Division { kind, .. } = equation.operation;
+                match kind {
+                    ArithmeticKind::SignedDivide64
+                    | ArithmeticKind::SignedDivide(_)
+                    | ArithmeticKind::SignedDivideExtended(_) => evidence.divisions += 1,
+                    ArithmeticKind::SignedRemainder64
+                    | ArithmeticKind::SignedRemainder(_)
+                    | ArithmeticKind::SignedRemainderExtended(_) => evidence.remainders += 1,
+                }
+            }
         }
     }
     evidence

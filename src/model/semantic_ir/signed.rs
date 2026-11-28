@@ -56,7 +56,10 @@ pub(super) fn collect(graph: &ValueGraph, work: &mut Work) -> Option<Vec<Equatio
                 else {
                     continue;
                 };
-                let magnitude = q.equation.divisor.unsigned_abs();
+                let SemanticOperation::Division {
+                    divisor, evidence, ..
+                } = q.equation.operation;
+                let magnitude = divisor.unsigned_abs();
                 if a != magnitude || b != 0u64.wrapping_sub(magnitude) {
                     continue;
                 }
@@ -67,7 +70,11 @@ pub(super) fn collect(graph: &ValueGraph, work: &mut Work) -> Option<Vec<Equatio
                 result.push(Equation {
                     result: id,
                     point,
-                    kind: ArithmeticKind::SignedRemainder64,
+                    operation: SemanticOperation::Division {
+                        kind: ArithmeticKind::SignedRemainder64,
+                        divisor,
+                        evidence,
+                    },
                     ..q.equation
                 });
                 break;
@@ -144,9 +151,11 @@ fn quotient(
                     point,
                     input,
                     input_point,
-                    kind: ArithmeticKind::SignedDivide64,
-                    divisor,
-                    evidence,
+                    operation: SemanticOperation::Division {
+                        kind: ArithmeticKind::SignedDivide64,
+                        divisor,
+                        evidence,
+                    },
                 },
                 estimate,
                 sign,

@@ -60,21 +60,27 @@ pub(super) fn collect(
                 point,
                 input,
                 input_point,
-                kind: match (view.operation, extended.is_some()) {
-                    (Operation::Quotient, false) => ArithmeticKind::SignedDivide(view.width),
-                    (Operation::Remainder, false) => ArithmeticKind::SignedRemainder(view.width),
-                    (Operation::Quotient, true) => ArithmeticKind::SignedDivideExtended(view.width),
-                    (Operation::Remainder, true) => {
-                        ArithmeticKind::SignedRemainderExtended(view.width)
-                    }
-                },
-                divisor: view.divisor,
-                evidence: SignedDivisionEvidence {
-                    multiplier: evidence.multiplier,
-                    shift: evidence.shift,
-                    excess: evidence.excess,
-                    positive_bound: evidence.positive_bound,
-                    negative_bound: evidence.negative_bound,
+                operation: SemanticOperation::Division {
+                    kind: match (view.operation, extended.is_some()) {
+                        (Operation::Quotient, false) => ArithmeticKind::SignedDivide(view.width),
+                        (Operation::Remainder, false) => {
+                            ArithmeticKind::SignedRemainder(view.width)
+                        }
+                        (Operation::Quotient, true) => {
+                            ArithmeticKind::SignedDivideExtended(view.width)
+                        }
+                        (Operation::Remainder, true) => {
+                            ArithmeticKind::SignedRemainderExtended(view.width)
+                        }
+                    },
+                    divisor: view.divisor,
+                    evidence: SignedDivisionEvidence {
+                        multiplier: evidence.multiplier,
+                        shift: evidence.shift,
+                        excess: evidence.excess,
+                        positive_bound: evidence.positive_bound,
+                        negative_bound: evidence.negative_bound,
+                    },
                 },
             });
             if result.len() > MAX_CAPTURES {
