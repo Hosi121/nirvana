@@ -12,6 +12,9 @@ mod word_counters;
 #[path = "value_role/bit_counts.rs"]
 mod bit_counts;
 
+#[path = "value_role/stack_aliases.rs"]
+mod stack_aliases;
+
 fn b(op: BinaryOp, a: Expr, z: Expr) -> Expr {
     Expr::binary(op, a, z)
 }
