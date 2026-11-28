@@ -6,7 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::control_flow::structure::Node;
-use crate::model::ir::{BinaryOp, Expr, Place, Reg};
+use crate::model::ir::{BinaryOp, Expr, Place, Reg, UnaryOp};
 
 mod arithmetic;
 
@@ -173,7 +173,7 @@ fn validate_nodes(nodes: &[Node], depth: usize, remaining: &mut usize) -> Option
 
 #[derive(Clone, Copy)]
 struct Writes {
-    affine: bool,
+    stepped: bool,
     rooted: bool,
     nested: bool,
 }
@@ -451,17 +451,23 @@ impl<F: Fn(Reg) -> Option<usize>> Analysis<'_, F> {
                         if delta == Some(0) {
                             continue;
                         }
-                        let affine = delta.is_some();
-                        let rooted = self.rooted(&assignment.value, slot);
+                        let word_step = if delta.is_none() {
+                            self.word_origin(&assignment.value)?
+                                .is_some_and(|(base, _)| base == slot)
+                        } else {
+                            false
+                        };
+                        let stepped = delta.is_some() || word_step;
+                        let rooted = self.rooted(&assignment.value, slot) || word_step;
                         result
                             .entry(slot)
                             .and_modify(|old| {
-                                old.affine &= affine;
+                                old.stepped &= stepped;
                                 old.rooted &= rooted;
                                 old.nested |= nested;
                             })
                             .or_insert(Writes {
-                                affine,
+                                stepped,
                                 rooted,
                                 nested,
                             });
@@ -483,9 +489,9 @@ impl<F: Fn(Reg) -> Option<usize>> Analysis<'_, F> {
         Some(())
     }
 
-    // Only direct, flat producer/copyback pairs are extra naming evidence.
-    // Every write of a promoted slot must still be an affine self update or
-    // such a pair. Branch/inner-loop writes permanently exclude that slot.
+    // Direct, flat producer/copyback pairs are extra naming evidence. Include
+    // explicit nonzero word steps without treating a truncated zero step as
+    // an identity copy. Branch/inner-loop writes exclude the touched slot.
     fn copyback_counters(
         &mut self,
         nodes: &[Node],
@@ -506,7 +512,14 @@ impl<F: Fn(Reg) -> Option<usize>> Analysis<'_, F> {
                     let Some(slot) = (self.slot)(reg) else {
                         continue;
                     };
-                    let direct = self.delta(&assignment.value, slot);
+                    let origin = self.affine_origin(&assignment.value)?;
+                    let origin = match origin {
+                        Some(_) => origin,
+                        None => self.word_origin(&assignment.value)?,
+                    };
+                    let direct = self.delta(&assignment.value, slot).or_else(|| {
+                        origin.and_then(|(base, delta)| (base == slot).then_some(delta))
+                    });
                     let copyback = self
                         .bare(&assignment.value)
                         .and_then(|source| producers.get(&source))
@@ -520,7 +533,6 @@ impl<F: Fn(Reg) -> Option<usize>> Analysis<'_, F> {
                     if candidates.len() > MAX_SLOTS || excluded.len() > MAX_SLOTS {
                         return None;
                     }
-                    let origin = self.affine_origin(&assignment.value)?;
                     spend(&mut self.work, producers.len())?;
                     producers
                         .retain(|&destination, (base, _)| destination != slot && *base != slot);
@@ -554,11 +566,34 @@ impl<F: Fn(Reg) -> Option<usize>> Analysis<'_, F> {
             if let Some(write) = writes.get_mut(slot)
                 && !write.nested
             {
-                write.affine = true;
+                write.stepped = true;
                 write.rooted = true;
             }
         }
         Some(())
+    }
+
+    // Naming evidence for an explicit modulo-2^k update. The existing full
+    // word delta/identity rules stay separate: clipping a zero increment can
+    // still change high bits, and a nonzero full-word delta can vanish here.
+    fn word_origin(&mut self, value: &Expr) -> Option<Option<(usize, u64)>> {
+        let (value, mask) = match value {
+            Expr::Unary(UnaryOp::Extract { start: 0, width }, value) => (&**value, width.mask()),
+            Expr::Binary(BinaryOp::And, a, b) => match (&**a, &**b) {
+                (Expr::Const(mask), value) | (value, Expr::Const(mask))
+                    if *mask != 0 && *mask & mask.wrapping_add(1) == 0 =>
+                {
+                    (value, *mask)
+                }
+                _ => return Some(None),
+            },
+            _ => return Some(None),
+        };
+        spend(&mut self.work, 1)?;
+        Some(self.affine_origin(value)?.and_then(|(base, delta)| {
+            let residue = delta & mask;
+            (residue != 0).then_some((base, residue))
+        }))
     }
 
     fn affine_origin(&mut self, value: &Expr) -> Option<Option<(usize, u64)>> {
@@ -764,7 +799,7 @@ impl<F: Fn(Reg) -> Option<usize>> Analysis<'_, F> {
         writes: &BTreeMap<usize, Writes>,
         definitions: &BTreeMap<usize, &Expr>,
     ) -> Option<Option<usize>> {
-        let candidate = |slot| writes.get(&slot).is_some_and(|w| w.affine && !w.nested);
+        let candidate = |slot| writes.get(&slot).is_some_and(|w| w.stepped && !w.nested);
         if candidate(slot) {
             return Some(Some(slot));
         }

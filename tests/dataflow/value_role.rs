@@ -5,6 +5,10 @@ use std::collections::BTreeMap;
 
 use crate::support::ir::c;
 use crate::support::ir::r;
+
+#[path = "value_role/word_counters.rs"]
+mod word_counters;
+
 fn b(op: BinaryOp, a: Expr, z: Expr) -> Expr {
     Expr::binary(op, a, z)
 }
