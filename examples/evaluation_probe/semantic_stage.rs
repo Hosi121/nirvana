@@ -133,8 +133,13 @@ impl Stage {
             } else {
                 format!(",\"projections\":{}", e.projections)
             };
+            let populations = if e.population_counts == 0 {
+                String::new()
+            } else {
+                format!(",\"population_counts\":{}", e.population_counts)
+            };
             format!(
-                "{{\"model\":\"selected-semantic-input-state-v1\",\"source_registers\":{},\"lowered_registers\":{},\"fresh_initializers\":[0,{}],\"inputs\":{},\"divisions\":{},\"remainders\":{},\"replaced_subtrees\":{}{projections},\"input_ir\":\"selected-semantic-input.ir.txt\",\"lowered_ir\":\"selected-semantic-lowered.ir.txt\",\"state_pairs\":{{\"model\":\"selected-semantic-state-pairs-v1\",\"file\":\"selected-semantic-states.jsonl\",\"encoding\":\"{}\",\"decoded_bytes\":{}}}}}",
+                "{{\"model\":\"selected-semantic-input-state-v1\",\"source_registers\":{},\"lowered_registers\":{},\"fresh_initializers\":[0,{}],\"inputs\":{},\"divisions\":{},\"remainders\":{},\"replaced_subtrees\":{}{projections}{populations},\"input_ir\":\"selected-semantic-input.ir.txt\",\"lowered_ir\":\"selected-semantic-lowered.ir.txt\",\"state_pairs\":{{\"model\":\"selected-semantic-state-pairs-v1\",\"file\":\"selected-semantic-states.jsonl\",\"encoding\":\"{}\",\"decoded_bytes\":{}}}}}",
                 lowering.source().register_count(),
                 lowering.program().register_count(),
                 u64::MAX,

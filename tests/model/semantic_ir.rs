@@ -6,6 +6,8 @@ use nirvana::ir::{
 use nirvana::semantic_ir::{SemanticPlan, validate};
 use nirvana::{display_dce, x86};
 use std::fmt::Write as _;
+#[path = "semantic_ir/population.rs"]
+mod population;
 #[path = "semantic_ir/projection.rs"]
 mod projection;
 #[path = "semantic_ir/word.rs"]

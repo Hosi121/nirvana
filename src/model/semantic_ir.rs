@@ -12,6 +12,7 @@ use crate::transform::signed_division_expr::SignedDivisionEvidence;
 use std::collections::{BTreeMap, BTreeSet};
 
 mod count_view;
+mod population;
 mod projection;
 mod signed;
 mod value;
@@ -35,6 +36,7 @@ pub struct SemanticEvidence {
     pub divisions: usize,
     pub remainders: usize,
     pub projections: usize,
+    pub population_counts: usize,
     pub replaced_subtrees: usize,
 }
 
@@ -44,6 +46,9 @@ enum SemanticOperation {
         kind: ArithmeticKind,
         divisor: i64,
         evidence: SignedDivisionEvidence,
+    },
+    PopulationCount {
+        width: Width,
     },
 }
 
@@ -60,7 +65,20 @@ struct Equation {
 impl Equation {
     fn lower(self, input: Reg) -> Expr {
         use crate::model::ir::BinaryOp as B;
-        let SemanticOperation::Division { kind, divisor, .. } = self.operation;
+        let (kind, divisor) = match self.operation {
+            SemanticOperation::Division { kind, divisor, .. } => (kind, divisor),
+            SemanticOperation::PopulationCount { width } => {
+                let value = if width == Width::U64 {
+                    Expr::Register(input)
+                } else {
+                    Expr::unary(
+                        crate::model::ir::UnaryOp::Extract { start: 0, width },
+                        Expr::Register(input),
+                    )
+                };
+                return Expr::unary(crate::model::ir::UnaryOp::PopulationCount, value);
+            }
+        };
         let (op, width, project) = match kind {
             ArithmeticKind::SignedDivide64 => (B::SDiv, None, false),
             ArithmeticKind::SignedRemainder64 => (B::SRem, None, false),
@@ -166,15 +184,18 @@ impl SemanticPlan {
     pub fn analyze(source: &Program) -> Option<Self> {
         let mut work = Work::new();
         value_graph::preflight(source, &mut work)?;
-        if !source.uses_operator(crate::model::ir::BinaryOp::SMulHigh)
-            && !word::has_kernel(source)
-            && !projection::has_kernel(source)
-        {
+        let legacy_kernel = source.uses_operator(crate::model::ir::BinaryOp::SMulHigh)
+            || word::has_kernel(source)
+            || projection::has_kernel(source);
+        if !legacy_kernel && !population::has_kernel(source) {
             return None;
         }
         let graph = ValueGraph::build_with_control(source)?;
         let equations = equations(source, &graph, &mut work)?;
         if equations.is_empty() {
+            if !legacy_kernel {
+                return None;
+            }
             let view = count_view::explicit(source, &mut work)?;
             let source = &view;
             let graph = ValueGraph::build_with_control(source)?;
@@ -367,17 +388,17 @@ fn counts(captures: &[Capture]) -> SemanticEvidence {
         match c.proof {
             Proof::Input(_) => evidence.inputs += 1,
             Proof::Projection(_) => evidence.projections += 1,
-            Proof::Operation { equation, .. } => {
-                let SemanticOperation::Division { kind, .. } = equation.operation;
-                match kind {
+            Proof::Operation { equation, .. } => match equation.operation {
+                SemanticOperation::PopulationCount { .. } => evidence.population_counts += 1,
+                SemanticOperation::Division { kind, .. } => match kind {
                     ArithmeticKind::SignedDivide64
                     | ArithmeticKind::SignedDivide(_)
                     | ArithmeticKind::SignedDivideExtended(_) => evidence.divisions += 1,
                     ArithmeticKind::SignedRemainder64
                     | ArithmeticKind::SignedRemainder(_)
                     | ArithmeticKind::SignedRemainderExtended(_) => evidence.remainders += 1,
-                }
-            }
+                },
+            },
         }
     }
     evidence
@@ -386,6 +407,7 @@ fn counts(captures: &[Capture]) -> SemanticEvidence {
 fn equations(source: &Program, graph: &ValueGraph, work: &mut Work) -> Option<Vec<Equation>> {
     let mut equations = signed::collect(graph, work)?;
     equations.extend(word::collect(source, graph, work)?);
+    equations.extend(population::collect(source, graph, work)?);
     if equations.len() > MAX_CAPTURES {
         return None;
     }
@@ -431,7 +453,10 @@ fn validate_plan(
     }
     if plan.projection_view != (evidence.projections > 0)
         || (plan.projection_view
-            && (evidence.inputs != 0 || evidence.divisions != 0 || evidence.remainders != 0))
+            && (evidence.inputs != 0
+                || evidence.divisions != 0
+                || evidence.remainders != 0
+                || evidence.population_counts != 0))
     {
         return None;
     }

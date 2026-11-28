@@ -58,7 +58,10 @@ pub(super) fn collect(graph: &ValueGraph, work: &mut Work) -> Option<Vec<Equatio
                 };
                 let SemanticOperation::Division {
                     divisor, evidence, ..
-                } = q.equation.operation;
+                } = q.equation.operation
+                else {
+                    return None;
+                };
                 let magnitude = divisor.unsigned_abs();
                 if a != magnitude || b != 0u64.wrapping_sub(magnitude) {
                     continue;
