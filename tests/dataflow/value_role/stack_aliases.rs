@@ -1,17 +1,37 @@
 use super::*;
 
-#[test]
-fn real_o0_stack_aliases_can_reload_values_outside_the_count_range() {
+fn check_stack_aliases(compiler: Option<&str>, word: bool) {
     use crate::support::{checked_c, native};
     use nirvana::ir::{AccessKind, RunStatus};
     use std::fmt::Write as _;
     let scratch = native::Scratch::new();
     let object = scratch.0.join("population.o");
-    native::compile_c(
-        &native::fixture_root().join("bitsets/population.c"),
-        &object,
-        &["-O0", "-mpopcnt", "-fno-stack-protector", "-c"],
-    );
+    let fixture = native::fixture_root().join(if word {
+        "bitsets/population-word.c"
+    } else {
+        "bitsets/population.c"
+    });
+    if let Some(compiler) = compiler {
+        native::compile(
+            std::process::Command::new(compiler)
+                .args([
+                    "-std=c11",
+                    "-O0",
+                    "-mno-popcnt",
+                    "-fno-stack-protector",
+                    "-c",
+                ])
+                .arg(&fixture)
+                .arg("-o")
+                .arg(&object),
+        );
+    } else {
+        native::compile_c(
+            &fixture,
+            &object,
+            &["-O0", "-mpopcnt", "-fno-stack-protector", "-c"],
+        );
+    }
     let lifted = nirvana::frontend::lift_elf(&std::fs::read(object).unwrap(), "fixture").unwrap();
     let p = &lifted.program;
     let output = nirvana::readable::emit_readable_c_with_options(
@@ -112,4 +132,17 @@ fn real_o0_stack_aliases_can_reload_values_outside_the_count_range() {
             .filter(|local| local.role == Some(ValueRole::BitCount))
             .count()
     );
+}
+
+#[test]
+fn real_o0_stack_aliases_can_reload_values_outside_the_count_range() {
+    check_stack_aliases(None, false);
+}
+
+#[test]
+#[ignore = "requires Clang; set NIRVANA_CLANG"]
+fn software_count_lifetimes_preserve_wide_aliased_reloads() {
+    let compiler = std::env::var("NIRVANA_CLANG").unwrap_or_else(|_| "clang".into());
+    check_stack_aliases(Some(&compiler), false);
+    check_stack_aliases(Some(&compiler), true);
 }
