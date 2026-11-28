@@ -65,6 +65,7 @@ fn shift(op: B, word: u64, count: u64) -> u64 {
 
 fn unary_word(op: UnaryOp, word: u64) -> u64 {
     match op {
+        UnaryOp::PopulationCount => (0..64).map(|bit| (word >> bit) & 1).sum(),
         UnaryOp::Extract { start, width } => {
             if start >= 64 {
                 0
@@ -120,7 +121,25 @@ fn binary_word(op: B, left: u64, right: u64) -> u64 {
 }
 
 pub(super) fn unary(op: UnaryOp, value: KnownBits) -> KnownBits {
-    // Both unary operators copy input bits or supply zero bits. Applying that
+    if op == UnaryOp::PopulationCount {
+        let mut minimum = 0;
+        let mut maximum = 0;
+        for bit in 0..64 {
+            minimum += u64::from(value.one & (1 << bit) != 0);
+            maximum += u64::from(value.zero & (1 << bit) == 0);
+        }
+        let mut one = u64::MAX;
+        let mut possible = 0;
+        for count in minimum..=maximum {
+            one &= count;
+            possible |= count;
+        }
+        return KnownBits {
+            zero: !possible,
+            one,
+        };
+    }
+    // The remaining operators copy input bits or supply zero bits. Applying that
     // projection to the cube endpoints also accounts for repeated sign bits.
     KnownBits {
         zero: !unary_word(op, !value.zero),

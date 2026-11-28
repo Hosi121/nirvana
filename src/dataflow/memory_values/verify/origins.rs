@@ -237,6 +237,7 @@ fn expression(
         Expr::Unary(op, value) => {
             let value = expression(value, context, point, cursor, budget, values, depth + 1)?;
             match op {
+                UnaryOp::PopulationCount => unknown(),
                 UnaryOp::SignExtend(width) => bits(|bit| value[bit.min(width.bits() as usize - 1)]),
                 UnaryOp::Extract { start, width } => bits(|bit| {
                     let source = usize::from(*start) + bit;

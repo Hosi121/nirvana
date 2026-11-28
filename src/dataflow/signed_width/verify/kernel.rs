@@ -74,6 +74,7 @@ impl Range {
 pub(super) fn constant_unary(op: U, value: u64) -> u64 {
     let value = u128::from(value);
     match op {
+        U::PopulationCount => (0..64).map(|bit| ((value >> bit) & 1) as u64).sum(),
         U::SignExtend(width) => {
             let size = bits(width);
             let low = value & ((1u128 << size) - 1);
@@ -145,6 +146,7 @@ pub(super) fn unary(op: U, value: Range) -> Range {
         return Range::exact(constant_unary(op, value));
     }
     match op {
+        U::PopulationCount => Range { lo: 0, hi: 64 },
         U::SignExtend(width) => {
             let result = Range::storage(width);
             if result.contains(value) {

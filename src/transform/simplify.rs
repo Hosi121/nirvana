@@ -151,6 +151,9 @@ fn rewrite(expression: &Expr) -> Option<Expr> {
             if let Expr::Const(n) = **value {
                 return Some(Expr::Const(op.evaluate(n)));
             }
+            if *op == U::PopulationCount {
+                return None;
+            }
             if let crate::model::ir::UnaryOp::Extract { start, width } = *op {
                 if start == 0 && width == crate::model::ir::Width::U64 {
                     return Some((**value).clone());

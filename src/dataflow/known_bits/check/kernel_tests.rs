@@ -32,7 +32,7 @@ fn binary_ops() -> Vec<B> {
 }
 
 fn unary_ops() -> Vec<UnaryOp> {
-    let mut ops = Vec::new();
+    let mut ops = vec![UnaryOp::PopulationCount];
     for width in [Width::U8, Width::U16, Width::U32, Width::U64] {
         ops.push(UnaryOp::SignExtend(width));
         for start in [0, 1, 7, 8, 31, 32, 56, 63, 64, 65, 127, 128, 255] {

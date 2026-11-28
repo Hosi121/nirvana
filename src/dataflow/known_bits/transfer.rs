@@ -53,6 +53,15 @@ pub(super) fn unary(op: UnaryOp, v: KnownBits) -> KnownBits {
     if let Some(n) = v.number() {
         return KnownBits::constant(op.evaluate(n));
     }
+    if op == UnaryOp::PopulationCount {
+        let lo = u64::from(v.one.count_ones());
+        let hi = u64::from(64 - v.zero.count_ones());
+        let free = low(64 - (lo ^ hi).leading_zeros());
+        return KnownBits {
+            zero: !(hi | free),
+            one: lo & !free,
+        };
+    }
     if let UnaryOp::Extract { start, width } = op {
         if start >= 64 {
             return KnownBits::constant(0);

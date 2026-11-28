@@ -191,7 +191,7 @@ fn render(module: &Module, locals: Option<&module_local_plan::Plan>) -> Result<C
     }
     let mut code = String::from("#define _POSIX_C_SOURCE 200809L\n");
     code.push_str(&runtime_header(module));
-    integer::append_module_helpers(&mut code);
+    integer::append_module_helpers(module.program.shape(), &mut code);
     if module
         .program
         .instructions()

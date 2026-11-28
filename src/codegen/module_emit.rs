@@ -28,7 +28,7 @@ pub fn emit_c(module: &Module) -> Result<String, String> {
     let expressions = Expressions::new(program.shape());
     let mut code = String::from("#define _POSIX_C_SOURCE 200809L\n");
     code.push_str(&runtime_header(module));
-    integer::append_module_helpers(&mut code);
+    integer::append_module_helpers(program.shape(), &mut code);
     if program
         .instructions()
         .iter()

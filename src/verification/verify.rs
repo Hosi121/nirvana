@@ -159,6 +159,15 @@ impl Encoder {
 
 pub(crate) fn unary_term(op: &crate::model::ir::UnaryOp, value: &str) -> String {
     match *op {
+        crate::model::ir::UnaryOp::PopulationCount => {
+            let mut sum = "#x0000000000000000".to_owned();
+            for bit in 0..64 {
+                sum = format!(
+                    "(bvadd {sum} ((_ zero_extend 63) ((_ extract {bit} {bit}) nv_ctpop_value)))"
+                );
+            }
+            format!("(let ((nv_ctpop_value {value})) {sum})")
+        }
         crate::model::ir::UnaryOp::SignExtend(width) => {
             if width == crate::model::ir::Width::U64 {
                 value.to_owned()

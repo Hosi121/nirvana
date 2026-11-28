@@ -30,6 +30,9 @@ pub(crate) fn hull(upper: u128) -> u128 {
 
 pub(crate) fn unary(operation: UnaryOp, value: u128) -> u128 {
     match operation {
+        // Population count is not monotone in the numeric input: e.g. 7 has
+        // more one bits than 8. All possible bit positions bound the count.
+        UnaryOp::PopulationCount => u128::from((u128::BITS - value.leading_zeros()).min(64)),
         UnaryOp::SignExtend(w) => {
             if value < (1u128 << (width(w) - 1)) {
                 value
@@ -97,5 +100,22 @@ pub(crate) fn binary(operation: BinaryOp, a: u128, b: u128, literal: Option<u64>
                 (hull(a) & (WORD_MAX ^ field)) | ((hull(b) << start) & field)
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn population_bounds_cover_every_smaller_input_across_powers_of_two() {
+        for upper in 0..=256u64 {
+            let cap = unary(UnaryOp::PopulationCount, u128::from(upper));
+            for value in 0..=upper {
+                let count: u128 = (0..64).map(|bit| u128::from((value >> bit) & 1)).sum();
+                assert!(count <= cap, "{value}/{upper}: {count} > {cap}");
+            }
+        }
+        assert_eq!(unary(UnaryOp::PopulationCount, WORD_MAX), 64);
     }
 }

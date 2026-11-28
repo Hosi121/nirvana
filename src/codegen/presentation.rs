@@ -85,6 +85,15 @@ fn visit(expression: &Expr, width: &impl Fn(Reg) -> Width) -> Value {
             {
                 return Value::constant(op.evaluate(n));
             }
+            if *op == UnaryOp::PopulationCount {
+                let maximum = value.possible.count_ones();
+                let bits = u32::BITS - maximum.leading_zeros();
+                return Value {
+                    expression: Expr::unary(*op, value.expression),
+                    possible: (1u64 << bits) - 1,
+                    pure: value.pure,
+                };
+            }
             if let UnaryOp::Extract {
                 start,
                 width: slice_width,

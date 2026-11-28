@@ -12,6 +12,7 @@ use std::fmt::Write as _;
 const WIDTHS: [Width; 4] = [Width::U8, Width::U16, Width::U32, Width::U64];
 fn conversion_ops() -> Vec<U> {
     let mut ops = WIDTHS.into_iter().map(U::SignExtend).collect::<Vec<_>>();
+    ops.push(U::PopulationCount);
     for width in WIDTHS {
         for start in [0, 1, 7, 8, 31, 32, 60, 63, 64, 65, 255] {
             ops.push(U::Extract { start, width });
@@ -172,6 +173,7 @@ fn unary_widths_and_bit_facts_share_source_bound_ssa_without_confusing_input_wid
                 .unwrap()
                 .0;
             let expected = match op {
+                U::PopulationCount => (u8::BITS - input_bits.leading_zeros()) as u8,
                 U::SignExtend(w) => {
                     if u32::from(input_bits) < w.bits() {
                         input_bits
@@ -242,8 +244,13 @@ fn raw_ssa_and_readable_c_keep_unsigned_bit_patterns_without_undefined_conversio
     let mut code = String::from("#include <stdint.h>\n#include <inttypes.h>\n#include <stdio.h>\n");
     let mut names = Vec::new();
     let ops = conversion_ops();
-    for &op in &ops {
-        let p = program(Expr::unary(op, r(0)), 1);
+    let expressions = ops.iter().map(|&op| Expr::unary(op, r(0))).chain([
+        // A population count reaches 64; C shifts must keep the IR's modulo
+        // count even when the count itself fits an eight-bit local.
+        b(B::Shl, c(1), Expr::unary(U::PopulationCount, r(0))),
+    ]);
+    for expression in expressions {
+        let p = program(expression, 1);
         let graph = nirvana::ssa::SsaFunction::build(&p).unwrap();
         let lowered = nirvana::ssa_destroy::lower(&p, &graph, &Default::default()).unwrap();
         let readable = nirvana::readable::emit_readable_c(&p).unwrap();
@@ -293,6 +300,7 @@ fn raw_ssa_and_readable_c_keep_unsigned_bit_patterns_without_undefined_conversio
         expected.push(
             ops.iter()
                 .flat_map(|op| [unary_value(*op, value); 3])
+                .chain([1u64 << (unary_value(U::PopulationCount, value) & 63); 3])
                 .collect::<Vec<_>>(),
         );
     }
@@ -319,6 +327,16 @@ fn raw_ssa_and_readable_c_keep_unsigned_bit_patterns_without_undefined_conversio
 
 fn expand(e: &Expr) -> Expr {
     match e {
+        Expr::Unary(U::PopulationCount, value) => {
+            let value = expand(value);
+            (0..64).fold(c(0), |sum, bit| {
+                b(
+                    B::Add,
+                    sum,
+                    b(B::And, b(B::Shr, value.clone(), c(bit)), c(1)),
+                )
+            })
+        }
         Expr::Unary(U::SignExtend(width), value) => {
             let sign = c(1u64 << (width.bits() - 1));
             b(
@@ -386,6 +404,7 @@ fn nested_loads_lazy_arms_and_pre_rhs_store_faults_match_the_expanded_ir_and_c()
     let scratch = native::Scratch::new();
     let mut comparisons = 0;
     let ops = WIDTHS.into_iter().map(U::SignExtend).chain([
+        U::PopulationCount,
         U::Extract {
             start: 0,
             width: Width::U32,

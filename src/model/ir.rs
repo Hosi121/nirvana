@@ -119,6 +119,8 @@ pub enum UnaryOp {
         start: u8,
         width: Width,
     },
+    /// Number of one bits in the complete unsigned 64-bit pattern.
+    PopulationCount,
 }
 
 impl UnaryOp {
@@ -134,6 +136,7 @@ impl UnaryOp {
     }
     pub fn evaluate(self, value: u64) -> u64 {
         match self {
+            Self::PopulationCount => u64::from(value.count_ones()),
             Self::SignExtend(width) => {
                 let sign = 1u64 << (width.bits() - 1);
                 ((value & width.mask()) ^ sign).wrapping_sub(sign)
@@ -148,6 +151,7 @@ impl UnaryOp {
     pub(crate) fn result_bits(self, input_bits: u8) -> u8 {
         let input_bits = input_bits.min(64);
         match self {
+            Self::PopulationCount => (u8::BITS - input_bits.leading_zeros()) as u8,
             Self::SignExtend(width) => {
                 if input_bits < width.bits() as u8 {
                     input_bits

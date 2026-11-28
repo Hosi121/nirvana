@@ -289,6 +289,21 @@ fn possible_one_masks_propagate_through_shifts_boolean_values_and_arithmetic() {
 }
 
 #[test]
+fn population_counts_bound_result_bits_without_treating_the_count_as_monotone() {
+    use nirvana::ir::UnaryOp::PopulationCount;
+    let count = |e| Expr::unary(PopulationCount, e);
+    for expression in [
+        b(B::And, count(b(B::And, r(0), c(65535))), c(15)),
+        b(B::Shl, c(1), count(r(0))),
+        b(B::Shr, r(1), count(r(0))),
+        count(b(B::And, load(r(2), Width::U64), c(0))),
+        b(B::And, count(load(r(2), Width::U64)), c(0)),
+    ] {
+        check(&expression, [Width::U64; 3]);
+    }
+}
+
+#[test]
 fn loads_keep_their_count_order_and_faults_even_when_the_result_is_known_zero() {
     let first = load(c(0x2000), Width::U16);
     let second = load(c(0x3000), Width::U8);

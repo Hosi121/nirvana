@@ -230,6 +230,9 @@ impl Checker<'_> {
                     (op, Some(node)) => match self.constant(node)? {
                         Some(value) => {
                             let value = match op {
+                                UnaryOp::PopulationCount => {
+                                    (0..64).map(|bit| (value >> bit) & 1).sum()
+                                }
                                 UnaryOp::Extract { start, width } => {
                                     value.checked_shr(u32::from(start)).unwrap_or(0) & width.mask()
                                 }

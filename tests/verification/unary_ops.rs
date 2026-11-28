@@ -2,6 +2,46 @@ use crate::support::ir::{c, r, unary_value};
 use nirvana::ir::{BinaryOp as B, Expr, UnaryOp as U, Width};
 use nirvana::verify::{self, Solver, UnknownReason, Verdict};
 const WIDTHS: [Width; 4] = [Width::U8, Width::U16, Width::U32, Width::U64];
+
+#[test]
+#[ignore = "requires Z3; set NIRVANA_Z3"]
+fn population_count_smt_preserves_both_halves_and_replays_a_truncated_mutant() {
+    let solver = Solver::new(std::env::var("NIRVANA_Z3").unwrap_or_else(|_| "z3".into()))
+        .with_timeout(std::time::Duration::from_secs(10));
+    let count = |e| Expr::unary(U::PopulationCount, e);
+    let full = count(r(0));
+    let low = count(Expr::unary(
+        U::Extract {
+            start: 0,
+            width: Width::U32,
+        },
+        r(0),
+    ));
+    let high = count(Expr::binary(B::Shr, r(0), c(32)));
+    let halves = Expr::binary(B::Add, low.clone(), high);
+    assert_eq!(
+        solver.check_query(&verify::pure_query(&full, &halves).unwrap()),
+        Verdict::EquivalentUnderModel
+    );
+    let Verdict::Counterexample(witness) =
+        solver.check_query(&verify::pure_query(&full, &low).unwrap())
+    else {
+        panic!("discarding the upper word must have a concrete counterexample");
+    };
+    let value = witness
+        .registers
+        .iter()
+        .find(|(reg, _)| reg.0 == 0)
+        .unwrap()
+        .1;
+    assert_eq!(witness.before, unary_value(U::PopulationCount, value));
+    assert_eq!(
+        witness.after,
+        unary_value(U::PopulationCount, value & u64::from(u32::MAX))
+    );
+    assert_ne!(witness.before, witness.after);
+}
+
 fn unary(width: Width, value: Expr) -> Expr {
     Expr::unary(U::SignExtend(width), value)
 }

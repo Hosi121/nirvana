@@ -43,6 +43,7 @@ const SIGNED_WORD_HELPERS: [(&str, &str); 3] = [
 
 pub(crate) fn unary_expression(op: UnaryOp, value: &str) -> String {
     match op {
+        UnaryOp::PopulationCount => format!("nirvana_popcount64({value})"),
         UnaryOp::SignExtend(width) => {
             let name = EXTEND_HELPERS
                 .iter()
@@ -65,6 +66,17 @@ pub(crate) fn unary_expression(op: UnaryOp, value: &str) -> String {
         }
     }
 }
+
+const POPULATION_HELPER: &str = r#"
+static inline uint64_t nirvana_popcount64(uint64_t value) {
+    uint64_t count = 0;
+    while (value != 0) {
+        value &= value - UINT64_C(1);
+        ++count;
+    }
+    return count;
+}
+"#;
 
 pub(crate) const MULTIPLY_HELPER: &str = r#"
 static inline uint64_t nirvana_umul_high(uint64_t a, uint64_t b) {
@@ -181,6 +193,9 @@ fn definitions(used: impl Fn(BinaryOp) -> bool) -> String {
 }
 
 pub(crate) fn append_helpers(program: &Program, code: &mut String) {
+    if program.uses_unary_operator(UnaryOp::PopulationCount) {
+        code.push_str(POPULATION_HELPER);
+    }
     code.push_str(&definitions(|op| match op {
         BinaryOp::Insert { .. } => {
             program.uses_binary_matching(|op| matches!(op, BinaryOp::Insert { .. }))
@@ -195,7 +210,10 @@ pub(crate) fn append_helpers(program: &Program, code: &mut String) {
 }
 
 /// Module effects can carry expressions outside their scalar shape metadata.
-pub(crate) fn append_module_helpers(code: &mut String) {
+pub(crate) fn append_module_helpers(program: &Program, code: &mut String) {
+    if program.uses_unary_operator(UnaryOp::PopulationCount) {
+        code.push_str(POPULATION_HELPER);
+    }
     code.push_str(&definitions(|_| true));
     for (_, _, definition) in EXTEND_HELPERS {
         code.push_str(definition);
@@ -205,6 +223,9 @@ pub(crate) fn append_module_helpers(code: &mut String) {
 /// Readable expression selection can eliminate an operation's last use.
 pub(crate) fn selected_helpers(code: &str) -> String {
     let mut out = definitions(|op| code.contains(&format!("{}(", helper_name(op).unwrap())));
+    if code.contains("nirvana_popcount64(") {
+        out.push_str(POPULATION_HELPER);
+    }
     for (_, name, definition) in EXTEND_HELPERS {
         if code.contains(&format!("{name}(")) {
             out.push_str(definition);
