@@ -150,6 +150,7 @@ mod tests {
             first_temporary: 4,
             widths: BTreeMap::new(),
             signed_widths: BTreeMap::new(),
+            bounded_shift_registers: BTreeSet::new(),
             address_types: BTreeMap::new(),
             address_uses: BTreeSet::from([0]),
             recover_objects: false,

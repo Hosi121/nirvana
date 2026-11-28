@@ -35,6 +35,7 @@ mod pipeline;
 mod prepare;
 mod printer;
 mod provenance;
+mod shift_counts;
 mod signed_locals;
 mod structure_recovery;
 mod syntax;
@@ -301,14 +302,6 @@ fn needs_sequence(expression: &Expr) -> bool {
         }
     }
     false
-}
-
-fn bounded_shift(expression: &Expr) -> bool {
-    match expression {
-        Expr::Const(value) => *value <= 63,
-        Expr::Binary(BinaryOp::And, left, right) => bounded_shift(left) || bounded_shift(right),
-        _ => false,
-    }
 }
 
 // Stores and unsigned C assignments already truncate. Removing an outer

@@ -11,6 +11,8 @@ use crate::model::ir::{Assignment, Control, Expr, IrInstruction, Place, Program,
 use crate::transform::signed_division_expr::SignedDivisionEvidence;
 use std::collections::{BTreeMap, BTreeSet};
 
+mod count_view;
+mod projection;
 mod signed;
 mod value;
 mod word;
@@ -32,6 +34,7 @@ pub struct SemanticEvidence {
     pub inputs: usize,
     pub divisions: usize,
     pub remainders: usize,
+    pub projections: usize,
     pub replaced_subtrees: usize,
 }
 
@@ -78,6 +81,7 @@ impl Equation {
 #[derive(Clone, Debug)]
 enum Proof {
     Input(Expr),
+    Projection(Expr),
     Operation { equation: Equation, input: Reg },
 }
 #[derive(Clone, Debug)]
@@ -91,7 +95,7 @@ struct Capture {
 impl Capture {
     fn expression(&self) -> Expr {
         match &self.proof {
-            Proof::Input(expression) => expression.clone(),
+            Proof::Input(expression) | Proof::Projection(expression) => expression.clone(),
             Proof::Operation { equation, input } => equation.lower(*input),
         }
     }
@@ -101,6 +105,7 @@ impl Capture {
 pub struct SemanticPlan {
     captures: Vec<Capture>,
     evidence: SemanticEvidence,
+    projection_view: bool,
 }
 
 /// A checked transition bound to its actual input IR. The input may already be
@@ -153,14 +158,31 @@ impl SemanticPlan {
     pub fn analyze(source: &Program) -> Option<Self> {
         let mut work = Work::new();
         value_graph::preflight(source, &mut work)?;
-        if !source.uses_operator(crate::model::ir::BinaryOp::SMulHigh) && !word::has_kernel(source)
+        if !source.uses_operator(crate::model::ir::BinaryOp::SMulHigh)
+            && !word::has_kernel(source)
+            && !projection::has_kernel(source)
         {
             return None;
         }
         let graph = ValueGraph::build_with_control(source)?;
         let equations = equations(source, &graph, &mut work)?;
         if equations.is_empty() {
-            return None;
+            let view = count_view::explicit(source, &mut work)?;
+            let source = &view;
+            let graph = ValueGraph::build_with_control(source)?;
+            let captures = projection::collect(source, &graph, &mut work)?;
+            let mut plan = Self {
+                evidence: counts(&captures),
+                captures,
+                projection_view: true,
+            };
+            let (_, count) = plan.construct(source, &graph, &mut work)?;
+            if count == 0 {
+                return None;
+            }
+            plan.evidence.replaced_subtrees = count;
+            validate_plan(source, &plan, &graph, &mut work)?;
+            return Some(plan);
         }
         let mut inputs: BTreeMap<(u64, ValueId), Point> = BTreeMap::new();
         for e in &equations {
@@ -204,7 +226,11 @@ impl SemanticPlan {
             )
         });
         let evidence = counts(&captures);
-        let mut plan = Self { captures, evidence };
+        let mut plan = Self {
+            captures,
+            evidence,
+            projection_view: false,
+        };
         let (_, count) = plan.construct(source, &graph, &mut work)?;
         if count == 0 {
             return None;
@@ -221,13 +247,27 @@ impl SemanticPlan {
     pub fn lower(&self, source: &Program) -> Option<Program> {
         let mut work = Work::new();
         value_graph::preflight(source, &mut work)?;
-        let graph = ValueGraph::build_with_control(source)?;
-        validate_plan(source, self, &graph, &mut work)?;
-        let (candidate, count) = self.construct(source, &graph, &mut work)?;
+        let view = self.analysis_source(source, &mut work)?;
+        let source_view = view.as_ref();
+        let graph = ValueGraph::build_with_control(source_view)?;
+        validate_plan(source_view, self, &graph, &mut work)?;
+        let (candidate, count) = self.construct(source_view, &graph, &mut work)?;
         if count != self.evidence.replaced_subtrees || !validate(source, self, &candidate) {
             return None;
         }
         Some(candidate)
+    }
+
+    fn analysis_source<'a>(
+        &self,
+        source: &'a Program,
+        work: &mut Work,
+    ) -> Option<std::borrow::Cow<'a, Program>> {
+        if self.projection_view {
+            Some(std::borrow::Cow::Owned(count_view::explicit(source, work)?))
+        } else {
+            Some(std::borrow::Cow::Borrowed(source))
+        }
     }
 
     fn at(&self, point: Point) -> &[Capture] {
@@ -318,6 +358,7 @@ fn counts(captures: &[Capture]) -> SemanticEvidence {
     for c in captures {
         match c.proof {
             Proof::Input(_) => evidence.inputs += 1,
+            Proof::Projection(_) => evidence.projections += 1,
             Proof::Operation { equation, .. } => match equation.kind {
                 ArithmeticKind::SignedDivide64
                 | ArithmeticKind::SignedDivide(_)
@@ -377,6 +418,12 @@ fn validate_plan(
     if evidence != plan.evidence || evidence.replaced_subtrees == 0 {
         return None;
     }
+    if plan.projection_view != (evidence.projections > 0)
+        || (plan.projection_view
+            && (evidence.inputs != 0 || evidence.divisions != 0 || evidence.remainders != 0))
+    {
+        return None;
+    }
     let equations = equations(source, graph, work)?;
     work.spend(equations.len().checked_add(plan.captures.len())?)?;
     let equations: BTreeMap<_, _> = equations.iter().map(|e| ((e.block, e.result), e)).collect();
@@ -395,9 +442,18 @@ fn validate_plan(
         }
         previous = Some(key);
         let block = graph.block(c.block)?;
+        block.order(c.point)?;
         match &c.proof {
             Proof::Input(e) => {
                 if !value_graph::pure(e, work)?
+                    || block.value_of(e, c.point, work)? != Some(c.value)
+                {
+                    return None;
+                }
+            }
+            Proof::Projection(e) => {
+                if !projection::is_value(block, c.value)
+                    || !value_graph::pure(e, work)?
                     || block.value_of(e, c.point, work)? != Some(c.value)
                 {
                     return None;
@@ -435,6 +491,8 @@ pub fn validate(source: &Program, plan: &SemanticPlan, candidate: &Program) -> b
         let mut work = Work::new();
         value_graph::preflight(source, &mut work)?;
         value_graph::preflight(candidate, &mut work)?;
+        let view = plan.analysis_source(source, &mut work)?;
+        let source = view.as_ref();
         let graph = ValueGraph::build_with_control(source)?;
         validate_plan(source, plan, &graph, &mut work)?;
         if candidate.register_count() != source.register_count().checked_add(plan.captures.len())?

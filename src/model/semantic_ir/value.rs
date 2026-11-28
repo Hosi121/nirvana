@@ -83,6 +83,9 @@ pub(super) fn rewrite(
     replaced: &mut usize,
 ) -> Option<Expr> {
     work.spend(1)?;
+    if plan.projection_view && projection::protected(e) {
+        return Some(e.clone());
+    }
     if let Some(capture) = replacement(e, block, point, plan, work)? {
         *replaced = replaced.checked_add(1)?;
         return Some(Expr::Register(capture.storage));
@@ -153,6 +156,16 @@ pub(super) fn verify(
             verify(al, bl, block, point, plan, work, replaced)?;
             verify(ar, br, block, point, plan, work, replaced)?;
         }
+        (
+            Expr::CheckMemory {
+                address: a,
+                check: x,
+            },
+            Expr::CheckMemory {
+                address: b,
+                check: y,
+            },
+        ) if x == y => verify(a, b, block, point, plan, work, replaced)?,
         (
             Expr::Load {
                 address: a,

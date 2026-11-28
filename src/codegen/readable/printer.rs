@@ -12,6 +12,7 @@ pub(super) struct Printer<'a> {
     pub(super) first_temporary: usize,
     pub(super) widths: BTreeMap<usize, Width>,
     pub(super) signed_widths: BTreeMap<usize, Width>,
+    pub(super) bounded_shift_registers: BTreeSet<usize>,
     pub(super) address_types: BTreeMap<usize, Width>,
     pub(super) address_uses: BTreeSet<usize>,
     pub(super) recover_objects: bool,
@@ -31,6 +32,14 @@ pub(super) struct LoopHeader<'a> {
 }
 
 impl Printer<'_> {
+    fn bounded_shift(&self, expression: &Expr) -> bool {
+        match expression {
+            Expr::Const(value) => *value <= 63,
+            Expr::Register(reg) => self.bounded_shift_registers.contains(&reg.0),
+            Expr::Binary(BinaryOp::And, a, b) => self.bounded_shift(a) || self.bounded_shift(b),
+            _ => false,
+        }
+    }
     pub(super) fn normalize_arithmetic(&self, expr: &Expr, point: Option<(u64, usize)>) -> Expr {
         crate::transform::simplify::word_arithmetic(expr, |value| {
             matches!(value, Expr::Load { .. })
@@ -381,7 +390,7 @@ impl Printer<'_> {
                 } else {
                     l.child(operand_precedence)
                 };
-                let right_text = if shift && !bounded_shift(right) {
+                let right_text = if shift && !self.bounded_shift(right) {
                     format!("({} & 63)", r.child(12))
                 } else {
                     r.child(if bitwise {
