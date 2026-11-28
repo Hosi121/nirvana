@@ -1,12 +1,12 @@
 {
   "schema": "nirvana-structure-corpus-v1",
-  "corpus_id": "nirvana-core-sse-v1",
+  "corpus_id": "nirvana-core-sse-v2",
   "profile": "nirvana-fixture-state4-checked-v1",
   "compiler_profiles": [
     "gcc-O0",
     "gcc-O2"
   ],
-  "cohort_policy": "Development extension for ordinary SSE state and guarded 16-byte accesses; existing structure holdout remains separate.",
+  "cohort_policy": "Development extension with an explicit unprotected input compiler profile. The v1 pilot is retained at revision 823c9aa, including its stack-protector and cross-compiler header failures. Existing structure holdout remains separate.",
   "cases": [
     {
       "id": "bst-lookup",
@@ -23,10 +23,13 @@
       "family": "fixed-pair-copy",
       "cohort": "development",
       "source": "tests/fixtures/evaluation/pair-copy.c",
-      "source_sha256": "df5161790a9be2c55903b9f1729a0be7aa72fff212934ea84358a26880122a2b",
+      "source_sha256": "a244f9e43c7c7602473420aa567fe8d40bd6eb2351c291ce1fc60836bfd437a7",
       "function": "fixture",
       "shape": "fixed 16-byte copy with whole-span first faults and prior stores",
       "origin": "repository-authored fixture"
     }
+  ],
+  "input_flags": [
+    "-fno-stack-protector"
   ]
 }

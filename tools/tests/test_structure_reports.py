@@ -15,6 +15,16 @@ from report_fixture import DUMP, save, fixture, semantic_architecture, retain_se
 
 
 class ReportTests(unittest.TestCase):
+    def test_input_compiler_flag_changes_require_a_new_comparison(self):
+        with tempfile.TemporaryDirectory() as directory:
+            roots = [Path(directory) / side for side in ['before', 'after']]
+            for n, root in enumerate(roots):
+                report = fixture(root)
+                report['input_flags'] = ['-fno-stack-protector'] if n else []
+                (root / 'report.json').write_text(json.dumps(report))
+            with self.assertRaisesRegex(reports.Incompatible, 'input compiler flags'):
+                reports.compare(*(root / 'report.json' for root in roots))
+
     def test_semantic_stage_loss_prefix_drift_and_retained_evidence_are_visible(self):
         for variant in ['intact', 'not-applied', 'legacy', 'budget', 'denominator', 'raw']:
             with tempfile.TemporaryDirectory() as directory:

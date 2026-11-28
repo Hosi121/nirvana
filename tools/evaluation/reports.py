@@ -49,6 +49,10 @@ def architecture_shape(value):
 def index(report):
     require(report['schema'] == 'nirvana-structure-report-v1', 'report schema')
     require(report['metric'] == cg.METRIC, 'metric version')
+    flags = report.get('input_flags', [])
+    require(isinstance(flags, list) and len(flags) <= 32
+            and all(isinstance(flag, str) and flag.startswith('-') and len(flag) <= 256 for flag in flags),
+            'input compiler flag profile')
     if 'build' in report['decompiler']:
         require(json.dumps(report['decompiler']['build'],sort_keys=True,allow_nan=False)
                 == json.dumps(build_identity.parse(report['decompiler']),sort_keys=True,allow_nan=False),
@@ -320,6 +324,7 @@ def compare(before_path, after_path):
     require(left.keys() == right.keys(), 'different requested profile IDs')
     for key in ['evaluation', 'budgets', 'emission']:
         require(before[key] == after[key], f'changed {key}')
+    require(before.get('input_flags', []) == after.get('input_flags', []), 'changed input compiler flags')
     require(before.get('c_footprint') == after.get('c_footprint'), 'changed C footprint profile')
     require(before.get('state_memory_sites') == after.get('state_memory_sites'), 'changed state memory profile')
     value_enabled = [bool(report.get('state_values', {}).get('enabled')) for report in [before, after]]

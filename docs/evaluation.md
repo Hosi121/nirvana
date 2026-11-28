@@ -12,6 +12,7 @@ NIRVANA_CLANG=clang-18 python3 -m unittest discover -s tools/tests
 ```
 
 入力のコンパイラと、生成Cを再コンパイルする`--c-compiler`（既定`cc`）を個別に固定します。元Cを各入力compilerで前処理し、そのCから作った機械語だけをNirvanaへ渡します。
+corpusの`input_flags`は、入力compilerの追加フラグを固定します。たとえば`["-fno-stack-protector"]`で、外部のcanary runtimeを伴わない入力を評価できます。manifestに指定がある場合はその条件を使い、個別実行には`--input-flag=-FLAG`も使えます。生成Cは既定の再コンパイル条件で評価し、比較器は入力フラグの一致も確認します。
 出力先は空のディレクトリを使い、`report.json`と各入力の前処理C・object・生成C・生のCFG・正規化グラフ・コマンド記録を保存します。
 `nirvana --version`とprobeの`--version`は、ビルド時のcommitとRust入力の変更有無を返します。Git情報のないアーカイブはunknownです。報告の`workspace_revision`は評価器のcheckout、`decompiler.build`はbinaryが返した出所で、binaryのSHA256を別に保持します。比較形式v2も`evaluation_revision`と`binary_build`を分け、凍結した旧binaryの版を評価器の版から推測せずに残します。
 compiler・実行ファイル・評価器・入力・グラフのhash、時間、探索予算を報告し、未対応・エラー・timeoutも要求した全構成に含めます。終了コード0は報告の生成を示します。

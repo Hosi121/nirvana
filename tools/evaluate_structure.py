@@ -61,10 +61,14 @@ def capture(argv, timeout, input=None, **kwargs):
         return subprocess.CompletedProcess(argv, process.returncode, stdout, stderr)
 
 
-def load_cases(path):
+def load_corpus(path):
     value = json.loads(Path(path).read_text())
     if value.get('schema') != 'nirvana-structure-corpus-v1':
         raise ValueError('unknown corpus schema')
+    flags = value.get('input_flags', [])
+    if (not isinstance(flags, list) or len(flags) > 32
+            or any(not isinstance(flag, str) or not flag.startswith('-') or len(flag) > 256 for flag in flags)):
+        raise ValueError('invalid input compiler flags')
     cases = value['cases']
     if not 0 < len(cases) <= 64:
         raise ValueError('require 1..64 cases')
@@ -88,7 +92,11 @@ def load_cases(path):
             raise ValueError('source must name an existing repository file')
         if case.get('source_sha256') is not None and case['source_sha256'] != digest(source):
             raise ValueError('corpus source hash mismatch; version the changed corpus')
-    return cases
+    return value
+
+
+def load_cases(path):
+    return load_corpus(path)['cases']
 
 
 def provenance(executable, timeout):
@@ -177,12 +185,13 @@ def measure(case, tag, compiler, opt, args, out):
         row.setdefault('failures', []).append({'stage': stage, 'status': kind, 'error': str(error)})
     try:
         flags = [*FLAGS, f'-{opt}']
+        input_flags = [*flags, *getattr(args, 'input_flag', [])]
         # Suppress GNU line markers so the retained C11 input can be compiled
         # with the same strict warning flags by either compiler.
-        invoke([compiler, *flags, '-E', '-P', source, '-o', preprocessed], stage, directory, row, args.timeout)
+        invoke([compiler, *input_flags, '-E', '-P', source, '-o', preprocessed], stage, directory, row, args.timeout)
         row['preprocessed_sha256'] = digest(preprocessed)
         stage = 'input_compile'
-        invoke([compiler, *flags, '-c', preprocessed, '-o', obj], stage, directory, row, args.timeout)
+        invoke([compiler, *input_flags, '-c', preprocessed, '-o', obj], stage, directory, row, args.timeout)
         row['object_sha256'] = digest(obj)
         stage = 'decompile'
         command = [args.decompiler, obj, '--symbol', case['function'], '--emit', args.emit]
@@ -318,7 +327,12 @@ def run(args):
         raise ValueError('state values require --state-memory-sites')
     if type(args.value_seconds) not in [int, float] or not 0 < args.value_seconds <= 30:
         raise ValueError('state value solver budget must be positive and at most 30 seconds')
-    cases = load_cases(args.cases)
+    corpus = load_corpus(args.cases)
+    cases = corpus['cases']
+    requested_flags = getattr(args, 'input_flag', [])
+    if 'input_flags' in corpus and requested_flags and requested_flags != corpus['input_flags']:
+        raise ValueError('input compiler flags differ from the corpus profile')
+    args.input_flag = corpus.get('input_flags', requested_flags)
     compilers = []
     for setting in args.compiler or ['gcc=cc']:
         tag, separator, executable = setting.partition('=')
@@ -336,6 +350,7 @@ def run(args):
         raise ValueError('output directory must be empty; preserve earlier baselines')
     args.decompiler = args.decompiler.resolve()
     report = {'schema': 'nirvana-structure-report-v1', 'metric': cg.METRIC,
+              'input_flags': list(getattr(args, 'input_flag', [])),
               'evaluation': {'runner_sha256': digest(__file__), 'metric_sha256': digest(cg.__file__),
                              'semantics_sha256': digest(semantics.__file__),
                              'stages_sha256': digest(Path(semantics.__file__).with_name('stages.py')),
@@ -443,6 +458,7 @@ def main():
     parser.add_argument('--cases', type=Path, default=ROOT / 'tools/corpora/structure-smoke.json')
     parser.add_argument('--decompiler', type=Path, default=ROOT / 'target/debug/nirvana')
     parser.add_argument('--compiler', action='append', help='TAG=EXECUTABLE; repeat for each binary-producing compiler')
+    parser.add_argument('--input-flag', action='append', default=[], help='extra input compiler flag; repeat as --input-flag=-FLAG')
     parser.add_argument('--c-compiler', default='cc', help='fixed compiler for all generated C profiles')
     parser.add_argument('--emit', choices=['readable-c', 'middle-c'], default='readable-c')
     parser.add_argument('--loop-solver', help='enable checked loop recovery with this Z3 executable')

@@ -17,6 +17,30 @@ from evaluation import control_graph as cg
 
 
 class RunnerTests(unittest.TestCase):
+    def test_declared_input_flags_reach_only_the_binary_producing_compiler(self):
+        if not shutil.which('cc'):
+            self.skipTest('requires cc')
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = json.loads((tool.ROOT / 'tools/corpora/structure-smoke.json').read_text())
+            manifest['cases'] = manifest['cases'][:1]
+            manifest['input_flags'] = ['-fno-stack-protector']
+            cases = root / 'cases.json'
+            cases.write_text(json.dumps(manifest))
+            binary = root / 'decompiler'
+            binary.write_text('#!' + sys.executable + '\nprint("#include <stdint.h>\\nuint64_t nirvana_readable(uint64_t a) { return a; }")\n')
+            binary.chmod(0o755)
+            args = self.args(root, cases=cases, compiler=['gcc=cc'], optimization=['O2'], decompiler=binary)
+            report = tool.run(args)
+            self.assertEqual(report['input_flags'], ['-fno-stack-protector'])
+            commands = {c['stage']: c['argv'] for c in report['rows'][0]['commands']}
+            for name in ['preprocess', 'input_compile']:
+                self.assertIn('-fno-stack-protector', commands[name])
+            self.assertNotIn('-fno-stack-protector', commands['recompile'])
+            args = self.args(root, cases=cases, input_flag=['-fstack-protector-all'])
+            with self.assertRaisesRegex(ValueError, 'differ from the corpus'):
+                tool.run(args)
+
     def test_missing_ast_tools_keep_semantic_axis_and_content_denominator(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
