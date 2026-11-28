@@ -1,8 +1,8 @@
 use std::fmt;
 
 use super::decode::{
-    Addressing, Alu, DecodeError, DecodedInstruction, Operand, Operation, Register, Rotate, Shift,
-    Unary, decode_at, decode_reachable_with,
+    Addressing, Alu, BitTestKind, DecodeError, DecodedInstruction, Operand, Operation, Register,
+    Rotate, Shift, Unary, decode_at, decode_reachable_with,
 };
 use super::{CF, OF, PF, RAX, RBP, RDX, REGISTER_COUNT, RSP, SF, ZF};
 use crate::control_flow::cfg::{BuildError, Cfg};
@@ -173,7 +173,7 @@ fn flag_effect(operation: Operation) -> (u8, u8, u8) {
             (0, F_CF | F_OF, F_ZF | F_SF | F_PF)
         }
         Operation::Divide { .. } => (0, 0, ALL),
-        // BT defines CF, preserves ZF, and leaves OF/SF/PF undefined.
+        // BT/BTS/BTR/BTC define CF, preserve ZF, and leave OF/SF/PF undefined.
         Operation::BitTest { .. } => (0, F_CF, F_OF | F_SF | F_PF),
         Operation::Rotate {
             destination, count, ..
@@ -737,22 +737,28 @@ impl Lifter {
             _ => unreachable!("decoder enforces MOVBE register/memory operands"),
         }
     }
-    fn bit_test(&mut self, base: Register, index: Operand) {
-        // Intel SDM vol.2A 3-130/3-131: register bit offsets wrap modulo
-        // operand width. The base is read-only, including the 32-bit form.
+    fn bit_test(&mut self, kind: BitTestKind, base: Register, index: Operand) {
+        // Register offsets wrap modulo operand width. Capture the prior bit
+        // before modifying the base, including when base and index alias.
+        let position = and(self.read(index), k(u64::from(base.width.bits() - 1)));
         self.set(
             CF,
-            and(
-                b(
-                    B::Shr,
-                    self.read_register(base),
-                    and(self.read(index), k(u64::from(base.width.bits() - 1))),
-                ),
-                k(1),
-            ),
+            and(b(B::Shr, self.read_register(base), position.clone()), k(1)),
         );
+        if kind != BitTestKind::Test {
+            let bit = b(B::Shl, k(1), position);
+            let value = self.read_register(base);
+            let updated = match kind {
+                BitTestKind::Set => or(value, bit),
+                BitTestKind::Reset => and(value, xor(bit, k(u64::MAX))),
+                BitTestKind::Complement => xor(value, bit),
+                BitTestKind::Test => unreachable!(),
+            };
+            self.write_register(base, updated);
+        }
         // Deterministic placeholders for flags which check_flags makes
-        // unavailable. ZF is preserved; neither input GPR is written.
+        // unavailable. ZF is preserved. BT keeps even a 32-bit base read-only;
+        // modifying forms use the ordinary partial-register write rules.
         for flag in [OF, SF, PF] {
             self.set(flag, k(0));
         }
@@ -853,7 +859,7 @@ impl Lifter {
                 destination,
                 source,
             } => self.movbe(destination, source),
-            Operation::BitTest { base, index } => self.bit_test(base, index),
+            Operation::BitTest { kind, base, index } => self.bit_test(kind, base, index),
             Operation::SignDividend { width } => {
                 self.write_register(
                     Register {

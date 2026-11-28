@@ -17,7 +17,7 @@ use std::fmt::Write as _;
 const BASE: u64 = 0x1000;
 const STATE: usize = 0x1000;
 const MEMORY_SIZE: usize = 0x10000;
-const CASES: [&str; 39] = [
+const CASES: [&str; 42] = [
     "byte-fields",
     "strided-input",
     "selected-alias",
@@ -57,6 +57,9 @@ const CASES: [&str; 39] = [
     "loop-saved-value",
     "phi-saved-value",
     "resaved-value",
+    "bitset-set",
+    "bitset-clear",
+    "bitset-toggle",
 ];
 
 fn inputs() -> Vec<[u64; 4]> {
@@ -185,12 +188,11 @@ fn independent_recovery_sources_match_native_ir_and_readable_c() {
         object(&root.join("harness.c"), &harness, optimization, "fixture");
         for name in CASES {
             let original = directory.join(format!("{name}.o"));
-            object(
-                &root.join("recovery").join(format!("{name}.c")),
-                &original,
-                optimization,
-                "fixture",
-            );
+            let source = match name.strip_prefix("bitset-") {
+                Some(kind) => root.join("bitsets").join(format!("{kind}.c")),
+                None => root.join("recovery").join(format!("{name}.c")),
+            };
+            object(&source, &original, optimization, "fixture");
             let native_binary = directory.join(format!("{name}-native"));
             link(&[&original, &harness], &native_binary);
             let native = run(&native_binary, &input_text);

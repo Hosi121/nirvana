@@ -71,6 +71,14 @@ pub enum Rotate {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum BitTestKind {
+    Test,
+    Set,
+    Reset,
+    Complement,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Operation {
     Nop,
     Mov {
@@ -119,6 +127,7 @@ pub enum Operation {
         source: Operand,
     },
     BitTest {
+        kind: BitTestKind,
         base: Register,
         index: Operand,
     },
@@ -817,22 +826,24 @@ impl Decoder<'_> {
                             destination,
                         }
                     }
-                    0xa3 | 0xba => {
+                    0xa3 | 0xab | 0xb3 | 0xbb | 0xba => {
                         let (index, base, group) = self.modrm(width)?;
-                        if second == 0xba && group != 4 {
-                            return Err(
-                                self.error("only BT /4 is supported; BTS/BTR/BTC are unsupported")
-                            );
-                        }
+                        let kind = match (second, group) {
+                            (0xa3, _) | (0xba, 4) => BitTestKind::Test,
+                            (0xab, _) | (0xba, 5) => BitTestKind::Set,
+                            (0xb3, _) | (0xba, 6) => BitTestKind::Reset,
+                            (0xbb, _) | (0xba, 7) => BitTestKind::Complement,
+                            _ => return Err(self.error("unsupported bit-test opcode extension")),
+                        };
                         let Operand::Register(base) = base else {
-                            return Err(self.error("memory BT is unsupported"));
+                            return Err(self.error("memory bit test/modification is unsupported"));
                         };
                         let index = if second == 0xba {
                             Operand::Immediate(self.unsigned(1)?)
                         } else {
                             Operand::Register(index)
                         };
-                        Operation::BitTest { base, index }
+                        Operation::BitTest { kind, base, index }
                     }
                     0xaf => {
                         let (destination, right, _) = self.modrm(width)?;

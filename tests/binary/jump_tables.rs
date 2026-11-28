@@ -204,6 +204,9 @@ fn opaque_scalar_operations_invalidate_only_their_ir_write_effects() {
         (vec![0x48, 0x0f, 0xc8], Some(2)), // BSWAP RAX preserves RBX and flags.
         (vec![0x48, 0xff, 0xc0], None),    // INC RAX changes flags, preserves RBX.
         (vec![0x48, 0x0f, 0xba, 0xe1, 0], None), // BT RCX,0 changes CF.
+        (vec![0x48, 0x0f, 0xba, 0xe9, 0], None), // BTS RCX,0 changes RCX and CF.
+        (vec![0x48, 0x0f, 0xba, 0xf1, 0], None), // BTR RCX,0 changes RCX and CF.
+        (vec![0x48, 0x0f, 0xba, 0xf9, 0], None), // BTC RCX,0 changes RCX and CF.
         (vec![0x58], Some(2)),             // POP RAX reads RAM and writes RSP, not RBX.
         (vec![0x48, 0xf7, 0xe1], None),    // MUL RCX writes RAX/RDX and flags.
         (vec![0x48, 0x0f, 0x44, 0xc3], Some(2)), // CMOVZ RAX,RBX preserves flags.
@@ -222,6 +225,9 @@ fn opaque_scalar_operations_invalidate_only_their_ir_write_effects() {
     for effect in [
         vec![0x48, 0x0f, 0xcb],
         vec![0x48, 0x87, 0xd8],
+        vec![0x48, 0x0f, 0xba, 0xeb, 0], // BTS RBX,0 invalidates the table base.
+        vec![0x48, 0x0f, 0xba, 0xf3, 0], // BTR RBX,0 invalidates the table base.
+        vec![0x48, 0x0f, 0xba, 0xfb, 0], // BTC RBX,0 invalidates the table base.
         vec![0xe8, 0, 0, 0, 0],
     ] {
         let mut code = Vec::new();

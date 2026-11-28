@@ -1,8 +1,21 @@
 //! Register-only BT: the base is read-only, CF is defined, and ZF preserved.
 use nirvana::ir::Width;
-use nirvana::x86::{self, LiftError, Operand, Operation};
+use nirvana::x86::{self, BitTestKind, LiftError, Operand, Operation};
+
+#[path = "x86_bt/modify.rs"]
+mod modify;
 
 fn code(width: Width, base: u8, index: u8, immediate: Option<u8>) -> Vec<u8> {
+    operation_code(BitTestKind::Test, width, base, index, immediate)
+}
+
+fn operation_code(
+    kind: BitTestKind,
+    width: Width,
+    base: u8,
+    index: u8,
+    immediate: Option<u8>,
+) -> Vec<u8> {
     let mut bytes = Vec::new();
     if width == Width::U16 {
         bytes.push(0x66);
@@ -20,9 +33,18 @@ fn code(width: Width, base: u8, index: u8, immediate: Option<u8>) -> Vec<u8> {
     }
     bytes.extend([
         0x0f,
-        if immediate.is_some() { 0xba } else { 0xa3 },
+        if immediate.is_some() {
+            0xba
+        } else {
+            match kind {
+                BitTestKind::Test => 0xa3,
+                BitTestKind::Set => 0xab,
+                BitTestKind::Reset => 0xb3,
+                BitTestKind::Complement => 0xbb,
+            }
+        },
         0xc0 | if immediate.is_some() {
-            0x20
+            (4 + kind as u8) << 3
         } else {
             (index & 7) << 3
         } | (base & 7),
@@ -41,6 +63,7 @@ fn decodes_register_widths_rex_base_and_index_without_a_write_operand() {
                     let bytes = code(width, base, index, immediate);
                     let decoded = x86::decode_at(&bytes, 0).unwrap();
                     let Operation::BitTest {
+                        kind: BitTestKind::Test,
                         base: actual,
                         index: offset,
                     } = decoded.operation
@@ -62,7 +85,7 @@ fn decodes_register_widths_rex_base_and_index_without_a_write_operand() {
         }
     }
     // REX.R is ignored for the /4 opcode extension, while REX.B selects R8.
-    let Operation::BitTest { base, index } = x86::decode_at(&[0x45, 0x0f, 0xba, 0xe0, 255], 0)
+    let Operation::BitTest { base, index, .. } = x86::decode_at(&[0x45, 0x0f, 0xba, 0xe0, 255], 0)
         .unwrap()
         .operation
     else {
@@ -83,18 +106,19 @@ fn decodes_register_widths_rex_base_and_index_without_a_write_operand() {
 }
 
 #[test]
-fn explicitly_rejects_memory_and_modifying_bit_operations() {
+fn explicitly_rejects_memory_reserved_extensions_lock_and_truncation() {
     for bytes in [
         &[0x0f, 0xa3, 0x08][..],
         &[0x48, 0x0f, 0xa3, 0x08],
         &[0x0f, 0xba, 0x20, 0],
         &[0x66, 0x0f, 0xba, 0x20, 255],
-        &[0x0f, 0xab, 0xc8],
-        &[0x0f, 0xb3, 0xc8],
-        &[0x0f, 0xbb, 0xc8],
-        &[0x0f, 0xba, 0xe8, 0],
-        &[0x0f, 0xba, 0xf0, 0],
-        &[0x0f, 0xba, 0xf8, 0],
+        &[0x0f, 0xab, 0x08],
+        &[0x0f, 0xb3, 0x08],
+        &[0x0f, 0xbb, 0x08],
+        &[0x0f, 0xba, 0xc0, 0],
+        &[0x0f, 0xba, 0xc8, 0],
+        &[0x0f, 0xba, 0xd0, 0],
+        &[0x0f, 0xba, 0xd8, 0],
         &[0xf0, 0x0f, 0xa3, 0xc8],
         &[0x0f, 0xba, 0xe0],
     ] {
@@ -104,6 +128,7 @@ fn explicitly_rejects_memory_and_modifying_bit_operations() {
 
 #[cfg(target_arch = "x86_64")]
 fn native_register(
+    kind: BitTestKind,
     width: Width,
     high: usize,
     alias: bool,
@@ -116,36 +141,47 @@ fn native_register(
     let mut index = index;
     let flags: u64;
     macro_rules! instruction {
-        ($op:literal, $base:tt, $index:tt) => {
+        ($op:expr, $base:tt, $index:tt) => {
             unsafe { asm!("push {seed}", "popfq", $op, "pushfq", "pop rdx", seed=in(reg) seed, inout($base) base, inout($index) index, lateout("rdx") flags); }
         };
     }
-    match (width, high, alias) {
-        (Width::U16, 0, false) => instruction!("bt ax, cx", "rax", "rcx"),
-        (Width::U32, 0, false) => instruction!("bt eax, ecx", "rax", "rcx"),
-        (Width::U64, 0, false) => instruction!("bt rax, rcx", "rax", "rcx"),
-        (Width::U16, 0, true) => instruction!("bt ax, ax", "rax", "rcx"),
-        (Width::U32, 0, true) => instruction!("bt eax, eax", "rax", "rcx"),
-        (Width::U64, 0, true) => instruction!("bt rax, rax", "rax", "rcx"),
-        (Width::U16, 1, false) => instruction!("bt r8w, r9w", "r8", "r9"),
-        (Width::U32, 1, false) => instruction!("bt r8d, r9d", "r8", "r9"),
-        (Width::U64, 1, false) => instruction!("bt r8, r9", "r8", "r9"),
-        (Width::U16, 1, true) => instruction!("bt r8w, r8w", "r8", "r9"),
-        (Width::U32, 1, true) => instruction!("bt r8d, r8d", "r8", "r9"),
-        (Width::U64, 1, true) => instruction!("bt r8, r8", "r8", "r9"),
-        (Width::U16, 2, false) => instruction!("bt r15w, r14w", "r15", "r14"),
-        (Width::U32, 2, false) => instruction!("bt r15d, r14d", "r15", "r14"),
-        (Width::U64, 2, false) => instruction!("bt r15, r14", "r15", "r14"),
-        (Width::U16, 2, true) => instruction!("bt r15w, r15w", "r15", "r14"),
-        (Width::U32, 2, true) => instruction!("bt r15d, r15d", "r15", "r14"),
-        (Width::U64, 2, true) => instruction!("bt r15, r15", "r15", "r14"),
-        _ => unreachable!(),
+    macro_rules! select {
+        ($name:literal) => {
+            match (width, high, alias) {
+                (Width::U16, 0, false) => instruction!(concat!($name, " ax, cx"), "rax", "rcx"),
+                (Width::U32, 0, false) => instruction!(concat!($name, " eax, ecx"), "rax", "rcx"),
+                (Width::U64, 0, false) => instruction!(concat!($name, " rax, rcx"), "rax", "rcx"),
+                (Width::U16, 0, true) => instruction!(concat!($name, " ax, ax"), "rax", "rcx"),
+                (Width::U32, 0, true) => instruction!(concat!($name, " eax, eax"), "rax", "rcx"),
+                (Width::U64, 0, true) => instruction!(concat!($name, " rax, rax"), "rax", "rcx"),
+                (Width::U16, 1, false) => instruction!(concat!($name, " r8w, r9w"), "r8", "r9"),
+                (Width::U32, 1, false) => instruction!(concat!($name, " r8d, r9d"), "r8", "r9"),
+                (Width::U64, 1, false) => instruction!(concat!($name, " r8, r9"), "r8", "r9"),
+                (Width::U16, 1, true) => instruction!(concat!($name, " r8w, r8w"), "r8", "r9"),
+                (Width::U32, 1, true) => instruction!(concat!($name, " r8d, r8d"), "r8", "r9"),
+                (Width::U64, 1, true) => instruction!(concat!($name, " r8, r8"), "r8", "r9"),
+                (Width::U16, 2, false) => instruction!(concat!($name, " r15w, r14w"), "r15", "r14"),
+                (Width::U32, 2, false) => instruction!(concat!($name, " r15d, r14d"), "r15", "r14"),
+                (Width::U64, 2, false) => instruction!(concat!($name, " r15, r14"), "r15", "r14"),
+                (Width::U16, 2, true) => instruction!(concat!($name, " r15w, r15w"), "r15", "r14"),
+                (Width::U32, 2, true) => instruction!(concat!($name, " r15d, r15d"), "r15", "r14"),
+                (Width::U64, 2, true) => instruction!(concat!($name, " r15, r15"), "r15", "r14"),
+                _ => unreachable!(),
+            }
+        };
+    }
+    match kind {
+        BitTestKind::Test => select!("bt"),
+        BitTestKind::Set => select!("bts"),
+        BitTestKind::Reset => select!("btr"),
+        BitTestKind::Complement => select!("btc"),
     }
     (base, index, flags)
 }
 
 #[cfg(target_arch = "x86_64")]
 fn native_immediate<const INDEX: u8>(
+    kind: BitTestKind,
     width: Width,
     high: usize,
     base: u64,
@@ -155,40 +191,57 @@ fn native_immediate<const INDEX: u8>(
     let mut base = base;
     let flags: u64;
     macro_rules! instruction {
-        ($op:literal, $base:tt) => {
+        ($op:expr, $base:tt) => {
             unsafe { asm!("push {seed}", "popfq", $op, "pushfq", "pop rdx", seed=in(reg) seed, offset=const INDEX, inout($base) base, lateout("rdx") flags); }
         };
     }
-    match (width, high) {
-        (Width::U16, 0) => instruction!("bt ax, {offset}", "rax"),
-        (Width::U32, 0) => instruction!("bt eax, {offset}", "rax"),
-        (Width::U64, 0) => instruction!("bt rax, {offset}", "rax"),
-        (Width::U16, 1) => instruction!("bt r8w, {offset}", "r8"),
-        (Width::U32, 1) => instruction!("bt r8d, {offset}", "r8"),
-        (Width::U64, 1) => instruction!("bt r8, {offset}", "r8"),
-        (Width::U16, 2) => instruction!("bt r15w, {offset}", "r15"),
-        (Width::U32, 2) => instruction!("bt r15d, {offset}", "r15"),
-        (Width::U64, 2) => instruction!("bt r15, {offset}", "r15"),
-        _ => unreachable!(),
+    macro_rules! select {
+        ($name:literal) => {
+            match (width, high) {
+                (Width::U16, 0) => instruction!(concat!($name, " ax, {offset}"), "rax"),
+                (Width::U32, 0) => instruction!(concat!($name, " eax, {offset}"), "rax"),
+                (Width::U64, 0) => instruction!(concat!($name, " rax, {offset}"), "rax"),
+                (Width::U16, 1) => instruction!(concat!($name, " r8w, {offset}"), "r8"),
+                (Width::U32, 1) => instruction!(concat!($name, " r8d, {offset}"), "r8"),
+                (Width::U64, 1) => instruction!(concat!($name, " r8, {offset}"), "r8"),
+                (Width::U16, 2) => instruction!(concat!($name, " r15w, {offset}"), "r15"),
+                (Width::U32, 2) => instruction!(concat!($name, " r15d, {offset}"), "r15"),
+                (Width::U64, 2) => instruction!(concat!($name, " r15, {offset}"), "r15"),
+                _ => unreachable!(),
+            }
+        };
+    }
+    match kind {
+        BitTestKind::Test => select!("bt"),
+        BitTestKind::Set => select!("bts"),
+        BitTestKind::Reset => select!("btr"),
+        BitTestKind::Complement => select!("btc"),
     }
     (base, flags)
 }
 
 #[cfg(target_arch = "x86_64")]
-fn immediate(width: Width, high: usize, base: u64, index: u8, seed: u64) -> (u64, u64) {
+fn immediate(
+    kind: BitTestKind,
+    width: Width,
+    high: usize,
+    base: u64,
+    index: u8,
+    seed: u64,
+) -> (u64, u64) {
     match index {
-        0 => native_immediate::<0>(width, high, base, seed),
-        1 => native_immediate::<1>(width, high, base, seed),
-        15 => native_immediate::<15>(width, high, base, seed),
-        16 => native_immediate::<16>(width, high, base, seed),
-        17 => native_immediate::<17>(width, high, base, seed),
-        31 => native_immediate::<31>(width, high, base, seed),
-        32 => native_immediate::<32>(width, high, base, seed),
-        33 => native_immediate::<33>(width, high, base, seed),
-        63 => native_immediate::<63>(width, high, base, seed),
-        64 => native_immediate::<64>(width, high, base, seed),
-        65 => native_immediate::<65>(width, high, base, seed),
-        255 => native_immediate::<255>(width, high, base, seed),
+        0 => native_immediate::<0>(kind, width, high, base, seed),
+        1 => native_immediate::<1>(kind, width, high, base, seed),
+        15 => native_immediate::<15>(kind, width, high, base, seed),
+        16 => native_immediate::<16>(kind, width, high, base, seed),
+        17 => native_immediate::<17>(kind, width, high, base, seed),
+        31 => native_immediate::<31>(kind, width, high, base, seed),
+        32 => native_immediate::<32>(kind, width, high, base, seed),
+        33 => native_immediate::<33>(kind, width, high, base, seed),
+        63 => native_immediate::<63>(kind, width, high, base, seed),
+        64 => native_immediate::<64>(kind, width, high, base, seed),
+        65 => native_immediate::<65>(kind, width, high, base, seed),
+        255 => native_immediate::<255>(kind, width, high, base, seed),
         _ => unreachable!(),
     }
 }
@@ -247,10 +300,17 @@ fn native_cf_zf_and_read_only_gprs_match_all_widths_masks_and_aliases() {
                             registers[base as usize] = value;
                             let actual = program.execute(&registers, 2).unwrap();
                             let (native_base, native_flags) = if form == 2 {
-                                immediate(width, high, value, offset as u8, seed)
+                                immediate(BitTestKind::Test, width, high, value, offset as u8, seed)
                             } else {
-                                let (base, index, flags) =
-                                    native_register(width, high, alias, value, offset, seed);
+                                let (base, index, flags) = native_register(
+                                    BitTestKind::Test,
+                                    width,
+                                    high,
+                                    alias,
+                                    value,
+                                    offset,
+                                    seed,
+                                );
                                 assert_eq!(index, offset);
                                 (base, flags)
                             };

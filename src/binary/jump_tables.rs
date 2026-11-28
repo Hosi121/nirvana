@@ -736,7 +736,7 @@ fn discover_path(
                 left,
                 right,
             } => register(destination) && operand(left) && operand(right),
-            Operation::BitTest { base, index } => register(base) && operand(index),
+            Operation::BitTest { base, index, .. } => register(base) && operand(index),
             Operation::Exchange { left, right } => operand(left) && register(right),
             Operation::Mul { source }
             | Operation::SignedMul { source }
