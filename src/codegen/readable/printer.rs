@@ -184,6 +184,22 @@ impl Printer<'_> {
         }
         match expr {
             Expr::Unary(crate::model::ir::UnaryOp::Extract { start, width }, value) => {
+                // The final C slot type is a bound at every read, independently
+                // of the virtual register's earlier width. Preserve signed bit
+                // patterns and address typedefs, and keep the child's promotion
+                // metadata so surrounding arithmetic still evaluates at 64 bits.
+                if *start == 0
+                    && *width != Width::U64
+                    && let Expr::Register(reg) = &**value
+                    && !self.signed_widths.contains_key(&reg.0)
+                    && !self.address_types.contains_key(&reg.0)
+                    && self
+                        .widths
+                        .get(&reg.0)
+                        .is_some_and(|stored| stored.bits() <= width.bits())
+                {
+                    return self.expression_at(value, point);
+                }
                 let value = self.expression_at(value, point);
                 if *start >= 64 {
                     return Render {
