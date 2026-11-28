@@ -4,6 +4,7 @@ use nirvana::{
     ir::{Program, RunReport},
     middle_ir::Function,
     readable::ReadableC,
+    x86,
 };
 use std::collections::BTreeSet;
 
@@ -229,8 +230,28 @@ impl Stages {
             .collect::<Vec<_>>()
             .join(",");
         let parameter_registers: Vec<_> = output.parameters.iter().map(|reg| reg.0).collect();
+        let (schema, contract, machine_state) = if self.original_registers
+            == x86::VECTOR_REGISTER_COUNT
+        {
+            (
+                "nirvana-evaluation-stages-v10",
+                "nirvana-stage-input-state-v10",
+                concat!(
+                    r#","machine_state":{"model":"x86-64-sse128-state4-v1","registers":80,"#,
+                    r#""scalar_slots":{"start":0,"count":32},"#,
+                    r#""xmm":{"start":32,"count":16,"words":2,"order":"low-high"},"#,
+                    r#""scratch_slots":{"start":64,"count":16},"fault_access_bytes":[1,2,4,8,16]}"#,
+                ),
+            )
+        } else {
+            (
+                "nirvana-evaluation-stages-v9",
+                "nirvana-stage-input-state-v9",
+                "",
+            )
+        };
         Ok(format!(
-            "{{\"schema\":\"nirvana-evaluation-stages-v9\",\"contract\":\"nirvana-stage-input-state-v9\",\"original_registers\":{},\"status\":\"{status}\",\"prefix_budgets\":{:?},\"execution\":[{}],\"analysis_checks\":{analysis_checks},\"selected_c\":{{\"predicates\":{predicates},\"continuations\":{continuations},\"parameter_registers\":{parameter_registers:?},\"input_structure_checked\":{},\"display_structure_checked\":{},\"saved_value_rounds\":{},\"fallback_goto\":{}}},\"low_coverage\":{{\"steps_started\":{},\"syntactic_steps\":{},\"transfers_observed\":{},\"syntactic_transfers\":{},\"unobserved_transfers\":[{unobserved}]}}}}",
+            "{{\"schema\":\"{schema}\",\"contract\":\"{contract}\",\"original_registers\":{}{machine_state},\"status\":\"{status}\",\"prefix_budgets\":{:?},\"execution\":[{}],\"analysis_checks\":{analysis_checks},\"selected_c\":{{\"predicates\":{predicates},\"continuations\":{continuations},\"parameter_registers\":{parameter_registers:?},\"input_structure_checked\":{},\"display_structure_checked\":{},\"saved_value_rounds\":{},\"fallback_goto\":{}}},\"low_coverage\":{{\"steps_started\":{},\"syntactic_steps\":{},\"transfers_observed\":{},\"syntactic_transfers\":{},\"unobserved_transfers\":[{unobserved}]}}}}",
             self.original_registers,
             self.budgets,
             stages.join(","),
