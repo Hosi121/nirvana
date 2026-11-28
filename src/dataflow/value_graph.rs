@@ -20,7 +20,8 @@ pub struct ValueId(usize);
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub struct Point {
     pub instruction: u64,
-    /// assignments.len() denotes the control expression in control-aware graphs.
+    /// assignments.len() denotes the instruction boundary after its writes;
+    /// it also identifies the control expression in control-aware graphs.
     pub assignment: usize,
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -53,6 +54,7 @@ pub struct BlockValues {
     definitions: Vec<Vec<Definition>>,
     initial: Vec<ValueId>,
     control: Option<Rhs>,
+    boundaries: BTreeMap<Point, usize>,
     origins: Vec<Option<Point>>,
     intern: BTreeMap<Key, ValueId>,
 }
@@ -105,6 +107,7 @@ impl ValueGraph {
                 definitions: vec![Vec::new(); program.register_count()],
                 initial: Vec::new(),
                 control: None,
+                boundaries: BTreeMap::new(),
                 origins: Vec::new(),
                 intern: BTreeMap::new(),
             };
@@ -141,6 +144,14 @@ impl ValueGraph {
                         *current.get_mut(reg.0)? = value;
                     }
                 }
+                work.spend(1)?;
+                out.boundaries.insert(
+                    Point {
+                        instruction: ins.address,
+                        assignment: ins.assignments.len(),
+                    },
+                    out.rhs.len(),
+                );
                 if control
                     && let Control::Branch {
                         condition: value, ..
@@ -207,7 +218,10 @@ impl BlockValues {
         if self.control.is_some_and(|c| c.point == point) {
             return Some(self.rhs.len());
         }
-        self.rhs.binary_search_by_key(&point, |p| p.point).ok()
+        self.rhs
+            .binary_search_by_key(&point, |p| p.point)
+            .ok()
+            .or_else(|| self.boundaries.get(&point).copied())
     }
     pub fn rhs(&self, point: Point) -> Option<ValueId> {
         if let Some(c) = self.control
@@ -215,7 +229,8 @@ impl BlockValues {
         {
             return Some(c.value);
         }
-        Some(self.rhs[self.order(point)?].value)
+        let index = self.rhs.binary_search_by_key(&point, |p| p.point).ok()?;
+        Some(self.rhs[index].value)
     }
     pub fn definition_before(&self, reg: Reg, point: Point) -> Option<Definition> {
         let order = self.order(point)?;

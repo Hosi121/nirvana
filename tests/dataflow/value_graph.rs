@@ -16,6 +16,104 @@ fn point(n: usize) -> Point {
         assignment: n,
     }
 }
+
+#[test]
+fn instruction_boundaries_observe_completed_writes_without_inventing_a_rhs() {
+    let source = Program::new(
+        0,
+        8,
+        vec![
+            IrInstruction {
+                address: 0,
+                size: 1,
+                assignments: vec![set(1, Expr::load(r(0), Width::U64))],
+                control: Control::Next,
+            },
+            IrInstruction {
+                address: 1,
+                size: 1,
+                assignments: vec![],
+                control: Control::Next,
+            },
+            IrInstruction {
+                address: 2,
+                size: 1,
+                assignments: vec![set(1, c(7))],
+                control: Control::Return(r(1)),
+            },
+        ],
+    )
+    .unwrap();
+    for controls in [false, true] {
+        let graph = if controls {
+            ValueGraph::build_with_control(&source)
+        } else {
+            ValueGraph::build(&source)
+        }
+        .unwrap();
+        let block = graph.block(0).unwrap();
+        let loaded = block
+            .rhs(Point {
+                instruction: 0,
+                assignment: 0,
+            })
+            .unwrap();
+        for p in [
+            Point {
+                instruction: 0,
+                assignment: 1,
+            },
+            Point {
+                instruction: 1,
+                assignment: 0,
+            },
+            Point {
+                instruction: 2,
+                assignment: 0,
+            },
+        ] {
+            assert_eq!(block.value_before(Reg(1), p), Some(loaded));
+        }
+        for p in [
+            Point {
+                instruction: 0,
+                assignment: 1,
+            },
+            Point {
+                instruction: 1,
+                assignment: 0,
+            },
+        ] {
+            assert!(block.rhs(p).is_none());
+        }
+        let end = Point {
+            instruction: 2,
+            assignment: 1,
+        };
+        assert_eq!(
+            block.node(block.value_before(Reg(1), end).unwrap()),
+            Some(ValueNode::Constant(7))
+        );
+        assert_eq!(block.rhs(end).is_some(), controls);
+        for p in [
+            Point {
+                instruction: 0,
+                assignment: 2,
+            },
+            Point {
+                instruction: 1,
+                assignment: 1,
+            },
+            Point {
+                instruction: 99,
+                assignment: 0,
+            },
+        ] {
+            assert!(block.order(p).is_none());
+            assert!(block.rhs(p).is_none());
+        }
+    }
+}
 fn one(assignments: Vec<Assignment>) -> Program {
     Program::new(
         0,
