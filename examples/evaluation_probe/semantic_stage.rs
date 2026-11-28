@@ -71,13 +71,14 @@ impl Stage {
             ));
         }
     }
-    pub fn check(&mut self, input: &[u64], ram: &[u8], budget: usize, case: usize) {
+    pub fn check(&mut self, input: &[u64], ram: &[u8], budget: usize, case: usize) -> usize {
         if self.status != "passed" {
-            return;
+            return 0;
         }
         let Some(lowering) = self.lowering.clone() else {
-            return;
+            return 0;
         };
+        let mut work = 0;
         for initial in [0, u64::MAX] {
             let mut extended = input.to_vec();
             extended.resize(lowering.source().register_count(), initial);
@@ -98,11 +99,13 @@ impl Stage {
                             actual,
                         })
                 });
+            work += super::charged_steps(&expected, budget) + super::charged_steps(&actual, budget);
             self.record(&expected, &actual, input, initial, budget, case);
             if self.status != "passed" {
                 break;
             }
         }
+        work
     }
     pub fn json(&self, out: &std::path::Path) -> std::io::Result<String> {
         let witness = if let Some(failure) = &self.failure {
@@ -211,6 +214,23 @@ mod tests {
                 .unwrap(),
         )
     }
+    #[test]
+    fn early_returns_and_faults_charge_only_started_steps_of_all_four_runs() {
+        let source = source();
+        for pointer in [super::super::super::BASE, u64::MAX] {
+            let mut stage = Stage::new(&source, Some(lowering(&source)));
+            let input = [33, pointer];
+            let ram = 99u64.to_le_bytes();
+            let expected = source
+                .run_with_memory(&input, super::super::super::BASE, &ram, 4096)
+                .unwrap();
+            let work = stage.check(&input, &ram, 4096, 0);
+            assert_eq!(work, expected.state.trace.len() * 4);
+            assert!(work < 16);
+            assert_eq!((stage.status, stage.observations), ("passed", 2));
+        }
+    }
+
     #[test]
     fn selected_captures_match_input_registers_ram_faults_and_every_small_cutoff() {
         let source = source();

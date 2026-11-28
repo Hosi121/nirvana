@@ -27,6 +27,13 @@ mod selected_storage;
 mod storage_artifacts;
 use middle::Stage;
 
+const MAX_WORK: usize = 8_000_000;
+
+fn charged_steps<E>(run: &Result<RunReport, E>, budget: usize) -> usize {
+    // Failed execution may have consumed its whole reservation.
+    run.as_ref().map_or(budget, |run| run.state.trace.len())
+}
+
 pub(super) struct Stages {
     stages: Vec<Stage>,
     semantic: semantic::Stage,
@@ -144,7 +151,8 @@ impl Stages {
             if cost == 1 {
                 break;
             }
-            if self.work.saturating_add(budget.saturating_mul(cost)) > 8_000_000 {
+            let reserved = budget.saturating_mul(cost);
+            if self.work.saturating_add(reserved) > MAX_WORK {
                 for stage in &mut self.stages {
                     stage.exhaust();
                 }
@@ -153,14 +161,19 @@ impl Stages {
                 }
                 break;
             }
-            self.work += budget * cost;
             let expected = source
                 .run_with_memory(input, super::BASE, ram, budget)
                 .expect("same validated execution inputs");
+            let mut spent = expected.state.trace.len();
             for stage in &mut self.stages {
-                stage.check(input, ram, budget, case, &expected);
+                spent += stage.check(input, ram, budget, case, &expected);
             }
-            self.semantic.check(input, ram, budget, case);
+            spent += self.semantic.check(input, ram, budget, case);
+            assert!(
+                spent <= reserved,
+                "observations exceeded reserved guest steps"
+            );
+            self.work += spent;
         }
         // This observer owns its work quota, preserving existing coverage
         // under the established eight-million-work budget.
@@ -264,5 +277,67 @@ impl Stages {
             self.observed.len(),
             self.transfers.len()
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use nirvana::ir::{Control, Expr, IrInstruction};
+
+    #[test]
+    fn early_returns_keep_the_complete_prefix_matrix_with_the_same_work_ceiling() {
+        let source = Program::new(
+            0,
+            32,
+            vec![IrInstruction {
+                address: 0,
+                size: 1,
+                assignments: vec![],
+                control: Control::Return(Expr::Const(7)),
+            }],
+        )
+        .unwrap();
+        let output = nirvana::readable::emit_readable_c(&source).unwrap();
+        let mut observer = Stages::new(&source, &output, 4096);
+        let input = [0; 32];
+        let complete = source
+            .run_with_memory(&input, super::super::BASE, &[], 4096)
+            .unwrap();
+        for _ in 0..768 {
+            observer.observe(&source, &input, &[], &complete);
+        }
+        assert!(observer.work > 0 && observer.work < 100_000);
+        for stage in &observer.stages {
+            assert_ne!(stage.status, "budget_exhausted");
+        }
+        let low = observer
+            .stages
+            .iter()
+            .find(|stage| stage.name == "low_middle")
+            .unwrap();
+        let expected_observations = 768 * observer.budgets.len() * low.comparisons().len();
+        assert!(
+            low.json(&std::env::temp_dir())
+                .unwrap()
+                .contains(&format!("\"observations\":{expected_observations},"))
+        );
+
+        // Even an early-return candidate needs its worst-case reservation.
+        observer.work = MAX_WORK - 1;
+        observer.observe(&source, &input, &[], &complete);
+        assert_eq!(observer.work, MAX_WORK - 1);
+        assert!(
+            observer
+                .stages
+                .iter()
+                .any(|stage| stage.status == "budget_exhausted")
+        );
+    }
+
+    #[test]
+    fn unsuccessful_execution_retains_the_reserved_charge() {
+        let failed: Result<RunReport, &str> = Err("no complete trace");
+        assert_eq!(charged_steps(&failed, 4096), 4096);
     }
 }

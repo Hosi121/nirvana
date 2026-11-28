@@ -185,11 +185,11 @@ impl Stage {
         budget: usize,
         case: usize,
         expected: &RunReport,
-    ) {
+    ) -> usize {
         if self.status != "passed" {
-            return;
+            return 0;
         }
-        let Some(t) = &self.transition else { return };
+        let Some(t) = &self.transition else { return 0 };
         let mut runs = vec![(
             "direct_middle",
             t.middle
@@ -216,12 +216,17 @@ impl Stage {
                 }
             }
         }
+        let work = runs
+            .iter()
+            .map(|(_, run)| super::charged_steps(run, budget))
+            .sum();
         for (kind, actual) in runs {
             self.record(kind, actual, expected, input, budget, case);
             if self.status != "passed" {
                 break;
             }
         }
+        work
     }
     pub fn json(&self, out: &std::path::Path) -> std::io::Result<String> {
         let witness = if let Some(failure) = &self.failure {
