@@ -1,0 +1,42 @@
+{
+  "schema": "nirvana-structure-corpus-v1",
+  "corpus_id": "nirvana-register-bitsets-v1",
+  "profile": "nirvana-fixture-state4-checked-v1",
+  "compiler_profiles": [
+    "gcc-O0",
+    "gcc-O2"
+  ],
+  "cohort_policy": "Development-only input breadth cohort. Existing36 profiles and sealed holdout retain their separate denominators.",
+  "cases": [
+    {
+      "id": "bitset-set",
+      "family": "unsigned-register-bitset-update",
+      "cohort": "development",
+      "source": "tests/fixtures/bitsets/set.c",
+      "source_sha256": "e016d4af315296aac2cb1f88957bb95b8b853af6f98de7e0bc4aee5c3a110922",
+      "function": "fixture",
+      "shape": "Dynamic unsigned bit set with preserved prior-bit observation",
+      "origin": "Repository-authored compiler-generated input cohort; GCC13 O2 scout emits register BTS/BTR/BTC."
+    },
+    {
+      "id": "bitset-clear",
+      "family": "unsigned-register-bitset-update",
+      "cohort": "development",
+      "source": "tests/fixtures/bitsets/clear.c",
+      "source_sha256": "567b335a992abd1649aabc3338305284c0a751ae55c38fa2a576614ff8bf4224",
+      "function": "fixture",
+      "shape": "Dynamic unsigned bit clear with preserved prior-bit observation",
+      "origin": "Repository-authored compiler-generated input cohort; GCC13 O2 scout emits register BTS/BTR/BTC."
+    },
+    {
+      "id": "bitset-toggle",
+      "family": "unsigned-register-bitset-update",
+      "cohort": "development",
+      "source": "tests/fixtures/bitsets/toggle.c",
+      "source_sha256": "9a6cd7e6b7a4deb23ff4114d25c353ac950b984bfb18b2d2e8c4d53a3dc925a5",
+      "function": "fixture",
+      "shape": "Dynamic unsigned bit toggle with preserved prior-bit observation",
+      "origin": "Repository-authored compiler-generated input cohort; GCC13 O2 scout emits register BTS/BTR/BTC."
+    }
+  ]
+}
