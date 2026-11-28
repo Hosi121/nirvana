@@ -225,7 +225,7 @@ fn same_target_faulting_conditions_still_fault_before_the_shared_tail() {
         RunStatus::Fault(MemoryFault {
             access: AccessKind::Read,
             address: 12,
-            width: Width::U16
+            width: Width::U16.into()
         })
     );
     replay(&p, &layout, &[1, 2, 3], &[0; 8]);

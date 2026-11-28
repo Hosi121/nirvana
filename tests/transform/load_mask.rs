@@ -123,7 +123,7 @@ impl Observer {
             .ok_or(MemoryFault {
                 access,
                 address,
-                width,
+                width: width.into(),
             })
     }
     fn value(&mut self, e: &Expr, point: (u64, usize)) -> Result<u64, MemoryFault> {

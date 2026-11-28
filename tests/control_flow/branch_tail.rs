@@ -235,7 +235,7 @@ fn empty_prefixes_keep_all_guard_reads_even_when_the_guard_is_pure() {
             RunStatus::Fault(MemoryFault {
                 access: AccessKind::Read,
                 address: fault.0,
-                width: fault.1
+                width: fault.1.into()
             })
         );
     }
@@ -285,7 +285,7 @@ fn conditions_prefix_stores_and_first_fault_order_remain_exact() {
             RunStatus::Fault(MemoryFault {
                 access: AccessKind::Read,
                 address: 12,
-                width: Width::U16
+                width: Width::U16.into()
             })
         );
         assert_eq!(report.memory[0], if condition == 0 { 2 } else { 1 });
@@ -306,7 +306,7 @@ fn conditions_prefix_stores_and_first_fault_order_remain_exact() {
         RunStatus::Fault(MemoryFault {
             access: AccessKind::Read,
             address: 9,
-            width: Width::U8
+            width: Width::U8.into()
         })
     );
     assert_eq!(report.memory, [0; 8]);

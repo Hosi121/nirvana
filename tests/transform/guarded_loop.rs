@@ -392,7 +392,7 @@ fn memory_effects_and_faults_inside_prefix_keep_their_original_order() {
         RunStatus::Fault(MemoryFault {
             access: AccessKind::Read,
             address: 7,
-            width: Width::U64
+            width: Width::U64.into()
         })
     );
     assert_eq!(result.memory[0], 1);

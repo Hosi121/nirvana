@@ -555,7 +555,7 @@ fn checked_source_fault_keeps_destinations_flags_and_prior_memory_writes() {
                 RunStatus::Fault(nirvana::ir::MemoryFault {
                     access: AccessKind::Read,
                     address,
-                    width
+                    width: width.into()
                 })
             );
             assert_eq!(&report.state.registers[..21], &input[..21]);

@@ -59,7 +59,7 @@ fn fault(access: AccessKind, address: u64, width: Width) -> Status {
     Status::Fault(MemoryFault {
         access,
         address,
-        width,
+        width: width.into(),
     })
 }
 

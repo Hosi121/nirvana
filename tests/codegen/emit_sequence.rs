@@ -82,7 +82,7 @@ impl Oracle {
     fn offset(&self, address: u64, width: Width, access: AccessKind) -> Result<usize, MemoryFault> {
         let fault = MemoryFault {
             address,
-            width,
+            width: width.into(),
             access,
         };
         address.checked_add(width.bytes() as u64 - 1).ok_or(fault)?;

@@ -273,7 +273,7 @@ fn setup_faults_preserve_order_and_prior_register_writes() {
         RunStatus::Fault(MemoryFault {
             access: AccessKind::Read,
             address: 12,
-            width: Width::U16,
+            width: Width::U16.into(),
         })
     );
     assert_eq!(report.state.registers, [9, 0, 42, BASE, 77]);
@@ -314,7 +314,7 @@ fn a_later_iteration_fault_retains_previous_body_memory_writes() {
         RunStatus::Fault(MemoryFault {
             access: AccessKind::Read,
             address: BASE - 1,
-            width: Width::U8,
+            width: Width::U8.into(),
         })
     );
     assert_eq!(report.state.registers[1], u64::MAX);
@@ -336,7 +336,7 @@ fn guard_load_is_retained_even_when_the_other_operand_forces_its_truth() {
             RunStatus::Fault(MemoryFault {
                 access: AccessKind::Read,
                 address: 12,
-                width: Width::U32,
+                width: Width::U32.into(),
             })
         );
     }
@@ -737,7 +737,7 @@ fn post_test_directions_nonboolean_truth_and_fault_order_match_independent_cfgs(
         RunStatus::Fault(MemoryFault {
             access: AccessKind::Write,
             address: BASE + 15,
-            width: Width::U16,
+            width: Width::U16.into(),
         })
     );
     assert_eq!(report.state.registers[0], 1);

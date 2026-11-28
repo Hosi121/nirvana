@@ -269,7 +269,7 @@ fn signed_source_fault_keeps_destinations_flags_and_an_earlier_store() {
                 RunStatus::Fault(nirvana::ir::MemoryFault {
                     access: AccessKind::Read,
                     address,
-                    width
+                    width: width.into()
                 })
             );
             assert_eq!(&report.state.registers[..21], &input[..21]);

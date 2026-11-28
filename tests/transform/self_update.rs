@@ -183,7 +183,7 @@ fn multiple_loads_keep_the_first_fault_and_prior_partial_state_even_after_zero()
             RunStatus::Fault(MemoryFault {
                 access: AccessKind::Read,
                 address: u64::MAX,
-                width: Width::U8
+                width: Width::U8.into()
             })
         );
         assert_eq!(report.state.memory[31], 0xa5);

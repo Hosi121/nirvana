@@ -469,7 +469,7 @@ fn location_candidates_do_not_assert_success_or_erase_the_first_fault() {
         };
         assert_eq!(fault.access, AccessKind::Read);
         assert_eq!(fault.address, expected_address);
-        assert_eq!(fault.width, Width::U64);
+        assert_eq!(fault.width, Width::U64.into());
         assert_eq!(report.state.registers[1], 0xdead_beef);
         assert_eq!(report.state.memory, vec![0; 4]);
         assert_eq!(report.state.trace, vec![0]);

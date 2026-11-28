@@ -230,7 +230,7 @@ fn preserves_store_address_then_range_check_then_rhs_fault_order() {
         RunStatus::Fault(MemoryFault {
             access: AccessKind::Write,
             address: 0,
-            width: Width::U32
+            width: Width::U32.into()
         })
     );
 
@@ -257,7 +257,7 @@ fn preserves_store_address_then_range_check_then_rhs_fault_order() {
         RunStatus::Fault(MemoryFault {
             access: AccessKind::Read,
             address: 0x2000,
-            width: Width::U64
+            width: Width::U64.into()
         })
     );
 }

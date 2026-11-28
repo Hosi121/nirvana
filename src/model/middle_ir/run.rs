@@ -78,7 +78,7 @@ impl Function {
                                     .ok_or(MemoryFault {
                                         access: AccessKind::Write,
                                         address,
-                                        width: *width,
+                                        width: (*width).into(),
                                     })?;
                                 let value = evaluate(value, self, &machine)?;
                                 machine.store(address, *width, value)?;

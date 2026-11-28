@@ -393,7 +393,7 @@ fn first_fault_and_prior_guest_memory_writes_are_identical() {
         panic!("expected fault")
     };
     assert_eq!(fault.address, 0x2000);
-    assert_eq!(fault.width, Width::U16);
+    assert_eq!(fault.width, Width::U16.into());
     assert_eq!(fault.access, nirvana::ir::AccessKind::Read);
 }
 
@@ -447,12 +447,12 @@ fn normalized_store_addresses_preserve_destination_checks_before_rhs_faults() {
         if pointer == 0x1000 {
             assert_eq!(
                 (fault.access, fault.address, fault.width),
-                (nirvana::ir::AccessKind::Read, 0x3000, Width::U16)
+                (nirvana::ir::AccessKind::Read, 0x3000, Width::U16.into())
             );
         } else {
             assert_eq!(
                 (fault.access, fault.address, fault.width),
-                (nirvana::ir::AccessKind::Write, pointer, Width::U64)
+                (nirvana::ir::AccessKind::Write, pointer, Width::U64.into())
             );
         }
     }

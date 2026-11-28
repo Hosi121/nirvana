@@ -300,7 +300,7 @@ fn memory_anchor_does_not_claim_address_alias_and_still_preserves_faults() {
         RunStatus::Fault(MemoryFault {
             access: AccessKind::Write,
             address: 31,
-            width: Width::U64,
+            width: Width::U64.into(),
         })
     );
     assert_eq!(result.registers[5], 1);
@@ -339,7 +339,7 @@ fn trailing_single_load_fault_retains_prior_counter_update_and_body_writes() {
         RunStatus::Fault(MemoryFault {
             access: AccessKind::Read,
             address: 31,
-            width: Width::U64,
+            width: Width::U64.into(),
         })
     );
     assert_eq!(result.registers[1], 1);
@@ -452,7 +452,7 @@ fn nested_return_fault_and_divergence_still_precede_the_outer_update() {
         RunStatus::Fault(MemoryFault {
             access: AccessKind::Read,
             address: 31,
-            width: Width::U64,
+            width: Width::U64.into(),
         })
     );
 }
@@ -698,7 +698,7 @@ fn symbolic_shapes_never_forward_header_values_across_body_stores() {
         RunStatus::Fault(MemoryFault {
             access: AccessKind::Read,
             address: 72,
-            width: Width::U64
+            width: Width::U64.into()
         })
     );
     assert_eq!(result.registers[4], 72);

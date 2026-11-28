@@ -316,7 +316,7 @@ fn faults_have_exact_read_or_write_width_and_preserve_the_successful_prefix() {
                     .run_with_memory(&registers, 0x1000, &[0; 16], 3)
                     .unwrap();
                 assert!(
-                    matches!(report.status, RunStatus::Fault(fault) if fault.access == if store { AccessKind::Write } else { AccessKind::Read } && fault.width == width && fault.address == address)
+                    matches!(report.status, RunStatus::Fault(fault) if fault.access == if store { AccessKind::Write } else { AccessKind::Read } && fault.width == width.into() && fault.address == address)
                 );
                 let mut expected = vec![0; 16];
                 expected[0] = 0x5a;

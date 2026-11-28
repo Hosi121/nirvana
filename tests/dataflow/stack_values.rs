@@ -157,7 +157,7 @@ impl Concrete<'_> {
             return Err(MemoryFault {
                 access,
                 address,
-                width,
+                width: width.into(),
             });
         }
         Ok(offset.unwrap())

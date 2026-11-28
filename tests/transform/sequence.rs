@@ -216,7 +216,7 @@ fn read_fault(address: u64, width: Width) -> RunStatus {
     RunStatus::Fault(MemoryFault {
         access: AccessKind::Read,
         address,
-        width,
+        width: width.into(),
     })
 }
 

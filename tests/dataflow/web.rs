@@ -415,7 +415,7 @@ fn renamed_addresses_rhs_and_lazy_reads_preserve_first_fault_and_partial_memory(
         RunStatus::Fault(MemoryFault {
             access: AccessKind::Write,
             address: 4126,
-            width: Width::U64
+            width: Width::U64.into()
         })
     );
     assert_eq!(report.state.memory[0], 0xa5);

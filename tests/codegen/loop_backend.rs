@@ -63,7 +63,7 @@ fn compiled_sum_o2_finite_loop_matches_lifted_ir_full_memory_and_first_fault() {
                 }
                 RunStatus::Fault(fault) => {
                     assert!(!matches!(address, 0x1000 | 0x1010));
-                    assert_eq!(fault.width, Width::U64);
+                    assert_eq!(fault.width, Width::U64.into());
                     if address == 0x1028 {
                         assert_eq!(fault.access, AccessKind::Write);
                         assert_eq!(fault.address, address + 24);

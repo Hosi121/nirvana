@@ -163,7 +163,7 @@ fn memory_destination_snapshots_the_address_and_checks_the_first_read() {
             };
             assert_eq!(
                 (f.address, f.access, f.width),
-                (address, AccessKind::Read, Width::U64)
+                (address, AccessKind::Read, Width::U64.into())
             );
             assert_eq!(result.state.memory, memory);
         }

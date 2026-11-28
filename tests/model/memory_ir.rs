@@ -75,7 +75,7 @@ fn out_of_bounds_and_wrapping_memory_addresses_are_errors() {
             program.execute_with_memory(&[], 0x1000, &[0; 8], 1),
             Err(ExecutionError::MemoryAccess {
                 address,
-                width: Width::U64
+                width: Width::U64.into()
             })
         );
     }

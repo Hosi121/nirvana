@@ -314,7 +314,7 @@ fn memory_rotates_preserve_neighbours_and_zero_count_read_fault_prefix() {
                 .run_with_memory(&registers, 0x1000, &[0; 16], 3)
                 .unwrap();
             assert!(
-                matches!(report.status, RunStatus::Fault(fault) if fault.access == AccessKind::Read && fault.address == 0x2000 && fault.width == width)
+                matches!(report.status, RunStatus::Fault(fault) if fault.access == AccessKind::Read && fault.address == 0x2000 && fault.width == width.into())
             );
             assert_eq!(report.state.memory[0], 0x5a);
             assert_eq!(report.state.trace, vec![0, 3]);

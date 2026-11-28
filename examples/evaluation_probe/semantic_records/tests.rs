@@ -141,12 +141,12 @@ fn both_pair_formats_restore_exact_legacy_bytes_and_count_debug_spaces() {
         RunStatus::Fault(MemoryFault {
             access: AccessKind::Read,
             address: u64::MAX,
-            width: Width::U64,
+            width: Width::U64.into(),
         }),
         RunStatus::Fault(MemoryFault {
             access: AccessKind::Write,
             address: 4224,
-            width: Width::U8,
+            width: Width::U8.into(),
         }),
     ] {
         let mut expected = report(vec![0; 100]);

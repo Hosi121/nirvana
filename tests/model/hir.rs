@@ -150,7 +150,7 @@ fn wrapping_address_arithmetic_does_not_allow_an_access_to_wrap() {
         RunStatus::Fault(MemoryFault {
             access: AccessKind::Read,
             address: u64::MAX - 3,
-            width: Width::U64,
+            width: Width::U64.into(),
         })
     );
 }
@@ -183,7 +183,7 @@ fn faulting_store_keeps_prior_effects_and_checks_destination_before_value() {
         RunStatus::Fault(MemoryFault {
             access: AccessKind::Write,
             address: 0x1003,
-            width: Width::U16,
+            width: Width::U16.into(),
         })
     );
     assert_eq!(report.state.memory, [0x11, 0x22, 0xaa, 0xaa]);
@@ -209,7 +209,7 @@ fn valid_store_does_not_change_bytes_when_its_value_faults() {
         RunStatus::Fault(MemoryFault {
             access: AccessKind::Read,
             address: 0x2000,
-            width: Width::U8,
+            width: Width::U8.into(),
         })
     );
     assert_eq!(report.state.memory, [0xaa; 4]);
@@ -229,7 +229,7 @@ fn faulting_base_is_evaluated_before_a_faulting_index() {
         RunStatus::Fault(MemoryFault {
             access: AccessKind::Read,
             address: 0x2000,
-            width: Width::U64,
+            width: Width::U64.into(),
         })
     );
 }
@@ -248,7 +248,7 @@ fn zero_stride_does_not_erase_a_faulting_index() {
         RunStatus::Fault(MemoryFault {
             access: AccessKind::Read,
             address: 0x2000,
-            width: Width::U32,
+            width: Width::U32.into(),
         })
     );
 }
@@ -316,7 +316,7 @@ fn select_keeps_faulting_views_lazy_in_values_and_addresses() {
         RunStatus::Fault(MemoryFault {
             access: AccessKind::Write,
             address: 0x2000,
-            width: Width::U8,
+            width: Width::U8.into(),
         })
     );
     assert_eq!(report.state.memory, [0]);

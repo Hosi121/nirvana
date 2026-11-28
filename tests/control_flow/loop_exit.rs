@@ -405,7 +405,7 @@ fn returning_post_test_loop_preserves_return_memory_first_fault_and_ordered_acce
         Err(Stop::Fault(MemoryFault {
             access: AccessKind::Write,
             address: u64::MAX,
-            width: Width::U16
+            width: Width::U16.into()
         }))
     );
     assert_eq!(report.memory[15], 0xa1, "earlier write remains committed");

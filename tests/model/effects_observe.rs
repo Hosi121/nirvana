@@ -81,7 +81,7 @@ fn fault_observations_keep_prior_ram_and_output() {
     left.status = Status::Fault(MemoryFault {
         access: AccessKind::Read,
         address: 999,
-        width: Width::U8,
+        width: Width::U8.into(),
     });
     let mut right = left.clone();
     right.output.clear();

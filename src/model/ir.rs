@@ -420,12 +420,33 @@ pub enum AccessKind {
     Write,
 }
 
+/// Byte span checked by a memory access, independently of its result width.
+/// A bundled operation can check sixteen bytes before producing scalar words.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct AccessSize(u32);
+
+impl AccessSize {
+    pub const fn new(bytes: u32) -> Option<Self> {
+        if bytes == 0 { None } else { Some(Self(bytes)) }
+    }
+
+    pub const fn bytes(self) -> usize {
+        self.0 as usize
+    }
+}
+
+impl From<Width> for AccessSize {
+    fn from(width: Width) -> Self {
+        Self(width.bytes() as u32)
+    }
+}
+
 /// A fault in the checked guest-memory model, not a host CPU exception.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct MemoryFault {
     pub access: AccessKind,
     pub address: u64,
-    pub width: Width,
+    pub width: AccessSize,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -507,7 +528,7 @@ impl From<MemoryFault> for Stop {
 pub enum ExecutionError {
     RegisterCount { expected: usize, actual: usize },
     StepLimit,
-    MemoryAccess { address: u64, width: Width },
+    MemoryAccess { address: u64, width: AccessSize },
     MemoryLayout,
 }
 
@@ -618,7 +639,7 @@ impl Machine {
             .ok_or(MemoryFault {
                 access,
                 address,
-                width,
+                width: width.into(),
             })
     }
 
