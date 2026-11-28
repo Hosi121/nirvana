@@ -210,6 +210,29 @@ class SemanticTests(unittest.TestCase):
                 self.assertEqual(row['stage_checks']['status'], 'counterexample' if status == 'counterexample' else 'passed')
                 self.assertEqual(row['stage_checks']['execution'][-1]['status'], status)
 
+    def test_projected_values_have_explicit_counts_and_keep_legacy_arithmetic_requirements(self):
+        for variant in ['projection', 'mixed', 'absent', 'zero', 'boolean', 'negative', 'overflow',
+                        'missing-input', 'wrong-registers', 'unknown-field']:
+            with tempfile.TemporaryDirectory() as directory:
+                value = semantic_architecture()
+                evidence = value['execution'][-1]['semantic']
+                evidence.update(inputs=0, divisions=0, remainders=0, projections=1, lowered_registers=33)
+                if variant == 'mixed': evidence.update(inputs=1, divisions=1, lowered_registers=35)
+                elif variant == 'absent': evidence.pop('projections')
+                elif variant == 'zero': evidence['projections'] = 0
+                elif variant == 'boolean': evidence['projections'] = True
+                elif variant == 'negative': evidence['projections'] = -1
+                elif variant == 'overflow': evidence['projections'] = 4097
+                elif variant == 'missing-input': evidence.update(divisions=1, lowered_registers=34)
+                elif variant == 'wrong-registers': evidence['lowered_registers'] = 34
+                elif variant == 'unknown-field': evidence['projected'] = 1
+                retain_semantic_ir(Path(directory), value)
+                with self.subTest(variant=variant):
+                    if variant in ['projection', 'mixed']:
+                        stages.validate(value, 4096, Path(directory), 24, 32)
+                    else:
+                        with self.assertRaises(semantics.ProtocolError):
+                            stages.validate(value, 4096, Path(directory), 24, 32)
     def test_c_continuation_model_is_distinct_from_full_state_checks(self):
         evidence = dict(model='c-fragment-continuation-v1', removed_conditions=3,
                         compared_graph_nodes=10)

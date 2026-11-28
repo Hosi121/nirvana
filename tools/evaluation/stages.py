@@ -122,17 +122,24 @@ def validate(value, step_limit, directory, requested_cases, original_registers=N
             if evidence is not None:
                 fields = {'model', 'source_registers', 'lowered_registers', 'fresh_initializers',
                           'inputs', 'divisions', 'remainders', 'replaced_subtrees', 'input_ir', 'lowered_ir'}
+                require(isinstance(evidence, dict), 'Semantic IR model')
+                projection_fields = {'projections'} if 'projections' in evidence else set()
                 require(isinstance(evidence, dict)
-                        and set(evidence) - {'input_ir_sha256', 'lowered_ir_sha256', 'state_pairs'} == fields
+                        and set(evidence) - {'input_ir_sha256', 'lowered_ir_sha256', 'state_pairs'} == fields | projection_fields
                         and evidence['model'] == 'selected-semantic-input-state-v1', 'Semantic IR model')
                 counts = [evidence[k] for k in ['inputs', 'divisions', 'remainders', 'replaced_subtrees']]
+                projections = evidence.get('projections', 0)
+                require(type(projections) is int and 0 <= projections <= 4096
+                        and (not projection_fields or projections > 0), 'Semantic IR projection count')
                 require(all(type(n) is int and 0 <= n <= 4096 for n in counts)
-                        and min(counts[0], counts[1] + counts[2], counts[3]) > 0
-                        and sum(counts[:3]) <= 4096, 'Semantic IR capture counts')
+                        and counts[3] > 0
+                        and (min(counts[0], counts[1] + counts[2]) > 0 or projections > 0)
+                        and (counts[0] > 0 or counts[1] + counts[2] == 0)
+                        and sum(counts[:3]) + projections <= 4096, 'Semantic IR capture counts')
                 require(type(evidence['source_registers']) is int
                         and original_registers <= evidence['source_registers'] <= 4096
                         and type(evidence['lowered_registers']) is int
-                        and evidence['lowered_registers'] == evidence['source_registers'] + sum(counts[:3]),
+                        and evidence['lowered_registers'] == evidence['source_registers'] + sum(counts[:3]) + projections,
                         'Semantic IR register projection')
                 initializers = evidence['fresh_initializers']
                 require(isinstance(initializers, list) and all(type(n) is int for n in initializers)
