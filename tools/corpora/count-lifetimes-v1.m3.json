@@ -1,0 +1,297 @@
+{
+  "schema": "nirvana-count-lifetime-trial-m3-v1",
+  "milestones": [
+    "M3",
+    "M4"
+  ],
+  "goal": "Separate a semantic count result from wider memory reloads while retaining full memory and fault behavior.",
+  "baseline_source_revision": "83572641ca06bca7e1fb0d9e34ac5f98f939f46a",
+  "candidate_revision": "1a336844fc68f2ddb0ed9834ab02c3c52152dc62",
+  "candidate_ref": "experiment/count-lifetimes-20261129",
+  "test_revision": "f5128c0402307fdbbf24b1dbfc1688173f9f2bef",
+  "decision": "defer",
+  "decision_reason": "Two software O0 examples gain distinct count lifetimes, but four hardware O0 examples select a different candidate and lose a previously applied load-consumer execution check. The frozen comparison gate reports four architecture regressions. The full78-input/114-emission run stopped at that gate; main retains its existing allocation and candidate selection.",
+  "completed": {
+    "requested": 32,
+    "generated": 28,
+    "unsupported": 4,
+    "native_ir_c": {
+      "native": 1868,
+      "generated_O0": 5604,
+      "generated_O2": 5604,
+      "stage_comparisons": 243660
+    },
+    "semantic_regressions": 0,
+    "architecture_comparison_regressions": 4,
+    "other_regression_counters": 0
+  },
+  "comparisons": [
+    {
+      "kind": "software",
+      "requested": 8,
+      "reports": {
+        "before_sha256": "5532bf9a77c3d6884f3c5d17270e1ce16f2d7125563ad94cb66f4f33c640068c",
+        "after_sha256": "40ed7fb47640caf39c601cb6d905062a3c49ef47e6ec6038fda3ad48f0fc3701"
+      },
+      "counts": {
+        "native": 260,
+        "generated_O0": 780,
+        "generated_O2": 780,
+        "stage_comparisons": 42900
+      },
+      "identities": {
+        "development_profiles": 8,
+        "development_identical_objects": 8,
+        "development_generated": 4,
+        "development_identical_c": 2
+      },
+      "quality": {
+        "development": {
+          "before": {
+            "expression_nodes": 434,
+            "condition_expression_nodes": 0,
+            "gotos": 0,
+            "c_bytes": 17446,
+            "locals": 13
+          },
+          "after": {
+            "expression_nodes": 436,
+            "condition_expression_nodes": 0,
+            "gotos": 0,
+            "c_bytes": 17458,
+            "locals": 13
+          }
+        }
+      },
+      "regressions": {
+        "structure_regressions": 0,
+        "structure_distance_regressions": 0,
+        "architecture_regressions": 0,
+        "analysis_regressions": 0,
+        "c_footprint_regressions": 0,
+        "state_memory_regressions": 0,
+        "state_value_regressions": 0,
+        "state_value_counterexamples": 0,
+        "semantic_regressions": 0,
+        "loop_recovery_regressions": 0
+      }
+    },
+    {
+      "kind": "zero",
+      "requested": 16,
+      "reports": {
+        "before_sha256": "96116aff488f50053eaab4e958efb6d915efefbd6b65030c092a5203b76125e0",
+        "after_sha256": "c56ca2a77b8a29fbe5b492583b2ebc81c20220e00a4f76ea6b35bc59653c2028"
+      },
+      "counts": {
+        "native": 1088,
+        "generated_O0": 3264,
+        "generated_O2": 3264,
+        "stage_comparisons": 130560
+      },
+      "identities": {
+        "development_profiles": 16,
+        "development_identical_objects": 16,
+        "development_generated": 16,
+        "development_identical_c": 16
+      },
+      "quality": {
+        "development": {
+          "before": {
+            "expression_nodes": 2296,
+            "condition_expression_nodes": 40,
+            "gotos": 0,
+            "c_bytes": 74284,
+            "locals": 52
+          },
+          "after": {
+            "expression_nodes": 2296,
+            "condition_expression_nodes": 40,
+            "gotos": 0,
+            "c_bytes": 74284,
+            "locals": 52
+          }
+        }
+      },
+      "regressions": {
+        "structure_regressions": 0,
+        "structure_distance_regressions": 0,
+        "architecture_regressions": 0,
+        "analysis_regressions": 0,
+        "c_footprint_regressions": 0,
+        "state_memory_regressions": 0,
+        "state_value_regressions": 0,
+        "state_value_counterexamples": 0,
+        "semantic_regressions": 0,
+        "loop_recovery_regressions": 0
+      }
+    },
+    {
+      "kind": "population",
+      "requested": 8,
+      "reports": {
+        "before_sha256": "47fbb330d6abee77c3c939239376780b309ce2542a249525354c3a759fdffdf9",
+        "after_sha256": "2c8c657cbbd28bfa718449155d7adf64bcf06fe08035a25cc5bc51cdeaf0059f"
+      },
+      "counts": {
+        "native": 520,
+        "generated_O0": 1560,
+        "generated_O2": 1560,
+        "stage_comparisons": 70200
+      },
+      "identities": {
+        "development_profiles": 8,
+        "development_identical_objects": 8,
+        "development_generated": 8,
+        "development_identical_c": 4
+      },
+      "quality": {
+        "development": {
+          "before": {
+            "expression_nodes": 876,
+            "condition_expression_nodes": 0,
+            "gotos": 0,
+            "c_bytes": 34732,
+            "locals": 20
+          },
+          "after": {
+            "expression_nodes": 880,
+            "condition_expression_nodes": 0,
+            "gotos": 0,
+            "c_bytes": 34736,
+            "locals": 20
+          }
+        }
+      },
+      "regressions": {
+        "structure_regressions": 0,
+        "structure_distance_regressions": 0,
+        "architecture_regressions": 4,
+        "analysis_regressions": 0,
+        "c_footprint_regressions": 0,
+        "state_memory_regressions": 0,
+        "state_value_regressions": 0,
+        "state_value_counterexamples": 0,
+        "semantic_regressions": 0,
+        "loop_recovery_regressions": 0
+      }
+    }
+  ],
+  "changed_development_examples": [
+    {
+      "kind": "software",
+      "id": "population-clang18-O0",
+      "object_sha256": "7ba58bb31019563e131f234dba769787c3e900c6e09c45ce6aff1719280d1343",
+      "before_c_sha256": "3ef91c58720a24134184781155f62d8a8ebd3e733835f386e8ceefd166e454b0",
+      "after_c_sha256": "5913d6fb9ee6f3b126525f7faed4d3eb12dfa5b21c41a7ddb71870f8b6c8c9d9",
+      "stage_status_changes": []
+    },
+    {
+      "kind": "software",
+      "id": "population-word-clang18-O0",
+      "object_sha256": "284b93bc8e43ab8507a3d4c44fc61ea8d045e56a5164c20f2ec68082e9055abe",
+      "before_c_sha256": "73243cfb92ec511463cd12efcd85f260e21d7adebe73f5750527cf6689129910",
+      "after_c_sha256": "38be9792015d8eb1c537dd1f50f967e3bf45f760e4edcb3e57a3baa74d6542c9",
+      "stage_status_changes": []
+    },
+    {
+      "kind": "population",
+      "id": "population-gcc-O0",
+      "object_sha256": "1e77833d2531a68c5b20488d12ff4912b2b601260adf6aa9850cb06879ba2b2d",
+      "before_c_sha256": "6b79d7505dbb806480b28eb159f67dc60643c0c07f2c7cd4d7ab6c8728add1f8",
+      "after_c_sha256": "7f3c9ea1c9d44bd601fc75083c58bb24093582f247a352d22b958b0094872bf8",
+      "stage_status_changes": [
+        {
+          "name": "selected_load_consumer",
+          "before": "passed",
+          "after": "not_applied"
+        }
+      ]
+    },
+    {
+      "kind": "population",
+      "id": "population-clang18-O0",
+      "object_sha256": "31c4a8e91532d64282462226d7f45e335dd0d20827390c154087f2bedf9d04b5",
+      "before_c_sha256": "72814016c0139eff0c9ecf06ece382f623f70c7805725e05da5508e4e43a9b5a",
+      "after_c_sha256": "7ead3299578e041cfc5f58f1abf098c06de3ef49966d9e0a3f49d03866a95cc1",
+      "stage_status_changes": [
+        {
+          "name": "selected_load_consumer",
+          "before": "passed",
+          "after": "not_applied"
+        }
+      ]
+    },
+    {
+      "kind": "population",
+      "id": "population-word-gcc-O0",
+      "object_sha256": "1e030eba87bb379e27d152d04725fabe7e401cc9aea46af3eeef87a21e571bf2",
+      "before_c_sha256": "6fb562b90993b3572074a7482b7192b5b99dd33b66efb9abb5b662984e6795c5",
+      "after_c_sha256": "4b6302749db6b38c362f564ef6b58ea3741bcf89e96d816b71788d9e33512342",
+      "stage_status_changes": [
+        {
+          "name": "selected_load_consumer",
+          "before": "passed",
+          "after": "not_applied"
+        }
+      ]
+    },
+    {
+      "kind": "population",
+      "id": "population-word-clang18-O0",
+      "object_sha256": "02c23b7e569acad8c143bfe632de8f090272a64e0ca2d321723a3f443066a6ab",
+      "before_c_sha256": "b52de81012985b4bec780d03c4e1282c6e50faf555d0797fe82a31988ef6b82d",
+      "after_c_sha256": "b19b199b7d7dea97d0a26afc7df8c79fb0bb07336cc81f2774194cca3fec104f",
+      "stage_status_changes": [
+        {
+          "name": "selected_load_consumer",
+          "before": "passed",
+          "after": "not_applied"
+        }
+      ]
+    }
+  ],
+  "stack_alias_regression": {
+    "test": "tests/dataflow/value_role/stack_aliases.rs",
+    "contract": "Lift real compiler output, vary RDI across entry-stack aliases and fault boundaries, compare return or first fault and all1024 bytes of RAM against generated C atO0/O2 with UBSan. The reference execution is the lifted IR, not a native machine-code oracle.",
+    "profiles": [
+      {
+        "compiler": "GCC",
+        "implementation": "POPCNT64",
+        "normal_ir_returns_above64": 10,
+        "layouts": 390,
+        "generated_c_comparisons": 780
+      },
+      {
+        "compiler": "Clang18",
+        "implementation": "software64",
+        "normal_ir_returns_above64": 3,
+        "layouts": 390,
+        "generated_c_comparisons": 780
+      },
+      {
+        "compiler": "Clang18",
+        "implementation": "software32",
+        "normal_ir_returns_above64": 16,
+        "layouts": 390,
+        "generated_c_comparisons": 780
+      }
+    ],
+    "total_generated_c_comparisons": 2340,
+    "status": "passed"
+  },
+  "validation": {
+    "dataflow": {
+      "passed": 401,
+      "failed": 0,
+      "ignored": 1
+    },
+    "optional_clang_alias_test": {
+      "passed": 1,
+      "failed": 0
+    },
+    "clippy_all_targets": "passed",
+    "scope": "Targeted validation for the new tests. Production implementation remains3d14fde; this trial does not establish universal equivalence or completion ofM3."
+  },
+  "next_design_question": "Carry immutable expression-value origins through materialization into source-cell bindings, then propose count-result lifetimes without assigning their bounds to aliasable reloads. Compare that narrower proposal under the same candidate-selection and execution gates."
+}

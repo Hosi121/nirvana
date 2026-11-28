@@ -109,6 +109,8 @@ M5の[ビット集合corpus](../tools/corpora/bitsets-v1.m5.json)は、GCC O2の
 
 [M5のLZCNT/TZCNT](../tools/corpora/zero-count-v1.m5.json)は、語幅付きの意味演算とCPU featureのprofileを追加し、未対応の16構成をCへ通した。同じ78入力・114出力設定で既存94通りのC本文を維持した。[M4の保存幅による整理](../tools/corpora/c-storage-projections-v1.m4.json)は、最終的なunsigned型を使って1構成の余分なmaskを省き、式node数58→55となった。次はM3で意味付きの結果と未知の再読込みを分け、変数の寿命と名前の回復を比較する。
 
+[O0の寿命分離の試行](../tools/corpora/count-lifetimes-v1.m3.json)では、32構成の比較で候補選択のゲートに到達し、実装の採用を見送った。別名参照のテストを追加し、次のM3候補は式の由来を保存先へ結んで、意味付きの結果と再読込みを区別する方針とする。
+
 語幅付きの商・剰余をCの演算へ結び、SSAの保存範囲を検査してsigned局所変数を選べるようになった。式の整理は認識済みの意味演算を保持する描画段階へ置き、追加整数例の式node数はGCCで103→92、Clangで99→96となった。
 
 [M1の部分チェックポイント](../tools/corpora/ir-contracts-v1.m1.json)には、選ばれたSemantic IRの実入力・計画・下ろしたIRと、保存した全状態の再検査を固定した。初回24構成と追加12構成で、生成できる32構成のC本文を保ち、既存の意味・構造・値モデルの回収率を維持した。算術例4構成の4,080組は、表示IRの入力レジスタ空間を保ったprefix比較で、初期RAMをnative入力へ対応付けて再検査できた。

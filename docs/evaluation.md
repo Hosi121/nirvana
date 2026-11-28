@@ -139,6 +139,8 @@ CLIとprobeへ同じ設定を渡し、選んだCの本文一致、実際に使�
 
 [C保存幅による抽出の整理](../tools/corpora/c-storage-projections-v1.m4.json)では、同じ78入力・114出力設定で1構成の式node数58→55、C本文を33 bytes減らしました。残る109通りのC本文と、全110通りの保存先の検査結果は同じです。整数の昇格は既存の型付きC比較で検査し、意味・構造・解析の回帰は0件でした。
 
+[O0の寿命分離の試行](../tools/corpora/count-lifetimes-v1.m3.json)は専用ブランチへ保存しました。ソフトウェア実装2構成で計算結果と後続の再読込みを分け、局所変数13個を保ちました。一方、POPCNTのO0・4構成で選択候補が変わり、Load消費式の検査が`passed`から`not_applied`となったため、現行ゲートでは採用を見送りました。比較済み32構成のうち28構成はC実行比較を通り、4構成は従来の未対応です。別名参照の回帰テストはmainへ取り込み、退避したビット数から64を超える値が再読込みされる3種類の実コンパイラ出力で、IRと生成Cの返り値・全RAM・faultを2,340件照合しました。
+
 ## 追加入力
 
 [追加入力の探索](../examples/evaluation_witnesses.rs)は、元の非debug objectと入力集合から未観測のCFG遷移を求めます。`checked-memory-path-inputs-v1`は512-byteのRAM、RDI/RSP、他レジスタを固定し、4状態ワードだけを任意値とします。生成Cのprobeと[同じ初期化](../examples/evaluation/fixture.rs)を使います。SAT入力は元IRで命令prefixと次のPCを再現し、正常returnまで実行できたものを`inputs.txt`へ加えます。途中停止やfaultへ至った候補も根拠を残します。
