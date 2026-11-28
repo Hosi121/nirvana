@@ -1,0 +1,550 @@
+{
+  "schema": "nirvana-zero-count-m5-v1",
+  "milestones": [
+    "M5",
+    "M1"
+  ],
+  "goal": "Extend machine-code-to-C coverage to width-qualified leading and trailing zero counts while preserving existing outputs.",
+  "baseline_binary_revision": "93d2c00e6cf83a7e035649be327e5b2fe593105b",
+  "observer_revision": "43f0d0091ba62aa01febf9261cb4cbf1c39906e4",
+  "corpus_revision": "192357dc047fcf741cf890b670c8af9a220119fe",
+  "vector_revision": "74d8b9bb2b77cf39e1f02f6936960fc0745f1037",
+  "ir_revision": "a420c686dc151680753ec7e0e0184cab3f51d406",
+  "implementation_revision": "dfcfb7e7dd85f2ede57873b60e34a3e00df73672",
+  "git_trees": {
+    "src": "a1f80d9fa6ad7067090e64d02f6994d4bbbd8c9c",
+    "tests": "22f50fa1f96146513e65b88bfdc4ce0e51b788a7",
+    "examples": "8592f1f63c41891178526087ccef49bd39a72310",
+    "tools": "89e14d78a23becbe0f4bb6f7e4533d83d7798dd0"
+  },
+  "corpus": "tools/corpora/zero-count-v1.json",
+  "input_flags": [
+    "-mbmi",
+    "-mlzcnt",
+    "-fno-stack-protector"
+  ],
+  "cpu_features": {
+    "required": [
+      "BMI1",
+      "LZCNT"
+    ],
+    "host": "Both were present: actual Rust native feature tests executed and printed28512 comparisons for each new instruction."
+  },
+  "inputs": {
+    "path": "tools/corpora/zero-count-v1.inputs.txt",
+    "sha256": "5b6f763fa020e25c6932df9a4f415092b92d982d4d2893cae5b024e39b9a7a09",
+    "cases": 68,
+    "coverage": "Zero, all64 isolated bits, all ones and two alternating patterns. Counts0..64 and discarded high-word inputs are explicit."
+  },
+  "contract": {
+    "model": "nirvana-fixture-state4-checked-v1",
+    "steps": 4096,
+    "value_solver_seconds": 3,
+    "ir": "CountLeadingZeros/CountTrailingZeros carry Width. Only the low word participates, and zero returns that word width. IR/C cover8/16/32/64; machine forms cover16/32/64.",
+    "flags": "CF tests projected source==0; ZF tests result==0; DF is preserved. OF/SF/PF are unavailable to later readers. AF is outside the modeled flags.",
+    "faults": "Full-width source read precedes every destination and defined-flag write. Original instruction PC, guest budgets and partial16/32-bit register semantics remain.",
+    "cpu_scope": "Legacy F3 TZCNT/LZCNT encodings on the stated CPU features; unprefixed BSF/BSR retain their separate unsupported classification."
+  },
+  "result": {
+    "new_profiles": 16,
+    "before_status": {
+      "unsupported": 16
+    },
+    "after_status": {
+      "measured": 16
+    },
+    "native_ir_c": {
+      "native": 1088,
+      "generated_O0": 3264,
+      "generated_O2": 3264,
+      "stage_comparisons": 130560
+    },
+    "architecture": {
+      "passed": 16
+    },
+    "quality": {
+      "expression_nodes": 2296,
+      "condition_expression_nodes": 40,
+      "gotos": 0,
+      "c_bytes": 74284,
+      "locals": 52
+    },
+    "c_memory_sites": {
+      "partial": 16
+    },
+    "c_value_models": {
+      "unsupported": 16
+    },
+    "adoption": "All16 previously unsupported GCC/Clang O0/O2 profiles now generate and execute C. Existing62 inputs keep all94 previously generated C bodies under98 emission settings."
+  },
+  "regression_profile": {
+    "unique_inputs": 78,
+    "emissions": 114,
+    "old_identities": {
+      "development_profiles": 82,
+      "development_identical_objects": 82,
+      "development_generated": 78,
+      "development_identical_c": 78,
+      "holdout_profiles": 16,
+      "holdout_identical_objects": 16,
+      "holdout_generated": 16,
+      "holdout_identical_c": 16
+    },
+    "all_counts": {
+      "native": 3934,
+      "generated_O0": 11802,
+      "generated_O2": 11802,
+      "stage_comparisons": 511470
+    },
+    "observer": "The same unchanged observer43f0d00, compiler identities, flags, vectors and limits. Existing62 baseline reports restored from the count-result-name archives and checked per-file.",
+    "heldout": "Only aggregate cohort results and identities inspected."
+  },
+  "examples": [
+    {
+      "id": "leading-zeros-gcc-O0",
+      "object_sha256": "69d0b92eab9061d538f51ec9e37322bf9ca5a1c03d54152641a0acbd87efde2d",
+      "c_sha256": "a0d886b3f6b3528cdf681f4574efd8b054b9b311a661b0128bd93a58c68545e5",
+      "count_helper": "nirvana_clz_word",
+      "count_calls": 1,
+      "locals": 4,
+      "expression_nodes": 214
+    },
+    {
+      "id": "leading-zeros-gcc-O2",
+      "object_sha256": "90674ee6023e49442944ed18bf3954b3eba1f76335bd43594dada85f5faf3e4c",
+      "c_sha256": "86de466af923d35787514af95a04dc890aa56497a4135da8a38c3b12c9b49fd1",
+      "count_helper": "nirvana_clz_word",
+      "count_calls": 1,
+      "locals": 2,
+      "expression_nodes": 65
+    },
+    {
+      "id": "leading-zeros-clang18-O0",
+      "object_sha256": "5cee957108eab82bc530c01522c600d8136d77b0a1aa358866a90edf5f19a99c",
+      "c_sha256": "570b8c553bab763399e48b9c927dec1a4d72c82851f9b373816647600e3c2b30",
+      "count_helper": "nirvana_clz_word",
+      "count_calls": 1,
+      "locals": 5,
+      "expression_nodes": 230
+    },
+    {
+      "id": "leading-zeros-clang18-O2",
+      "object_sha256": "ec09de1979ddb5dc488590ebb2d9651ed7f44d4cb3d21bb0dc26beb0bc71931e",
+      "c_sha256": "1d9d9a9355d0543e1fa68091951d51571f35488ee2b7a88a530e3a740721177d",
+      "count_helper": "nirvana_clz_word",
+      "count_calls": 1,
+      "locals": 2,
+      "expression_nodes": 59
+    },
+    {
+      "id": "leading-zeros-word-gcc-O0",
+      "object_sha256": "886ebf159e2af1cc372443489cfbebe3d827a47f35bb5afb5f351a9a1ee39927",
+      "c_sha256": "567f68563722f69c9382eaae399c6d5280292a237f7bf9f739d86ebde2a68d25",
+      "count_helper": "nirvana_clz_word",
+      "count_calls": 1,
+      "locals": 4,
+      "expression_nodes": 218
+    },
+    {
+      "id": "leading-zeros-word-gcc-O2",
+      "object_sha256": "150ea71a4af1b9dc904f49bbb2cf0d73916024c38fe8359a6c3f4f85020125a6",
+      "c_sha256": "dff86fe1b3a82e43a9126b1a53c73e78f401be40de4c2d7dc52a1681baa33c40",
+      "count_helper": "nirvana_clz_word",
+      "count_calls": 1,
+      "locals": 2,
+      "expression_nodes": 69
+    },
+    {
+      "id": "leading-zeros-word-clang18-O0",
+      "object_sha256": "0569440618477691a64f2df5b08a700118c69ba791ad4fd51b1e45edeb95482c",
+      "c_sha256": "41f2fe8899111d5d8e2ce39ddf6641cda9936839a120aaae7b3caccbf8f0932a",
+      "count_helper": "nirvana_clz_word",
+      "count_calls": 1,
+      "locals": 5,
+      "expression_nodes": 234
+    },
+    {
+      "id": "leading-zeros-word-clang18-O2",
+      "object_sha256": "a2cc402c398f62f5ba104e819613a36004d26e0988dd049cec3fb0d0bd8761f1",
+      "c_sha256": "86c51cb14e1b2d434eff135bffcd06b44452eb9aaacb178cc7c061feceb2d971",
+      "count_helper": "nirvana_clz_word",
+      "count_calls": 1,
+      "locals": 2,
+      "expression_nodes": 59
+    },
+    {
+      "id": "trailing-zeros-gcc-O0",
+      "object_sha256": "8a85ec20b57d4e750ab7e8e0326f187118a654d369545307ea50cd02d8da15ee",
+      "c_sha256": "17011e127c4b2deb9c21cd05f6a155cc2ea86fd154ca0d794e7907052bb5f8a0",
+      "count_helper": "nirvana_ctz_word",
+      "count_calls": 1,
+      "locals": 4,
+      "expression_nodes": 214
+    },
+    {
+      "id": "trailing-zeros-gcc-O2",
+      "object_sha256": "dcc43e2d9dd17ee51092194aa1b6318a6899cbc220178099bbbc82fc596f51b3",
+      "c_sha256": "f87d6806233f892b9ed1c7537494a12048c18a0f00ce55593102dd0d987737bb",
+      "count_helper": "nirvana_ctz_word",
+      "count_calls": 1,
+      "locals": 2,
+      "expression_nodes": 65
+    },
+    {
+      "id": "trailing-zeros-clang18-O0",
+      "object_sha256": "5e2333206e21bd1fb86a605d87ff8f9b5930c6f37a01f9f757ac73d58dcefd07",
+      "c_sha256": "67005ac2a1ee8b96b31580b367f104d54261c529c28e71962dc078a13767ae9c",
+      "count_helper": "nirvana_ctz_word",
+      "count_calls": 1,
+      "locals": 5,
+      "expression_nodes": 230
+    },
+    {
+      "id": "trailing-zeros-clang18-O2",
+      "object_sha256": "2ab79bdbe1a6651ee252eaed5c8565c0ed92a55dc90a751fab42b0404fb4a0bf",
+      "c_sha256": "2a9f82461e1571ffc71b67b772f16065c3da23121b59f09f5ae54bc229491eb9",
+      "count_helper": "nirvana_ctz_word",
+      "count_calls": 1,
+      "locals": 2,
+      "expression_nodes": 59
+    },
+    {
+      "id": "trailing-zeros-word-gcc-O0",
+      "object_sha256": "5f85e2894f591ca02c0c65276413e874e7d97c5af49ffc923f3223c8a32d029d",
+      "c_sha256": "a4c987bd84adc7b591f1c7e72b9ae96a0ef6e80b2fb6c1025afb02ac5e233ad5",
+      "count_helper": "nirvana_ctz_word",
+      "count_calls": 1,
+      "locals": 4,
+      "expression_nodes": 218
+    },
+    {
+      "id": "trailing-zeros-word-gcc-O2",
+      "object_sha256": "6cc38fad5ab7b92fe2e0a5e5426de66869937c7067e0443eaa28a0ec167d9398",
+      "c_sha256": "01242625018f1abe21de7d58dc85c8953909445f54a31383fe2b4abf891e4c5a",
+      "count_helper": "nirvana_ctz_word",
+      "count_calls": 1,
+      "locals": 2,
+      "expression_nodes": 69
+    },
+    {
+      "id": "trailing-zeros-word-clang18-O0",
+      "object_sha256": "f21225f04b8a96ae571c09a1c021669be6d1e14734b14786e9cb6d03929b6edc",
+      "c_sha256": "cc3f6a5e00ba2b3894c4006cfda604d41eedbca10a22feccd8c774e78faa3d51",
+      "count_helper": "nirvana_ctz_word",
+      "count_calls": 1,
+      "locals": 5,
+      "expression_nodes": 234
+    },
+    {
+      "id": "trailing-zeros-word-clang18-O2",
+      "object_sha256": "15e271b4749c1f5b2601d6d709731fc948cf5c640289027194b4484b96a7c5a3",
+      "c_sha256": "d7bdae1f748693d4bd96bc025384bc3891a4e5233b971702525a9fcd18132f7a",
+      "count_helper": "nirvana_ctz_word",
+      "count_calls": 1,
+      "locals": 2,
+      "expression_nodes": 59
+    }
+  ],
+  "new_comparison": {
+    "reports": {
+      "before_sha256": "76c65ef1bf910266c146e71e5bc57342458cde1fc55448e1a4f60dbfe3829532",
+      "after_sha256": "db9e13c17e7b247fe4d521937e7d6d33905a0523a064216647f91458231b70e9"
+    },
+    "regressions": 0
+  },
+  "existing_comparisons": [
+    {
+      "kind": "software8",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "947bc0e8d638e4e5e03bd5db8c08fe4de1c9aa550229186baf18c25e69bae199",
+        "after_sha256": "fe5a8d234158ea15ca0b82fd3993234285c9216c4fac822c54a65712018e3352"
+      },
+      "identities": {
+        "development_profiles": 8,
+        "development_identical_objects": 8,
+        "development_generated": 4,
+        "development_identical_c": 4
+      },
+      "counts": {
+        "native": 260,
+        "generated_O0": 780,
+        "generated_O2": 780,
+        "stage_comparisons": 42900
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "not_run": 4,
+        "passed": 4
+      }
+    },
+    {
+      "kind": "population8",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "2f76c56c5ff69765adf92667d8cfcdc7ca27e726a80ffbeadda78c313cf30d4f",
+        "after_sha256": "bfef9e5b28e19912c53bf189d2daf7ee209bf38a3d74b6735d2655c14e2e7f92"
+      },
+      "identities": {
+        "development_profiles": 8,
+        "development_identical_objects": 8,
+        "development_generated": 8,
+        "development_identical_c": 8
+      },
+      "counts": {
+        "native": 520,
+        "generated_O0": 1560,
+        "generated_O2": 1560,
+        "stage_comparisons": 85800
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "passed": 8
+      }
+    },
+    {
+      "kind": "sse4",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "591f476a0509f2c29433e9319e271df9f9fdb15c7f56105b559775a80ff83235",
+        "after_sha256": "6c53f684f40eeaa9ccd1a1eeb1e9c4ae5a14ba102f6c5ba5b61ea9adae8f5344"
+      },
+      "identities": {
+        "development_profiles": 4,
+        "development_identical_objects": 4,
+        "development_generated": 4,
+        "development_identical_c": 4
+      },
+      "counts": {
+        "native": 68,
+        "generated_O0": 204,
+        "generated_O2": 204,
+        "stage_comparisons": 9180
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "inconclusive": 1,
+        "passed": 3
+      }
+    },
+    {
+      "kind": "bits6",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "642047e104f2f394274bf3528dce19bdc73fde33b24536ea7a24543d79e7d28d",
+        "after_sha256": "2bb54f377cf5219ac2599f5281175a0cd03c8e9bcb620e882338b1de3c394167"
+      },
+      "identities": {
+        "development_profiles": 6,
+        "development_identical_objects": 6,
+        "development_generated": 6,
+        "development_identical_c": 6
+      },
+      "counts": {
+        "native": 390,
+        "generated_O0": 1170,
+        "generated_O2": 1170,
+        "stage_comparisons": 64350
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "passed": 6
+      }
+    },
+    {
+      "kind": "pair2",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "be2827c716ca454da74d9cfd8e8d42617ee6318090d57b9ddb55841b295a0cae",
+        "after_sha256": "25ac0d535eaa8279dab5a2e21da4b3163f741b9cf66088453f7824fe51d78fb5"
+      },
+      "identities": {
+        "development_profiles": 2,
+        "development_identical_objects": 2,
+        "development_generated": 2,
+        "development_identical_c": 2
+      },
+      "counts": {
+        "native": 130,
+        "generated_O0": 390,
+        "generated_O2": 390,
+        "stage_comparisons": 15600
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "passed": 2
+      }
+    },
+    {
+      "kind": "pair2",
+      "mode": "selected",
+      "reports": {
+        "before_sha256": "96e8edc1e8f9293a1f10f72f676cef41023440b9b642320f283d7219a53a2829",
+        "after_sha256": "37762d672024e119eb4e472853386e819aca40c9487b72df254d99d82532eba5"
+      },
+      "identities": {
+        "development_profiles": 2,
+        "development_identical_objects": 2,
+        "development_generated": 2,
+        "development_identical_c": 2
+      },
+      "counts": {
+        "native": 130,
+        "generated_O0": 390,
+        "generated_O2": 390,
+        "stage_comparisons": 15600
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "passed": 2
+      }
+    },
+    {
+      "kind": "nested2",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "138ea576dbba7704c9f874f4e5f00515d317a2293b3fea23f3e67f3c7b88f01c",
+        "after_sha256": "04a9e4213232794219852f77cdd609de8a59b1b6486ff29bd4f51b2094c9a8b6"
+      },
+      "identities": {
+        "development_profiles": 2,
+        "development_identical_objects": 2,
+        "development_generated": 2,
+        "development_identical_c": 2
+      },
+      "counts": {
+        "native": 130,
+        "generated_O0": 390,
+        "generated_O2": 390,
+        "stage_comparisons": 15600
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "passed": 2
+      }
+    },
+    {
+      "kind": "nested2",
+      "mode": "selected",
+      "reports": {
+        "before_sha256": "1cfbbdcb37c199581482d87eb4baa9c3e3ee92e7b4f80d17fb7ff0a7562656e6",
+        "after_sha256": "827188a1e6c4483f6d2be92b6660a86acdff46b98ddba07c48763768bbbc125a"
+      },
+      "identities": {
+        "development_profiles": 2,
+        "development_identical_objects": 2,
+        "development_generated": 2,
+        "development_identical_c": 2
+      },
+      "counts": {
+        "native": 130,
+        "generated_O0": 390,
+        "generated_O2": 390,
+        "stage_comparisons": 15600
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "passed": 2
+      }
+    },
+    {
+      "kind": "fresh32",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "8f0d7d0fbf3bad3aa663f40e4cc935e19ba92757e48a1f8ea4a49bae4372aba9",
+        "after_sha256": "fb4b181c68f170d614afded3318fd2b85a015bb6d43945bcb27474e5eee57777"
+      },
+      "identities": {
+        "development_profiles": 24,
+        "development_identical_objects": 24,
+        "development_generated": 24,
+        "development_identical_c": 24,
+        "holdout_profiles": 8,
+        "holdout_identical_objects": 8,
+        "holdout_generated": 8,
+        "holdout_identical_c": 8
+      },
+      "counts": {
+        "native": 544,
+        "generated_O0": 1632,
+        "generated_O2": 1632,
+        "stage_comparisons": 58140
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "passed": 32
+      }
+    },
+    {
+      "kind": "fresh32",
+      "mode": "selected",
+      "reports": {
+        "before_sha256": "d617e1b39a78a6297e9b349d1e1df18edce333e1f72d716a5ef95423662b9e94",
+        "after_sha256": "7a38548ff7ceda1b732bda04084b89a3c3ce8e88a42a7e2781c3de3e57b35af1"
+      },
+      "identities": {
+        "development_profiles": 24,
+        "development_identical_objects": 24,
+        "development_generated": 24,
+        "development_identical_c": 24,
+        "holdout_profiles": 8,
+        "holdout_identical_objects": 8,
+        "holdout_generated": 8,
+        "holdout_identical_c": 8
+      },
+      "counts": {
+        "native": 544,
+        "generated_O0": 1632,
+        "generated_O2": 1632,
+        "stage_comparisons": 58140
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "passed": 32
+      }
+    }
+  ],
+  "validation": {
+    "rust_all_targets": {
+      "targets": 26,
+      "passed": 1768,
+      "failed": 0,
+      "ignored": 102
+    },
+    "native_new_instruction_comparisons": 57024,
+    "native_existing_popcnt_comparisons": 28512,
+    "decoder_register_memory_forms": 4608,
+    "unary_c_native_observations": 28884,
+    "unary_c_fault_ram_observations": 16320,
+    "smt": "Actual Rust verifier: eight word-embedding equations are equivalent under pure-u64-v1; two wrong-width mutants yield replayed counterexamples.",
+    "known_bits": "Producer uses cube endpoint bounds. Independent checking enumerates feasible first-one positions and derives the enclosing interval. Constant oracles use bit loops.",
+    "clippy_all_targets": "passed with warnings denied",
+    "format": "passed"
+  },
+  "limits": [
+    "The end-to-end ELF fixture profiles cover32/64-bit counts. The16-bit instruction and8/16-bit pure operation boundaries have separate native/IR/C checks.",
+    "C memory-site tracking retains unclassified count-helper calls, and source builtin/generated helper C value models remain unsupported. IR MemorySSA and all stated concrete comparisons pass.",
+    "The existing GCC software-popcount4 unresolved-call cases and GCC O0 BST unsigned-bounds inconclusive remain in the denominator.",
+    "These are operation-model proofs and concrete machine/C comparisons, distinct from a universal proof of every generated C function.",
+    "The pre-existing Python state-value range full-suite solver timeout remains open; the Python observer is unchanged here."
+  ],
+  "references": [
+    {
+      "title": "Intel SDM Volume2B: TZCNT, page4-681",
+      "url": "https://www.intel.com/content/dam/www/public/us/en/documents/manuals/64-ia-32-architectures-software-developer-vol-2b-manual.pdf"
+    },
+    {
+      "title": "Intel SDM Volume2A: LZCNT, page3-568",
+      "url": "https://cdrdv2-public.intel.com/868140/253666-089-sdm-vol-2a.pdf"
+    }
+  ],
+  "local_evidence": {
+    "root": "target/checkpoints/zero-count-v1",
+    "new_comparison_sha256": "fa94824ccea1893e5c936f0c4aa2ae78b968624894bdae1954fca4f56f8f79a3",
+    "existing_comparison_sha256": "7c633870fc652e8d0dd20b180664b6a8f3cfbf683570ec2c331572ff4daa3b16",
+    "before_tools_sha256": "9af3053cce11f2542f810b08698e436860f72d48f354c1ed8817ebb747435bbe",
+    "after_tools_sha256": "aebfbd505289ff21f9b2162b22a30342c855ed566e25f464e6372da3dae9bbf4",
+    "review_c": "target/checkpoints/zero-count-v1/review",
+    "cold_archive_policy": "Per-file SHA verification before raw report removal; new16 archived before old98 to bound peak storage."
+  }
+}

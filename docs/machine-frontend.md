@@ -37,12 +37,13 @@ FDEは関数の一部の場合もあるため、合成名`sub_ADDRESS`を持つ�
 | 条件と分岐 | 直接JMP/Jcc、SETcc、CMOVcc |
 | スタックと境界 | 64-bit PUSH/POP/LEAVE、RET |
 | byte/bit操作 | 32/64-bit BSWAP、16/32/64-bitレジスタのBT/BTS/BTR/BTC |
-| bit数の計数 | 16/32/64-bit POPCNT、レジスタ・メモリsource |
+| bit数の計数 | 16/32/64-bit POPCNT・LZCNT・TZCNT、レジスタ・メモリsource |
 | メモリのbyte順変換 | 16/32/64-bit MOVBE load/store |
 | その他 | NOP、ENDBR64 |
 
 部分レジスタとCF/ZF/SF/OF/PFをIRへ展開します。
 条件式で使うフラグは、全到達経路で定義されたものを受理します。
+LZCNT/TZCNTは対応するCPU featureのprofileを使い、ゼロ入力ではオペランドの語幅を返します。CFは入力のゼロ、ZFは結果のゼロを表します。[固定比較](../tools/corpora/zero-count-v1.m5.json)ではBMI1/LZCNTを有効にしたGCC/Clangの16構成をCへ通しています。
 即値SHLD/SHRDは、mask後のcountがオペランド幅以下の形式を扱います。
 `module-*`ではNOTRACK付きの近距離間接CALL/JMPも扱います。CETの追跡状態は実行モデルの追加対象です。
 `module-*`のTLS guard profileは、`FS:0x28`を64-bit MOV・ALU sourceとして読みます。

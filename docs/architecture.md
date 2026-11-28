@@ -120,6 +120,7 @@ strip入力の数値入口は、[eh_frame](../src/binary/eh_frame.rs)のFDE範�
 符号拡張は`UnaryOp::SignExtend(Width)`で入力幅を保持します。SSA・値グラフ・メモリの参照位置もこの単項演算を通じて追跡し、Cへはunsignedだけで計算するhelperとして下ろします。
 `UnaryOp::Extract { start, width }`はbitの抽出位置と幅を保持します。AL・AX・EAXと上位8-bitレジスタの読み取り、演算結果の切詰めに使い、幅推論・既知bit解析・SMT・C出力で同じゼロ拡張の意味を追います。抽出・mask・符号拡張を合成する局所還元は、operandを一度評価する順序とfaultを保ちます。除算・剰余・rotateの認識器も幅付き抽出を扱います。Load幅・定数mask・既存の射影から結果が既に範囲内と分かる場合は、その値を直接使います。
 `UnaryOp::PopulationCount`は64-bitのbit列に立つbitの数を表し、Cへは`nirvana_popcount64`として下ろします。POPCNTの16/32-bit入力は先に射影し、幅・既知bit解析は結果の0〜64を追います。数値上限には入力上限のbit長を使い、C表示ではfaultを持つoperandと、結果64をシフト回数に使う際のmaskを保持します。
+`CountLeadingZeros(Width)`と`CountTrailingZeros(Width)`は、下位wordの端から続くゼロを数えます。ゼロ入力の結果にも語幅を使い、既知bit・保存幅・SMT・C helperへその幅を渡します。[LZCNT/TZCNTの比較](../tools/corpora/zero-count-v1.m5.json)では、sourceの読取りを先に終え、部分レジスタと定義済みflagの更新を実CPUへ照合しています。
 Semantic IRの[ビット数回復](../src/model/semantic_ir/population.rs)は、不変な値ID上で2・4・8-bitごとの部分和と最後の乗算・シフトを照合します。32-bitでは乗算結果をシフト前に切り詰める条件を確認し、最初のシフト前に利用できる入力を保存します。[固定比較](../tools/corpora/software-population-v1.m3-m4.json)に、式の縮小と入力保存による局所変数の増加を併記しています。
 `BinaryOp::Insert { start, width }`は左の値の指定bit範囲を右の下位bitで更新します。8/16-bitの部分レジスタ書込みに使い、上位bitの保持を演算の意味に含めます。値グラフは演算の位置・幅もキーに含め、既知bit解析と幅推論は更新部分と保持部分を追います。
 32/64bitの可変シフトは、masked countが0なら以前のCFを保ち、それ以外ではCFを定義します。リフターは入力CFの利用可能性を保持し、全countで安全に読める場合を受理します。[固定比較](../tools/corpora/x86-shift-carry-v1.m1.json)では、GCC/Clang O2/O3の追加4構成でC生成と実行比較が通り、初回24構成のC・IR・構造を維持しました。

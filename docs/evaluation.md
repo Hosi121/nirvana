@@ -135,6 +135,8 @@ CLIとprobeへ同じ設定を渡し、選んだCの本文一致、実際に使�
 
 [結果の命名](../tools/corpora/count-result-names-v1.m4.json)では、同じ98出力設定の型・式・制御・局所変数数を保ち、O2の6構成で`bit_count`を選びました。O0の6構成は、退避先と別名参照の書換えをまたぐ寿命を未確定として従来の名前を保ちます。命名後のCは合計72 bytes増え、既存46入力の82通りのC本文は同じです。
 
+[LZCNT/TZCNTの入力拡張](../tools/corpora/zero-count-v1.m5.json)は、32/64-bitのGCC/Clang O0/O2の16構成を全件Cへ通しました。68入力でnative 1,088件・O0/O2生成C各3,264件を比較し、既存62入力の94通りのC本文を維持しています。16-bit命令は別の実CPU比較に含み、新規命令の57,024件を確認しました。Cのbuiltin/helperの値モデルとメモリ参照位置は、それぞれ未対応・部分対応として報告しています。
+
 ## 追加入力
 
 [追加入力の探索](../examples/evaluation_witnesses.rs)は、元の非debug objectと入力集合から未観測のCFG遷移を求めます。`checked-memory-path-inputs-v1`は512-byteのRAM、RDI/RSP、他レジスタを固定し、4状態ワードだけを任意値とします。生成Cのprobeと[同じ初期化](../examples/evaluation/fixture.rs)を使います。SAT入力は元IRで命令prefixと次のPCを再現し、正常returnまで実行できたものを`inputs.txt`へ加えます。途中停止やfaultへ至った候補も根拠を残します。
