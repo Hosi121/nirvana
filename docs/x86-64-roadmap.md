@@ -105,7 +105,7 @@ M5の[ビット集合corpus](../tools/corpora/bitsets-v1.m5.json)は、GCC O2の
 
 [POPCNTのcheckpoint](../tools/corpora/population-count-v1.m5.json)は、GCC/Clang O0/O2の8構成を全件Cへ通した。ビット数を数える実行IR演算と幅・flag・faultの契約を加え、既存46構成のCを維持した。
 
-続く[M3/M4のソフトウェア回復](../tools/corpora/software-population-v1.m3-m4.json)は、シフト・マスク・乗算に展開されたClangの4構成を同じ意味演算へ戻した。式node合計650→437、局所変数11→13個で、既存54入力の90通りのC本文を維持した。次は保存先の割当てを保ちながら、回復した結果へ用途を示す名前を付ける。
+続く[M3/M4のソフトウェア回復](../tools/corpora/software-population-v1.m3-m4.json)は、シフト・マスク・乗算に展開されたClangの4構成を同じ意味演算へ戻した。式node合計650→437、局所変数11→13個で、既存54入力の90通りのC本文を維持した。[M4の結果名](../tools/corpora/count-result-names-v1.m4.json)では保存先の割当てを保ち、O2の6構成へ`bit_count`を付けた。O0の再読込みを含む寿命は、メモリの別名参照を扱うM3の回復対象になる。次はM5のビット探索命令を追加し、同じ評価器で対応範囲を広げる。
 
 語幅付きの商・剰余をCの演算へ結び、SSAの保存範囲を検査してsigned局所変数を選べるようになった。式の整理は認識済みの意味演算を保持する描画段階へ置き、追加整数例の式node数はGCCで103→92、Clangで99→96となった。
 

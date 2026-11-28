@@ -1,0 +1,470 @@
+{
+  "schema": "nirvana-count-result-names-m4-v1",
+  "milestones": [
+    "M4"
+  ],
+  "goal": "Give population-count results useful C names while retaining the same storage allocation, types, expressions and control structure.",
+  "baseline_binary_revision": "43f0d0091ba62aa01febf9261cb4cbf1c39906e4",
+  "candidate_revision": "93d2c00e6cf83a7e035649be327e5b2fe593105b",
+  "observer_revision": "43f0d0091ba62aa01febf9261cb4cbf1c39906e4",
+  "git_trees": {
+    "src": "f86ab0bd7bf1039dad89fe729160bf6051789f24",
+    "tests": "1ceff8253a6baf99893709fc14286e891542b12a",
+    "examples": "8592f1f63c41891178526087ccef49bd39a72310",
+    "tools": "add8f4dd4b217b90115b61617189e2aa98110433"
+  },
+  "contracts": {
+    "naming": "The first definition precedes every incoming read in the entry Step prefix. Every definition in the final storage group is a direct population count or a same-slot copy. Canonical conflicts and stack roles take priority.",
+    "allocation": "The new infer_names API is used only after storage groups are fixed. Existing infer/infer_with_arithmetic continue to supply allocation and copy hints.",
+    "resources": "The existing bounded all-definitions visitor is shared; quotient certificate work charges are retained. Each optional scan can fall back to previous roles."
+  },
+  "result": {
+    "count_profiles_with_c": 12,
+    "bit_count_names": 6,
+    "unchanged_o0_count_outputs": 6,
+    "normalized_c_fingerprints_and_footprints": "Identical for all94 generated outputs, excluding the raw AST hash. All generated graph fields except the raw dump hash and all local counts are identical.",
+    "quality": {
+      "software8": {
+        "before": {
+          "expression_nodes": 437,
+          "condition_expression_nodes": 0,
+          "gotos": 0,
+          "c_bytes": 17455,
+          "locals": 13
+        },
+        "after": {
+          "expression_nodes": 437,
+          "condition_expression_nodes": 0,
+          "gotos": 0,
+          "c_bytes": 17479,
+          "locals": 13
+        }
+      },
+      "population8": {
+        "before": {
+          "expression_nodes": 876,
+          "condition_expression_nodes": 0,
+          "gotos": 0,
+          "c_bytes": 34684,
+          "locals": 20
+        },
+        "after": {
+          "expression_nodes": 876,
+          "condition_expression_nodes": 0,
+          "gotos": 0,
+          "c_bytes": 34732,
+          "locals": 20
+        }
+      }
+    },
+    "adoption": "All6 optimized count results gain bit_count. Six O0 storage groups retain their previous names because intervening writes and stack reloads do not establish a count-only lifetime."
+  },
+  "regression_profile": {
+    "unique_inputs": 62,
+    "emissions": 98,
+    "old46_identities": {
+      "development_profiles": 66,
+      "development_identical_objects": 66,
+      "development_identical_c": 66,
+      "holdout_profiles": 16,
+      "holdout_identical_objects": 16,
+      "holdout_identical_c": 16
+    },
+    "all_counts": {
+      "native": 2846,
+      "generated_O0": 8538,
+      "generated_O2": 8538,
+      "stage_comparisons": 380910
+    },
+    "heldout": "Only aggregate cohort results and identities inspected.",
+    "observer": "Same observer, compiler flags, object hashes, vectors and limits. Baseline reports restored from software-population cold archives and verified per-file."
+  },
+  "examples": [
+    {
+      "kind": "software8",
+      "id": "population-clang18-O0",
+      "object_sha256": "7ba58bb31019563e131f234dba769787c3e900c6e09c45ce6aff1719280d1343",
+      "before_c_sha256": "3ef91c58720a24134184781155f62d8a8ebd3e733835f386e8ceefd166e454b0",
+      "after_c_sha256": "3ef91c58720a24134184781155f62d8a8ebd3e733835f386e8ceefd166e454b0",
+      "function_fingerprint": "5bfdeb77b72c72dead393cf57b4a9ae920bc0f839bfc3cc8373143a1b58b7eb5",
+      "local_variables": 4,
+      "bit_count_named": false
+    },
+    {
+      "kind": "software8",
+      "id": "population-clang18-O2",
+      "object_sha256": "963fe462f4aea947b79b922e60f7a19a51960a7ae3cebcbce803d02056009edd",
+      "before_c_sha256": "def01319e2bb513931f38ecbf524138599ef36303e13e944fc8bcd681290663e",
+      "after_c_sha256": "d81ee89ec59ba41e661544268dd37ab0af238092d5044fb478ffce76fbafceac",
+      "function_fingerprint": "f3a8e2a1268128b2fb35dbffa8ee6d23d5bae2110ecf8440712bc8d9eec96e2b",
+      "local_variables": 2,
+      "bit_count_named": true
+    },
+    {
+      "kind": "software8",
+      "id": "population-word-clang18-O0",
+      "object_sha256": "284b93bc8e43ab8507a3d4c44fc61ea8d045e56a5164c20f2ec68082e9055abe",
+      "before_c_sha256": "73243cfb92ec511463cd12efcd85f260e21d7adebe73f5750527cf6689129910",
+      "after_c_sha256": "73243cfb92ec511463cd12efcd85f260e21d7adebe73f5750527cf6689129910",
+      "function_fingerprint": "93ca2caa29357d6701f2d2bf6a914f8814ffad0ab29b81ffc84f2583b7f89478",
+      "local_variables": 4,
+      "bit_count_named": false
+    },
+    {
+      "kind": "software8",
+      "id": "population-word-clang18-O2",
+      "object_sha256": "1f26e37d1d76ad2ce1d7374c352d4b4041d5bd4c4085f7112e151ab8f337140d",
+      "before_c_sha256": "dfff754b9fb5348643da2f842c641fcca80c591a1a82412963bf75c5484647f6",
+      "after_c_sha256": "e625518fb6dafb1d0a3a2c88d94794f199296056eca241a1e6a5d33226499957",
+      "function_fingerprint": "8531c4e182dc41d4426bef9e7c51e3ff9df89a187d0940f0458bc20aeaf4d232",
+      "local_variables": 3,
+      "bit_count_named": true
+    },
+    {
+      "kind": "population8",
+      "id": "population-gcc-O0",
+      "object_sha256": "1e77833d2531a68c5b20488d12ff4912b2b601260adf6aa9850cb06879ba2b2d",
+      "before_c_sha256": "6b79d7505dbb806480b28eb159f67dc60643c0c07f2c7cd4d7ab6c8728add1f8",
+      "after_c_sha256": "6b79d7505dbb806480b28eb159f67dc60643c0c07f2c7cd4d7ab6c8728add1f8",
+      "function_fingerprint": "01adefc7ffa70f346657b54e9d2ef2155b3d972bc0d7209f373bd9780c82251a",
+      "local_variables": 3,
+      "bit_count_named": false
+    },
+    {
+      "kind": "population8",
+      "id": "population-gcc-O2",
+      "object_sha256": "bfde4ff8d41e6a14472e0ea7c10e3c098bcf7378832fdcd72b14d1834f5bd1b0",
+      "before_c_sha256": "49aa6c769ab36fedce4399d9907c06f7cee053e1aecadb17f59749ff1d6cc331",
+      "after_c_sha256": "cfd326d8c65afaf510f477a9bad020507dbe66b87008dafd7de702b4b5c3fc39",
+      "function_fingerprint": "2b72f101179154df1673889e43a6c1964fbdb45d9e673a7a1fda491e910ee15a",
+      "local_variables": 2,
+      "bit_count_named": true
+    },
+    {
+      "kind": "population8",
+      "id": "population-clang18-O0",
+      "object_sha256": "31c4a8e91532d64282462226d7f45e335dd0d20827390c154087f2bedf9d04b5",
+      "before_c_sha256": "72814016c0139eff0c9ecf06ece382f623f70c7805725e05da5508e4e43a9b5a",
+      "after_c_sha256": "72814016c0139eff0c9ecf06ece382f623f70c7805725e05da5508e4e43a9b5a",
+      "function_fingerprint": "02591c0a218091d39ab79f989b5498a1dd82e98c6d87ec4d35fd0567fe29e426",
+      "local_variables": 3,
+      "bit_count_named": false
+    },
+    {
+      "kind": "population8",
+      "id": "population-clang18-O2",
+      "object_sha256": "ed3932affe2343199bf2b5501abf2243090ed37fe11b83c30783f541626ac492",
+      "before_c_sha256": "07f8b5cefb3e4c50302d4bb2ef3c033c6c6c9116d8d24907ee7b4ffcde96c54c",
+      "after_c_sha256": "4c4acf3adb62922821520f7f39a251d72c878bb974b3ec6865b1be8bac4d9a59",
+      "function_fingerprint": "c84262091493bb3ff8f5028a8a69d6b4eb441e13e8fd4dd74fc527c10269b69c",
+      "local_variables": 2,
+      "bit_count_named": true
+    },
+    {
+      "kind": "population8",
+      "id": "population-word-gcc-O0",
+      "object_sha256": "1e030eba87bb379e27d152d04725fabe7e401cc9aea46af3eeef87a21e571bf2",
+      "before_c_sha256": "6fb562b90993b3572074a7482b7192b5b99dd33b66efb9abb5b662984e6795c5",
+      "after_c_sha256": "6fb562b90993b3572074a7482b7192b5b99dd33b66efb9abb5b662984e6795c5",
+      "function_fingerprint": "93a0fab353d1210fbe765b2ac4ea8de6025f7383d9d7e7e1c546d32fd44b1a29",
+      "local_variables": 3,
+      "bit_count_named": false
+    },
+    {
+      "kind": "population8",
+      "id": "population-word-gcc-O2",
+      "object_sha256": "989cf5d5fd9b6673ceb0905de8774f627d738e9bd5f33d97dcdef9eba672beb3",
+      "before_c_sha256": "ce3b78d469553f4ded269354dca3706d745e95f5a9be9b083fa011c368a2097b",
+      "after_c_sha256": "57baae7367f85bcc0a5a04891d262a6279722651e1261fbc5e9ea8cca63daac1",
+      "function_fingerprint": "4cc14712e2038b4bcb1326e4b4f6170b35e6730bfc6c770d4216a99e1800b7e5",
+      "local_variables": 2,
+      "bit_count_named": true
+    },
+    {
+      "kind": "population8",
+      "id": "population-word-clang18-O0",
+      "object_sha256": "02c23b7e569acad8c143bfe632de8f090272a64e0ca2d321723a3f443066a6ab",
+      "before_c_sha256": "b52de81012985b4bec780d03c4e1282c6e50faf555d0797fe82a31988ef6b82d",
+      "after_c_sha256": "b52de81012985b4bec780d03c4e1282c6e50faf555d0797fe82a31988ef6b82d",
+      "function_fingerprint": "0d8fef849e0abb7bf946a2f8b465ce72f4274041a7d9a6f51858da2173a27474",
+      "local_variables": 3,
+      "bit_count_named": false
+    },
+    {
+      "kind": "population8",
+      "id": "population-word-clang18-O2",
+      "object_sha256": "df70bda526cf8ba5f7a26c1ed91d176dca7996399d25cc8322725a024a90f54c",
+      "before_c_sha256": "ef48c98a753db445cb280446d72a685c7fd258f18b708867b78cd50c3e94d326",
+      "after_c_sha256": "3c48c980d427f684bca725f48e88be9c438dbed51e4754733d38bda86634c411",
+      "function_fingerprint": "e6dda92064c12eab0803aee6e4f7c5acea6549685d75c39864dfa0511b05500a",
+      "local_variables": 2,
+      "bit_count_named": true
+    }
+  ],
+  "comparisons": [
+    {
+      "kind": "software8",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "09943ff15e33d72840a8eab76a8acaefd992649995500b731ad4ff515a619b0d",
+        "after_sha256": "947bc0e8d638e4e5e03bd5db8c08fe4de1c9aa550229186baf18c25e69bae199"
+      },
+      "identities": {
+        "development_profiles": 8,
+        "development_identical_objects": 8,
+        "development_identical_c": 2
+      },
+      "counts": {
+        "native": 260,
+        "generated_O0": 780,
+        "generated_O2": 780,
+        "stage_comparisons": 42900
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "not_run": 4,
+        "passed": 4
+      }
+    },
+    {
+      "kind": "population8",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "f8d60ac6685b7d335dec5c6d0c4f77380fea41c6832149fbfbc3328895adcec6",
+        "after_sha256": "2f76c56c5ff69765adf92667d8cfcdc7ca27e726a80ffbeadda78c313cf30d4f"
+      },
+      "identities": {
+        "development_profiles": 8,
+        "development_identical_objects": 8,
+        "development_identical_c": 4
+      },
+      "counts": {
+        "native": 520,
+        "generated_O0": 1560,
+        "generated_O2": 1560,
+        "stage_comparisons": 85800
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "passed": 8
+      }
+    },
+    {
+      "kind": "sse4",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "48cc6df058802404bf4e5923c7970ae8e88dc374d930f6962dbd2f2d009fddab",
+        "after_sha256": "591f476a0509f2c29433e9319e271df9f9fdb15c7f56105b559775a80ff83235"
+      },
+      "identities": {
+        "development_profiles": 4,
+        "development_identical_objects": 4,
+        "development_identical_c": 4
+      },
+      "counts": {
+        "native": 68,
+        "generated_O0": 204,
+        "generated_O2": 204,
+        "stage_comparisons": 9180
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "inconclusive": 1,
+        "passed": 3
+      }
+    },
+    {
+      "kind": "bits6",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "54e91e4debf3f67cf6d85e291f95c0c48a58e2949b1994e7ccfcc0e0eaf43ef6",
+        "after_sha256": "642047e104f2f394274bf3528dce19bdc73fde33b24536ea7a24543d79e7d28d"
+      },
+      "identities": {
+        "development_profiles": 6,
+        "development_identical_objects": 6,
+        "development_identical_c": 6
+      },
+      "counts": {
+        "native": 390,
+        "generated_O0": 1170,
+        "generated_O2": 1170,
+        "stage_comparisons": 64350
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "passed": 6
+      }
+    },
+    {
+      "kind": "pair2",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "40870bbb92906f83aede14751c1cf93e4d4580bb66f4c168e39bbfb822274bc8",
+        "after_sha256": "be2827c716ca454da74d9cfd8e8d42617ee6318090d57b9ddb55841b295a0cae"
+      },
+      "identities": {
+        "development_profiles": 2,
+        "development_identical_objects": 2,
+        "development_identical_c": 2
+      },
+      "counts": {
+        "native": 130,
+        "generated_O0": 390,
+        "generated_O2": 390,
+        "stage_comparisons": 15600
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "passed": 2
+      }
+    },
+    {
+      "kind": "pair2",
+      "mode": "selected",
+      "reports": {
+        "before_sha256": "ee690f49ca4546bf8c107a0f8bed26d678f3a0d2324ccfeccd70fb4ae837ff26",
+        "after_sha256": "96e8edc1e8f9293a1f10f72f676cef41023440b9b642320f283d7219a53a2829"
+      },
+      "identities": {
+        "development_profiles": 2,
+        "development_identical_objects": 2,
+        "development_identical_c": 2
+      },
+      "counts": {
+        "native": 130,
+        "generated_O0": 390,
+        "generated_O2": 390,
+        "stage_comparisons": 15600
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "passed": 2
+      }
+    },
+    {
+      "kind": "nested2",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "5ceb8635af766b5335c0237291d876c11801a92d8e3d78b39bc1b125ca8a8548",
+        "after_sha256": "138ea576dbba7704c9f874f4e5f00515d317a2293b3fea23f3e67f3c7b88f01c"
+      },
+      "identities": {
+        "development_profiles": 2,
+        "development_identical_objects": 2,
+        "development_identical_c": 2
+      },
+      "counts": {
+        "native": 130,
+        "generated_O0": 390,
+        "generated_O2": 390,
+        "stage_comparisons": 15600
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "passed": 2
+      }
+    },
+    {
+      "kind": "nested2",
+      "mode": "selected",
+      "reports": {
+        "before_sha256": "381492fa85a47909255061f2c74e3f9d9e18dc9bae7a81aadf21647a8f3e3902",
+        "after_sha256": "1cfbbdcb37c199581482d87eb4baa9c3e3ee92e7b4f80d17fb7ff0a7562656e6"
+      },
+      "identities": {
+        "development_profiles": 2,
+        "development_identical_objects": 2,
+        "development_identical_c": 2
+      },
+      "counts": {
+        "native": 130,
+        "generated_O0": 390,
+        "generated_O2": 390,
+        "stage_comparisons": 15600
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "passed": 2
+      }
+    },
+    {
+      "kind": "fresh32",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "4184648ba1a342ea870c20de60e3e9819635b92535cd72853b2af29618a2ed5c",
+        "after_sha256": "8f0d7d0fbf3bad3aa663f40e4cc935e19ba92757e48a1f8ea4a49bae4372aba9"
+      },
+      "identities": {
+        "development_profiles": 24,
+        "development_identical_objects": 24,
+        "development_identical_c": 24,
+        "holdout_profiles": 8,
+        "holdout_identical_objects": 8,
+        "holdout_identical_c": 8
+      },
+      "counts": {
+        "native": 544,
+        "generated_O0": 1632,
+        "generated_O2": 1632,
+        "stage_comparisons": 58140
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "passed": 32
+      }
+    },
+    {
+      "kind": "fresh32",
+      "mode": "selected",
+      "reports": {
+        "before_sha256": "3a5412e5a02105b2909f7ed6f62d9682ed5a4dd2ca4f6c7100fcbdd12d73b385",
+        "after_sha256": "d617e1b39a78a6297e9b349d1e1df18edce333e1f72d716a5ef95423662b9e94"
+      },
+      "identities": {
+        "development_profiles": 24,
+        "development_identical_objects": 24,
+        "development_identical_c": 24,
+        "holdout_profiles": 8,
+        "holdout_identical_objects": 8,
+        "holdout_identical_c": 8
+      },
+      "counts": {
+        "native": 544,
+        "generated_O0": 1632,
+        "generated_O2": 1632,
+        "stage_comparisons": 58140
+      },
+      "regressions": 0,
+      "architecture_after": {
+        "passed": 32
+      }
+    }
+  ],
+  "validation": {
+    "dataflow_tests": {
+      "passed": 400,
+      "failed": 0
+    },
+    "value_role_subset": {
+      "passed": 50,
+      "failed": 0,
+      "new_tests": 5
+    },
+    "clippy_all_targets": "passed with warnings denied",
+    "format": "passed"
+  },
+  "limits": [
+    "These are inferred use names, distinct from original source variable names and types.",
+    "O0 count groups can reload stack bytes after a potentially aliased write. Naming follows the complete final storage lifetime; memory recovery remains separate.",
+    "Existing GCC software-count4 unsupported cases and C builtin/helper value-model gaps are retained.",
+    "Raw clang dump hashes include spelling changes and are evidence hashes; normalized structure and C AST metrics are the invariance gate."
+  ],
+  "local_evidence": {
+    "root": "target/checkpoints/software-population-v1",
+    "comparison_sha256": "98442d91508283e9f7a276c8f2a7ee616d7f14fe205024b94cdb59fdd5c87834",
+    "tools_sha256": "ef2561c3f38d34481f479d647cd197458ca91f80ca70ee1d2a782c704470e0f4",
+    "review_c": "target/checkpoints/software-population-v1/name-review",
+    "cold_archive_policy": "Per-file SHA verification before raw report removal."
+  }
+}
