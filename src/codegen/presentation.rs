@@ -143,7 +143,28 @@ fn visit(expression: &Expr, width: &impl Fn(Reg) -> Width) -> Value {
             possible: load_width.mask(),
             pure: false,
         },
-        Expr::Binary(op, left, right) => binary(*op, visit(left, width), visit(right, width)),
+        Expr::Binary(op, left, right) => {
+            let left = visit(left, width);
+            let right = visit(right, width);
+            if matches!(op, B::Eq | B::Ne) {
+                for (difference, zero) in [(&left, &right), (&right, &left)] {
+                    if zero.number() == Some(0)
+                        && let Some((projection, a, b)) =
+                            projected_difference(&difference.expression)
+                    {
+                        // Equality of a low-word difference is equality of the
+                        // projected operands. Each operand still executes once
+                        // and in order, including checked reads and lazy arms.
+                        return binary(
+                            *op,
+                            projection.apply(visit(a, width)),
+                            projection.apply(visit(b, width)),
+                        );
+                    }
+                }
+            }
+            binary(*op, left, right)
+        }
         Expr::Select {
             condition,
             taken,
@@ -176,6 +197,53 @@ fn visit(expression: &Expr, width: &impl Fn(Reg) -> Width) -> Value {
             }
         }
     }
+}
+
+#[derive(Clone, Copy)]
+enum Projection {
+    Mask(u64),
+    Extract(Width),
+}
+
+impl Projection {
+    fn apply(self, value: Value) -> Value {
+        match self {
+            Self::Mask(mask) => binary(B::And, value, Value::constant(mask)),
+            Self::Extract(width) if value.possible & !width.mask() == 0 => value,
+            Self::Extract(width) => Value {
+                expression: Expr::unary(UnaryOp::Extract { start: 0, width }, value.expression),
+                possible: value.possible & width.mask(),
+                pure: value.pure,
+            },
+        }
+    }
+}
+
+fn projected_difference(expression: &Expr) -> Option<(Projection, &Expr, &Expr)> {
+    let (projection, difference) = match expression {
+        Expr::Unary(UnaryOp::Extract { start: 0, width }, difference) => {
+            (Projection::Extract(*width), &**difference)
+        }
+        Expr::Binary(B::And, a, b) => {
+            let (mask, difference) = match (&**a, &**b) {
+                (Expr::Const(mask), difference) | (difference, Expr::Const(mask)) => {
+                    (*mask, difference)
+                }
+                _ => return None,
+            };
+            // Subtraction modulo 2^k has a zero residue iff the operand
+            // residues agree. A mask with holes does not have this property.
+            if mask == 0 || mask & mask.wrapping_add(1) != 0 {
+                return None;
+            }
+            (Projection::Mask(mask), difference)
+        }
+        _ => return None,
+    };
+    let Expr::Binary(B::Sub, a, b) = difference else {
+        return None;
+    };
+    Some((projection, a, b))
 }
 
 fn binary(op: B, left: Value, right: Value) -> Value {
@@ -290,6 +358,17 @@ fn binary(op: B, left: Value, right: Value) -> Value {
         _ => {}
     }
     let expression = Expr::binary(op, left.expression, right.expression);
+    // Width normalization exposes flag combinations such as LT | EQ. Fold
+    // these before dependency collection and allocation, using the same pure
+    // boolean identities as executable-IR simplification.
+    let expression = if pure
+        && (matches!(op, B::Eq | B::Ne | B::Ult | B::Ule)
+            || matches!(op, B::Or | B::Xor) && possible <= 1)
+    {
+        crate::transform::simplify::simplify(&expression)
+    } else {
+        expression
+    };
     // The certificate covers this raw pure tree, independently of storage
     // widths. A numeric remainder bound needs its complete low-bit hull:
     // values <= 9 can contain bits 0..3, rather than only the bits in 9.

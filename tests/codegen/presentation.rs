@@ -5,6 +5,9 @@ use nirvana::ir::{
 };
 use nirvana::presentation::normalize;
 
+#[path = "presentation/word_comparisons.rs"]
+mod word_comparisons;
+
 use crate::support::ir::c;
 use crate::support::ir::r;
 fn b(op: B, left: Expr, right: Expr) -> Expr {
