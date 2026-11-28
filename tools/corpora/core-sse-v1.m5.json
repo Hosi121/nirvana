@@ -1,0 +1,1254 @@
+{
+  "schema": "nirvana-core-sse-m5-v1",
+  "milestone": "M5",
+  "goal": "Generate ordinary executable IR and readable C for the unchanged GCC O2 BST object.",
+  "baseline": {
+    "baseline_revision": "a64155f308f7a5ae94b41fa92b3186fb565899d0",
+    "decompiler_version": "nirvana 0.1.0 git=c0123040c50f27071914fd5aed917ff9e15ef876 source_dirty=false",
+    "source_sha256": "3b5cbf52696c1f6671516ba79194ab6541d027a0f9874a0868a1dbaa391379a0",
+    "compiler_version": "cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+    "inputs": {
+      "O0": {
+        "compile": [
+          "cc",
+          "-std=c11",
+          "-Wall",
+          "-Wextra",
+          "-Werror",
+          "-pedantic",
+          "-fno-lto",
+          "-fno-stack-protector",
+          "-O0",
+          "-DFIXTURE_ENTRY=fixture",
+          "-c",
+          "tests/fixtures/algorithms/bst-lookup.c",
+          "-o",
+          "/home/hosi/nirvana/target/runs/run-vefeclts/out/O0.o"
+        ],
+        "sha256": "39877753cba32d5bd68871dce00f0c34ffc59fddc227903b539171d46a63442c",
+        "bytes": 1816,
+        "decompile_returncode": 0,
+        "decompile_stderr": ""
+      },
+      "O2": {
+        "compile": [
+          "cc",
+          "-std=c11",
+          "-Wall",
+          "-Wextra",
+          "-Werror",
+          "-pedantic",
+          "-fno-lto",
+          "-fno-stack-protector",
+          "-O2",
+          "-DFIXTURE_ENTRY=fixture",
+          "-c",
+          "tests/fixtures/algorithms/bst-lookup.c",
+          "-o",
+          "/home/hosi/nirvana/target/runs/run-vefeclts/out/O2.o"
+        ],
+        "sha256": "d0ea076e475032eecbbdca30c5e8ab85aac945ed37e1d5eddf63ff3d1f3ad37c",
+        "bytes": 1528,
+        "decompile_returncode": 1,
+        "decompile_stderr": "x86 decode at 0x22: unsupported opcode 0f 6e\n"
+      }
+    },
+    "algorithm_baseline": {
+      "supported": 9,
+      "requested": 10,
+      "native_cases": 850,
+      "ir_cases": 767,
+      "generated_c_digest_cases": 3068,
+      "log_sha256": "c1bad8c3f963ab492249186a8ef3b508db141529811a2cdd3165d88ba6ea2e2f"
+    }
+  },
+  "implementation_revision": "7cfde892b014bb8e86c394d0a45ee8593bd550d8",
+  "git_trees": {
+    "src": "01e050891b9b77b98b1d8f2151ecb91c0b8000bb",
+    "tests": "e0e417ad0b47ed8572c8ba989ef66730eaec00ea",
+    "examples": "e9b00c750f26d4a585f48dc7ccc0d3dc851dc496",
+    "tools": "062e46b715e5b8df28c001ea3a190db228ea79dc"
+  },
+  "tools": {
+    "decompiler": {
+      "version": "nirvana 0.1.0 git=7cfde892b014bb8e86c394d0a45ee8593bd550d8 source_dirty=false",
+      "sha256": "9bbf85ed5d7ab103ae9fa12d4812c125a46e3a98d4593fad510f083474867c97"
+    },
+    "candidate_revision": "7cfde892b014bb8e86c394d0a45ee8593bd550d8",
+    "pair2_default": {
+      "version": "nirvana 0.1.0 git=7cfde892b014bb8e86c394d0a45ee8593bd550d8 source_dirty=false",
+      "sha256": "5014606bbe6d11f56765af63bf5f515d2143767c72413e5165b61639c8b6de0f"
+    },
+    "pair2_selected": {
+      "version": "nirvana 0.1.0 git=7cfde892b014bb8e86c394d0a45ee8593bd550d8 source_dirty=false",
+      "sha256": "5014606bbe6d11f56765af63bf5f515d2143767c72413e5165b61639c8b6de0f"
+    },
+    "nested2_default": {
+      "version": "nirvana 0.1.0 git=7cfde892b014bb8e86c394d0a45ee8593bd550d8 source_dirty=false",
+      "sha256": "5014606bbe6d11f56765af63bf5f515d2143767c72413e5165b61639c8b6de0f"
+    },
+    "nested2_selected": {
+      "version": "nirvana 0.1.0 git=7cfde892b014bb8e86c394d0a45ee8593bd550d8 source_dirty=false",
+      "sha256": "5014606bbe6d11f56765af63bf5f515d2143767c72413e5165b61639c8b6de0f"
+    },
+    "fresh32_default": {
+      "version": "nirvana 0.1.0 git=7cfde892b014bb8e86c394d0a45ee8593bd550d8 source_dirty=false",
+      "sha256": "5014606bbe6d11f56765af63bf5f515d2143767c72413e5165b61639c8b6de0f"
+    },
+    "fresh32_selected": {
+      "version": "nirvana 0.1.0 git=7cfde892b014bb8e86c394d0a45ee8593bd550d8 source_dirty=false",
+      "sha256": "5014606bbe6d11f56765af63bf5f515d2143767c72413e5165b61639c8b6de0f"
+    }
+  },
+  "implementation": [
+    "Keep scalar-only functions at 32 registers; use 80 only when reachable legacy SSE requires XMM values.",
+    "Retain the original PC, instruction size and one-step budget; check the complete span and alignment before any vector assignment.",
+    "Carry CheckMemory as an ordered faulting effect through executable IR, Middle IR and C.",
+    "Use the SysV entry stack alignment for the newly supported vector profile; existing scalar corpus initial states remain unchanged."
+  ],
+  "results": {
+    "algorithm_corpus": {
+      "requested": 10,
+      "before_supported": 9,
+      "after_supported": 10,
+      "native_cases": 850,
+      "before_ir_cases": 767,
+      "ir_cases": 850,
+      "before_generated_c_ram_digest_cases": 3068,
+      "generated_c_ram_digest_cases": 3400
+    },
+    "same_objects": {
+      "O0": {
+        "returncode": 0,
+        "stderr": "",
+        "c_bytes": 9598,
+        "c_sha256": "60e0a74e8c8f18f61596563aa9963e4d2d7f05bf65266250b1fbcf6cb400a963",
+        "object_sha256": "39877753cba32d5bd68871dce00f0c34ffc59fddc227903b539171d46a63442c",
+        "same_c_as_before": true
+      },
+      "O2": {
+        "returncode": 0,
+        "stderr": "",
+        "c_bytes": 7284,
+        "c_sha256": "b9f99433a09ac72b481353d51fd0185f32913fbde53bbbafe1867759dcadf778",
+        "object_sha256": "d0ea076e475032eecbbdca30c5e8ab85aac945ed37e1d5eddf63ff3d1f3ad37c"
+      }
+    },
+    "cli_zero_input": {
+      "returncode": 0,
+      "stdout": "1 1 0 3 884\n",
+      "stderr": ""
+    },
+    "fixed36_both_policies": {
+      "pair2": {
+        "default": {
+          "comparison": {
+            "schema": "nirvana-structure-comparison-v2",
+            "metric": "nirvana-control-topology-v1",
+            "before": {
+              "evaluation_revision": "c0123040c50f27071914fd5aed917ff9e15ef876",
+              "evaluation_dirty": false,
+              "binary_build": {
+                "model": "nirvana-rust-target-build-v1",
+                "package_version": "0.1.0",
+                "source_revision": "c0123040c50f27071914fd5aed917ff9e15ef876",
+                "source_dirty": false
+              },
+              "decompiler_sha256": "6b8d89228c6177fd1f0b1348d1b09349aa8357343e0babdf9475276a1db52168",
+              "report_sha256": "234509b3e822c1c7376e0c5e0ea4801e3a5573f9eaa196e9346d39406d59d434"
+            },
+            "after": {
+              "evaluation_revision": "7cfde892b014bb8e86c394d0a45ee8593bd550d8",
+              "evaluation_dirty": false,
+              "binary_build": {
+                "model": "nirvana-rust-target-build-v1",
+                "package_version": "0.1.0",
+                "source_revision": "7cfde892b014bb8e86c394d0a45ee8593bd550d8",
+                "source_dirty": false
+              },
+              "decompiler_sha256": "9bbf85ed5d7ab103ae9fa12d4812c125a46e3a98d4593fad510f083474867c97",
+              "report_sha256": "4c8c5ebae46c7a65f0a329ee860a52ba0726ccc27e7d6d0420157339e0386418"
+            },
+            "requested": 2,
+            "structure": {
+              "equal": 2
+            },
+            "structure_regressions": 0,
+            "structure_distance_regressions": 0,
+            "candidate_semantics": {
+              "passed": 2
+            },
+            "architecture_regressions": 0,
+            "analysis_regressions": 0,
+            "c_footprint_regressions": 0,
+            "state_memory_regressions": 0,
+            "state_value_regressions": 0,
+            "state_value_counterexamples": 0,
+            "candidate_state_values": {
+              "unsupported": 1,
+              "unknown": 1
+            },
+            "candidate_architecture": {
+              "passed": 2
+            },
+            "candidate_execution": {
+              "low_middle": {
+                "passed": 2
+              },
+              "middle_predicates": {
+                "not_applied": 2
+              },
+              "middle_memory": {
+                "not_applied": 2
+              },
+              "middle_saved": {
+                "not_applied": 2
+              },
+              "selected_semantic": {
+                "not_applied": 2
+              },
+              "selected_load_consumer": {
+                "passed": 2
+              }
+            },
+            "candidate_analysis": {
+              "memory_ssa_graph": {
+                "passed": 2
+              },
+              "memory_ssa_queries": {
+                "passed": 2
+              },
+              "memory_addresses": {
+                "passed": 2
+              },
+              "unsigned_bounds": {
+                "passed": 2
+              },
+              "storage_widths": {
+                "passed": 2
+              },
+              "selected_storage": {
+                "passed": 2
+              },
+              "selected_signed_storage": {
+                "passed": 2
+              }
+            },
+            "candidate_semantic_state_pairs": {
+              "not_applied": 2
+            },
+            "semantic_regressions": 0,
+            "loop_recovery_regressions": 0,
+            "candidate_loop_recovery": {
+              "not_run": 2
+            },
+            "candidate_loop_entry_invariants": {
+              "not_run": 2
+            },
+            "resources": "See per-command samples; timing comparisons need controlled repeated runs."
+          },
+          "identities": {
+            "development_profiles": 2,
+            "development_identical_c": 2
+          },
+          "counts": {
+            "native": 130,
+            "generated_O0": 390,
+            "generated_O2": 390,
+            "stage_comparisons": 15600
+          },
+          "reports": {
+            "before_sha256": "234509b3e822c1c7376e0c5e0ea4801e3a5573f9eaa196e9346d39406d59d434",
+            "after_sha256": "4c8c5ebae46c7a65f0a329ee860a52ba0726ccc27e7d6d0420157339e0386418"
+          }
+        },
+        "selected": {
+          "comparison": {
+            "schema": "nirvana-structure-comparison-v2",
+            "metric": "nirvana-control-topology-v1",
+            "before": {
+              "evaluation_revision": "c0123040c50f27071914fd5aed917ff9e15ef876",
+              "evaluation_dirty": false,
+              "binary_build": {
+                "model": "nirvana-rust-target-build-v1",
+                "package_version": "0.1.0",
+                "source_revision": "c0123040c50f27071914fd5aed917ff9e15ef876",
+                "source_dirty": false
+              },
+              "decompiler_sha256": "6b8d89228c6177fd1f0b1348d1b09349aa8357343e0babdf9475276a1db52168",
+              "report_sha256": "3f0ea75b57562a1f9ad25a6bdcddc64b288ccc95f68f6b2a69d1dd7c640d3947"
+            },
+            "after": {
+              "evaluation_revision": "7cfde892b014bb8e86c394d0a45ee8593bd550d8",
+              "evaluation_dirty": false,
+              "binary_build": {
+                "model": "nirvana-rust-target-build-v1",
+                "package_version": "0.1.0",
+                "source_revision": "7cfde892b014bb8e86c394d0a45ee8593bd550d8",
+                "source_dirty": false
+              },
+              "decompiler_sha256": "9bbf85ed5d7ab103ae9fa12d4812c125a46e3a98d4593fad510f083474867c97",
+              "report_sha256": "e60baacc97af38598b17776e14e7da998f99bef83ebba4476bdd3c428a0b1e14"
+            },
+            "requested": 2,
+            "structure": {
+              "equal": 2
+            },
+            "structure_regressions": 0,
+            "structure_distance_regressions": 0,
+            "candidate_semantics": {
+              "passed": 2
+            },
+            "architecture_regressions": 0,
+            "analysis_regressions": 0,
+            "c_footprint_regressions": 0,
+            "state_memory_regressions": 0,
+            "state_value_regressions": 0,
+            "state_value_counterexamples": 0,
+            "candidate_state_values": {
+              "unsupported": 2
+            },
+            "candidate_architecture": {
+              "passed": 2
+            },
+            "candidate_execution": {
+              "low_middle": {
+                "passed": 2
+              },
+              "middle_predicates": {
+                "not_applied": 2
+              },
+              "middle_memory": {
+                "not_applied": 2
+              },
+              "middle_saved": {
+                "not_applied": 2
+              },
+              "selected_semantic": {
+                "not_applied": 2
+              },
+              "selected_load_consumer": {
+                "passed": 2
+              }
+            },
+            "candidate_analysis": {
+              "memory_ssa_graph": {
+                "passed": 2
+              },
+              "memory_ssa_queries": {
+                "passed": 2
+              },
+              "memory_addresses": {
+                "passed": 2
+              },
+              "unsigned_bounds": {
+                "passed": 2
+              },
+              "storage_widths": {
+                "passed": 2
+              },
+              "selected_storage": {
+                "passed": 2
+              },
+              "selected_signed_storage": {
+                "passed": 2
+              }
+            },
+            "candidate_semantic_state_pairs": {
+              "not_applied": 2
+            },
+            "semantic_regressions": 0,
+            "loop_recovery_regressions": 0,
+            "candidate_loop_recovery": {
+              "not_applied": 1,
+              "passed": 1
+            },
+            "candidate_loop_entry_invariants": {
+              "not_attempted": 1,
+              "not_applicable": 1
+            },
+            "resources": "See per-command samples; timing comparisons need controlled repeated runs."
+          },
+          "identities": {
+            "development_profiles": 2,
+            "development_identical_c": 2
+          },
+          "counts": {
+            "native": 130,
+            "generated_O0": 390,
+            "generated_O2": 390,
+            "stage_comparisons": 15600
+          },
+          "reports": {
+            "before_sha256": "3f0ea75b57562a1f9ad25a6bdcddc64b288ccc95f68f6b2a69d1dd7c640d3947",
+            "after_sha256": "e60baacc97af38598b17776e14e7da998f99bef83ebba4476bdd3c428a0b1e14"
+          }
+        }
+      },
+      "nested2": {
+        "default": {
+          "comparison": {
+            "schema": "nirvana-structure-comparison-v2",
+            "metric": "nirvana-control-topology-v1",
+            "before": {
+              "evaluation_revision": "c0123040c50f27071914fd5aed917ff9e15ef876",
+              "evaluation_dirty": false,
+              "binary_build": {
+                "model": "nirvana-rust-target-build-v1",
+                "package_version": "0.1.0",
+                "source_revision": "c0123040c50f27071914fd5aed917ff9e15ef876",
+                "source_dirty": false
+              },
+              "decompiler_sha256": "6b8d89228c6177fd1f0b1348d1b09349aa8357343e0babdf9475276a1db52168",
+              "report_sha256": "5bb55b6dd3e5792c8a4a5207a0a3e32943400e64ba85e4da0a3f319a21e8ac88"
+            },
+            "after": {
+              "evaluation_revision": "7cfde892b014bb8e86c394d0a45ee8593bd550d8",
+              "evaluation_dirty": false,
+              "binary_build": {
+                "model": "nirvana-rust-target-build-v1",
+                "package_version": "0.1.0",
+                "source_revision": "7cfde892b014bb8e86c394d0a45ee8593bd550d8",
+                "source_dirty": false
+              },
+              "decompiler_sha256": "9bbf85ed5d7ab103ae9fa12d4812c125a46e3a98d4593fad510f083474867c97",
+              "report_sha256": "b972b9f769c35a941556e3785d375a07da53fb99ecb0b8989dcf05ec7edf0c17"
+            },
+            "requested": 2,
+            "structure": {
+              "equal": 2
+            },
+            "structure_regressions": 0,
+            "structure_distance_regressions": 0,
+            "candidate_semantics": {
+              "passed": 2
+            },
+            "architecture_regressions": 0,
+            "analysis_regressions": 0,
+            "c_footprint_regressions": 0,
+            "state_memory_regressions": 0,
+            "state_value_regressions": 0,
+            "state_value_counterexamples": 0,
+            "candidate_state_values": {
+              "unknown": 1,
+              "unsupported": 1
+            },
+            "candidate_architecture": {
+              "passed": 2
+            },
+            "candidate_execution": {
+              "low_middle": {
+                "passed": 2
+              },
+              "middle_predicates": {
+                "not_applied": 2
+              },
+              "middle_memory": {
+                "not_applied": 2
+              },
+              "middle_saved": {
+                "not_applied": 2
+              },
+              "selected_semantic": {
+                "not_applied": 2
+              },
+              "selected_load_consumer": {
+                "passed": 2
+              }
+            },
+            "candidate_analysis": {
+              "memory_ssa_graph": {
+                "passed": 2
+              },
+              "memory_ssa_queries": {
+                "passed": 2
+              },
+              "memory_addresses": {
+                "passed": 2
+              },
+              "unsigned_bounds": {
+                "passed": 2
+              },
+              "storage_widths": {
+                "passed": 2
+              },
+              "selected_storage": {
+                "passed": 2
+              },
+              "selected_signed_storage": {
+                "passed": 2
+              }
+            },
+            "candidate_semantic_state_pairs": {
+              "not_applied": 2
+            },
+            "semantic_regressions": 0,
+            "loop_recovery_regressions": 0,
+            "candidate_loop_recovery": {
+              "not_run": 2
+            },
+            "candidate_loop_entry_invariants": {
+              "not_run": 2
+            },
+            "resources": "See per-command samples; timing comparisons need controlled repeated runs."
+          },
+          "identities": {
+            "development_profiles": 2,
+            "development_identical_c": 2
+          },
+          "counts": {
+            "native": 130,
+            "generated_O0": 390,
+            "generated_O2": 390,
+            "stage_comparisons": 15600
+          },
+          "reports": {
+            "before_sha256": "5bb55b6dd3e5792c8a4a5207a0a3e32943400e64ba85e4da0a3f319a21e8ac88",
+            "after_sha256": "b972b9f769c35a941556e3785d375a07da53fb99ecb0b8989dcf05ec7edf0c17"
+          }
+        },
+        "selected": {
+          "comparison": {
+            "schema": "nirvana-structure-comparison-v2",
+            "metric": "nirvana-control-topology-v1",
+            "before": {
+              "evaluation_revision": "c0123040c50f27071914fd5aed917ff9e15ef876",
+              "evaluation_dirty": false,
+              "binary_build": {
+                "model": "nirvana-rust-target-build-v1",
+                "package_version": "0.1.0",
+                "source_revision": "c0123040c50f27071914fd5aed917ff9e15ef876",
+                "source_dirty": false
+              },
+              "decompiler_sha256": "6b8d89228c6177fd1f0b1348d1b09349aa8357343e0babdf9475276a1db52168",
+              "report_sha256": "f0f92a7df1a72654cd7ac199a3d198acd878a5207edc6ece425a1b5c7a583cfc"
+            },
+            "after": {
+              "evaluation_revision": "7cfde892b014bb8e86c394d0a45ee8593bd550d8",
+              "evaluation_dirty": false,
+              "binary_build": {
+                "model": "nirvana-rust-target-build-v1",
+                "package_version": "0.1.0",
+                "source_revision": "7cfde892b014bb8e86c394d0a45ee8593bd550d8",
+                "source_dirty": false
+              },
+              "decompiler_sha256": "9bbf85ed5d7ab103ae9fa12d4812c125a46e3a98d4593fad510f083474867c97",
+              "report_sha256": "0849232001554b73a56c190f31769c82014d48adf3f430f30534ed72acd77b86"
+            },
+            "requested": 2,
+            "structure": {
+              "equal": 2
+            },
+            "structure_regressions": 0,
+            "structure_distance_regressions": 0,
+            "candidate_semantics": {
+              "passed": 2
+            },
+            "architecture_regressions": 0,
+            "analysis_regressions": 0,
+            "c_footprint_regressions": 0,
+            "state_memory_regressions": 0,
+            "state_value_regressions": 0,
+            "state_value_counterexamples": 0,
+            "candidate_state_values": {
+              "unknown": 1,
+              "unsupported": 1
+            },
+            "candidate_architecture": {
+              "passed": 2
+            },
+            "candidate_execution": {
+              "low_middle": {
+                "passed": 2
+              },
+              "middle_predicates": {
+                "not_applied": 2
+              },
+              "middle_memory": {
+                "not_applied": 2
+              },
+              "middle_saved": {
+                "not_applied": 2
+              },
+              "selected_semantic": {
+                "not_applied": 2
+              },
+              "selected_load_consumer": {
+                "passed": 2
+              }
+            },
+            "candidate_analysis": {
+              "memory_ssa_graph": {
+                "passed": 2
+              },
+              "memory_ssa_queries": {
+                "passed": 2
+              },
+              "memory_addresses": {
+                "passed": 2
+              },
+              "unsigned_bounds": {
+                "passed": 2
+              },
+              "storage_widths": {
+                "passed": 2
+              },
+              "selected_storage": {
+                "passed": 2
+              },
+              "selected_signed_storage": {
+                "passed": 2
+              }
+            },
+            "candidate_semantic_state_pairs": {
+              "not_applied": 2
+            },
+            "semantic_regressions": 0,
+            "loop_recovery_regressions": 0,
+            "candidate_loop_recovery": {
+              "not_applied": 1,
+              "passed": 1
+            },
+            "candidate_loop_entry_invariants": {
+              "not_attempted": 1,
+              "used_in_ir": 1
+            },
+            "resources": "See per-command samples; timing comparisons need controlled repeated runs."
+          },
+          "identities": {
+            "development_profiles": 2,
+            "development_identical_c": 2
+          },
+          "counts": {
+            "native": 130,
+            "generated_O0": 390,
+            "generated_O2": 390,
+            "stage_comparisons": 15600
+          },
+          "reports": {
+            "before_sha256": "f0f92a7df1a72654cd7ac199a3d198acd878a5207edc6ece425a1b5c7a583cfc",
+            "after_sha256": "0849232001554b73a56c190f31769c82014d48adf3f430f30534ed72acd77b86"
+          }
+        }
+      },
+      "fresh32": {
+        "default": {
+          "comparison": {
+            "schema": "nirvana-structure-comparison-v2",
+            "metric": "nirvana-control-topology-v1",
+            "before": {
+              "evaluation_revision": "c0123040c50f27071914fd5aed917ff9e15ef876",
+              "evaluation_dirty": false,
+              "binary_build": {
+                "model": "nirvana-rust-target-build-v1",
+                "package_version": "0.1.0",
+                "source_revision": "c0123040c50f27071914fd5aed917ff9e15ef876",
+                "source_dirty": false
+              },
+              "decompiler_sha256": "6b8d89228c6177fd1f0b1348d1b09349aa8357343e0babdf9475276a1db52168",
+              "report_sha256": "c6c9db6b645e79f0e1dbf343ab2999393375d0c8b4fa2784565c8a13de71e394"
+            },
+            "after": {
+              "evaluation_revision": "7cfde892b014bb8e86c394d0a45ee8593bd550d8",
+              "evaluation_dirty": false,
+              "binary_build": {
+                "model": "nirvana-rust-target-build-v1",
+                "package_version": "0.1.0",
+                "source_revision": "7cfde892b014bb8e86c394d0a45ee8593bd550d8",
+                "source_dirty": false
+              },
+              "decompiler_sha256": "9bbf85ed5d7ab103ae9fa12d4812c125a46e3a98d4593fad510f083474867c97",
+              "report_sha256": "3cc987fdc1c80647a90f10e1279b54177c1c6143c0d030210dab13ea86c6fbf7"
+            },
+            "requested": 32,
+            "structure": {
+              "equal": 32
+            },
+            "structure_regressions": 0,
+            "structure_distance_regressions": 0,
+            "candidate_semantics": {
+              "passed": 32
+            },
+            "architecture_regressions": 0,
+            "analysis_regressions": 0,
+            "c_footprint_regressions": 0,
+            "state_memory_regressions": 0,
+            "state_value_regressions": 0,
+            "state_value_counterexamples": 0,
+            "candidate_state_values": {
+              "equivalent_under_model": 17,
+              "unsupported": 11,
+              "unknown": 4
+            },
+            "candidate_architecture": {
+              "passed": 32
+            },
+            "candidate_execution": {
+              "low_middle": {
+                "passed": 32
+              },
+              "middle_predicates": {
+                "not_applied": 31,
+                "passed": 1
+              },
+              "middle_memory": {
+                "not_applied": 32
+              },
+              "middle_saved": {
+                "not_applied": 32
+              },
+              "selected_semantic": {
+                "not_applied": 32
+              },
+              "selected_load_consumer": {
+                "not_applied": 8,
+                "passed": 24
+              }
+            },
+            "candidate_analysis": {
+              "memory_ssa_graph": {
+                "passed": 32
+              },
+              "memory_ssa_queries": {
+                "passed": 32
+              },
+              "memory_addresses": {
+                "passed": 32
+              },
+              "unsigned_bounds": {
+                "passed": 32
+              },
+              "storage_widths": {
+                "passed": 32
+              },
+              "selected_storage": {
+                "passed": 32
+              },
+              "selected_signed_storage": {
+                "passed": 32
+              }
+            },
+            "candidate_semantic_state_pairs": {
+              "not_applied": 32
+            },
+            "semantic_regressions": 0,
+            "loop_recovery_regressions": 0,
+            "candidate_loop_recovery": {
+              "not_run": 32
+            },
+            "candidate_loop_entry_invariants": {
+              "not_run": 32
+            },
+            "resources": "See per-command samples; timing comparisons need controlled repeated runs."
+          },
+          "identities": {
+            "development_profiles": 24,
+            "development_identical_c": 24,
+            "holdout_profiles": 8,
+            "holdout_identical_c": 8
+          },
+          "counts": {
+            "native": 544,
+            "generated_O0": 1632,
+            "generated_O2": 1632,
+            "stage_comparisons": 58140
+          },
+          "reports": {
+            "before_sha256": "c6c9db6b645e79f0e1dbf343ab2999393375d0c8b4fa2784565c8a13de71e394",
+            "after_sha256": "3cc987fdc1c80647a90f10e1279b54177c1c6143c0d030210dab13ea86c6fbf7"
+          }
+        },
+        "selected": {
+          "comparison": {
+            "schema": "nirvana-structure-comparison-v2",
+            "metric": "nirvana-control-topology-v1",
+            "before": {
+              "evaluation_revision": "c0123040c50f27071914fd5aed917ff9e15ef876",
+              "evaluation_dirty": false,
+              "binary_build": {
+                "model": "nirvana-rust-target-build-v1",
+                "package_version": "0.1.0",
+                "source_revision": "c0123040c50f27071914fd5aed917ff9e15ef876",
+                "source_dirty": false
+              },
+              "decompiler_sha256": "6b8d89228c6177fd1f0b1348d1b09349aa8357343e0babdf9475276a1db52168",
+              "report_sha256": "1018d952b950e1efb56e3aa3fadae1e9517565c9b429d57dda71cce08f505ab3"
+            },
+            "after": {
+              "evaluation_revision": "7cfde892b014bb8e86c394d0a45ee8593bd550d8",
+              "evaluation_dirty": false,
+              "binary_build": {
+                "model": "nirvana-rust-target-build-v1",
+                "package_version": "0.1.0",
+                "source_revision": "7cfde892b014bb8e86c394d0a45ee8593bd550d8",
+                "source_dirty": false
+              },
+              "decompiler_sha256": "9bbf85ed5d7ab103ae9fa12d4812c125a46e3a98d4593fad510f083474867c97",
+              "report_sha256": "477218b13b7f26f49fccc8a6c687d823c2603e3c9c30e975de5a77a0ad7969e3"
+            },
+            "requested": 32,
+            "structure": {
+              "equal": 32
+            },
+            "structure_regressions": 0,
+            "structure_distance_regressions": 0,
+            "candidate_semantics": {
+              "passed": 32
+            },
+            "architecture_regressions": 0,
+            "analysis_regressions": 0,
+            "c_footprint_regressions": 0,
+            "state_memory_regressions": 0,
+            "state_value_regressions": 0,
+            "state_value_counterexamples": 0,
+            "candidate_state_values": {
+              "equivalent_under_model": 17,
+              "unsupported": 11,
+              "unknown": 4
+            },
+            "candidate_architecture": {
+              "passed": 32
+            },
+            "candidate_execution": {
+              "low_middle": {
+                "passed": 32
+              },
+              "middle_predicates": {
+                "not_applied": 31,
+                "passed": 1
+              },
+              "middle_memory": {
+                "not_applied": 32
+              },
+              "middle_saved": {
+                "not_applied": 32
+              },
+              "selected_semantic": {
+                "not_applied": 32
+              },
+              "selected_load_consumer": {
+                "not_applied": 8,
+                "passed": 24
+              }
+            },
+            "candidate_analysis": {
+              "memory_ssa_graph": {
+                "passed": 32
+              },
+              "memory_ssa_queries": {
+                "passed": 32
+              },
+              "memory_addresses": {
+                "passed": 32
+              },
+              "unsigned_bounds": {
+                "passed": 32
+              },
+              "storage_widths": {
+                "passed": 32
+              },
+              "selected_storage": {
+                "passed": 32
+              },
+              "selected_signed_storage": {
+                "passed": 32
+              }
+            },
+            "candidate_semantic_state_pairs": {
+              "not_applied": 32
+            },
+            "semantic_regressions": 0,
+            "loop_recovery_regressions": 0,
+            "candidate_loop_recovery": {
+              "not_applied": 32
+            },
+            "candidate_loop_entry_invariants": {
+              "not_attempted": 32
+            },
+            "resources": "See per-command samples; timing comparisons need controlled repeated runs."
+          },
+          "identities": {
+            "development_profiles": 24,
+            "development_identical_c": 24,
+            "holdout_profiles": 8,
+            "holdout_identical_c": 8
+          },
+          "counts": {
+            "native": 544,
+            "generated_O0": 1632,
+            "generated_O2": 1632,
+            "stage_comparisons": 58140
+          },
+          "reports": {
+            "before_sha256": "1018d952b950e1efb56e3aa3fadae1e9517565c9b429d57dda71cce08f505ab3",
+            "after_sha256": "477218b13b7f26f49fccc8a6c687d823c2603e3c9c30e975de5a77a0ad7969e3"
+          }
+        }
+      }
+    },
+    "generated_c_footprint": {
+      "O0": {
+        "metric": "nirvana-c-ast-footprint-v1",
+        "status": "measured",
+        "function_fingerprint": "e97866c8c60df487a1837c68966126e96fed40827f39e73d683585ad5ceb9cec",
+        "ast_nodes": 3130,
+        "expression_nodes": 1060,
+        "operations": {
+          "BinaryOperator:&": 9,
+          "BinaryOperator:*": 9,
+          "BinaryOperator:+": 19,
+          "BinaryOperator:-": 22,
+          "BinaryOperator:<": 5,
+          "BinaryOperator:<<": 4,
+          "BinaryOperator:<=": 1,
+          "BinaryOperator:=": 52,
+          "BinaryOperator:==": 11,
+          "BinaryOperator:^": 3,
+          "BinaryOperator:|": 5,
+          "pre:&": 78,
+          "pre:-": 3
+        },
+        "literals": {
+          "[\"IntegerLiteral\",\"int\",\"0\"]": 17,
+          "[\"IntegerLiteral\",\"int\",\"1\"]": 12,
+          "[\"IntegerLiteral\",\"int\",\"15\"]": 1,
+          "[\"IntegerLiteral\",\"int\",\"16\"]": 6,
+          "[\"IntegerLiteral\",\"int\",\"2\"]": 10,
+          "[\"IntegerLiteral\",\"int\",\"24\"]": 4,
+          "[\"IntegerLiteral\",\"int\",\"248\"]": 4,
+          "[\"IntegerLiteral\",\"int\",\"256\"]": 7,
+          "[\"IntegerLiteral\",\"int\",\"264\"]": 4,
+          "[\"IntegerLiteral\",\"int\",\"272\"]": 1,
+          "[\"IntegerLiteral\",\"int\",\"3\"]": 13,
+          "[\"IntegerLiteral\",\"int\",\"32\"]": 1,
+          "[\"IntegerLiteral\",\"int\",\"36\"]": 1,
+          "[\"IntegerLiteral\",\"int\",\"4\"]": 23,
+          "[\"IntegerLiteral\",\"int\",\"48\"]": 1,
+          "[\"IntegerLiteral\",\"int\",\"52\"]": 1,
+          "[\"IntegerLiteral\",\"int\",\"6\"]": 4,
+          "[\"IntegerLiteral\",\"int\",\"64\"]": 1,
+          "[\"IntegerLiteral\",\"int\",\"65535\"]": 1,
+          "[\"IntegerLiteral\",\"int\",\"72\"]": 1,
+          "[\"IntegerLiteral\",\"int\",\"8\"]": 68,
+          "[\"IntegerLiteral\",\"int\",\"80\"]": 1,
+          "[\"IntegerLiteral\",\"int\",\"84\"]": 1,
+          "[\"IntegerLiteral\",\"unsigned long\",\"0\"]": 18,
+          "[\"IntegerLiteral\",\"unsigned long\",\"1\"]": 12,
+          "[\"IntegerLiteral\",\"unsigned long\",\"4294967295\"]": 7
+        },
+        "unevaluated_syntax": {
+          "BinaryOperator:*": 3,
+          "BinaryOperator:+": 5,
+          "call:nirvana_location_view": 12,
+          "call:nirvana_view_index": 12,
+          "pre:-": 9
+        },
+        "access_syntax": {
+          "MemberExpr": 8,
+          "checked_read_helper_sites": 53,
+          "checked_write_helper_sites": 25,
+          "member_read_syntax": 8
+        },
+        "calls": {
+          "nirvana_location_address": 10,
+          "nirvana_location_view": 74,
+          "nirvana_view_index": 6,
+          "nirvana_view_load": 53,
+          "nirvana_view_store": 25
+        },
+        "types": {
+          "__uint64_t": 20,
+          "const struct <anonymous>": 34,
+          "const struct nirvana_view": 321,
+          "const unsigned long": 1,
+          "int": 245,
+          "nirvana_u64_address": 8,
+          "struct <anonymous>": 2,
+          "struct nirvana_memory": 80,
+          "struct nirvana_memory *": 78,
+          "struct nirvana_view": 672,
+          "struct nirvana_view (*)(struct nirvana_view)": 86,
+          "struct nirvana_view (*)(struct nirvana_view, uint64_t, uint64_t, uint64_t)": 18,
+          "struct nirvana_view (*)(uint64_t)": 10,
+          "struct nirvana_view (struct nirvana_view)": 182,
+          "struct nirvana_view (struct nirvana_view, uint64_t, uint64_t, uint64_t)": 18,
+          "struct nirvana_view (uint64_t)": 106,
+          "uint64_t": 20,
+          "uint64_t (*)(struct nirvana_memory *, struct nirvana_view, unsigned int)": 53,
+          "uint64_t (struct nirvana_memory *, struct nirvana_view, unsigned int)": 53,
+          "uint64_t (uint64_t, uint64_t, uint64_t, uint8_t *, uint64_t, uint64_t)": 1,
+          "uint8_t *": 3,
+          "unsigned int": 182,
+          "unsigned long": 599,
+          "void": 30,
+          "void (*)(struct nirvana_memory *, struct nirvana_view, unsigned int, uint64_t)": 25,
+          "void (struct nirvana_memory *, struct nirvana_view, unsigned int, uint64_t)": 25
+        },
+        "conditions": [
+          {
+            "kind": "IfStmt",
+            "fingerprint": "5ed6285ac596a63b19c48d4669f27d002e6880b3385ae48279e1f3ae552e643a",
+            "expression_nodes": 15
+          },
+          {
+            "kind": "IfStmt",
+            "fingerprint": "22c6b1e70f05b53a6f30da12d0ba66e55af7edc4c65295b5ddca0e118d0cce4f",
+            "expression_nodes": 15
+          },
+          {
+            "kind": "IfStmt",
+            "fingerprint": "013504550fdddf547d2d34b27bbbc0bde1ed84a4a55270090a0a795be01f7576",
+            "expression_nodes": 3
+          },
+          {
+            "kind": "IfStmt",
+            "fingerprint": "22c6b1e70f05b53a6f30da12d0ba66e55af7edc4c65295b5ddca0e118d0cce4f",
+            "expression_nodes": 15
+          },
+          {
+            "kind": "IfStmt",
+            "fingerprint": "22c6b1e70f05b53a6f30da12d0ba66e55af7edc4c65295b5ddca0e118d0cce4f",
+            "expression_nodes": 15
+          },
+          {
+            "kind": "WhileStmt",
+            "fingerprint": "8db76f1cd835a9c7b62b472bb5a6dbf1d62d3f675bf0cfaec5fc843bf1128582",
+            "expression_nodes": 1
+          },
+          {
+            "kind": "IfStmt",
+            "fingerprint": "f6d24cb655bec6768f85ff5d93c779655558f5a6b6df4bdc7fadaa12f9e20e3d",
+            "expression_nodes": 3
+          },
+          {
+            "kind": "IfStmt",
+            "fingerprint": "e17101d5d125f7cffb54ae7b8f6fba13dd02a938b06e1048c8c815ea12e99fcf",
+            "expression_nodes": 15
+          },
+          {
+            "kind": "IfStmt",
+            "fingerprint": "38d55e9ccea93f736d671cb1bb67daeb8b5673de689e81a51b1ed4a8b00eff5f",
+            "expression_nodes": 3
+          },
+          {
+            "kind": "IfStmt",
+            "fingerprint": "979b3bfd039d1eeb622cf2b802dcf9ac2dbc53214bdc3efc2d4a979603c497c9",
+            "expression_nodes": 3
+          },
+          {
+            "kind": "WhileStmt",
+            "fingerprint": "8db76f1cd835a9c7b62b472bb5a6dbf1d62d3f675bf0cfaec5fc843bf1128582",
+            "expression_nodes": 1
+          },
+          {
+            "kind": "IfStmt",
+            "fingerprint": "d226b5d45a28d305f0975a7159f522d8c6e80767d3e4a310de6eb8e3c213a4f6",
+            "expression_nodes": 3
+          }
+        ],
+        "condition_kinds": {
+          "IfStmt": 10,
+          "WhileStmt": 2
+        },
+        "condition_expression_nodes": 92,
+        "max_condition_expression_nodes": 15,
+        "repeated_condition_syntax": 3,
+        "c_sha256": "60e0a74e8c8f18f61596563aa9963e4d2d7f05bf65266250b1fbcf6cb400a963"
+      },
+      "O2": {
+        "metric": "nirvana-c-ast-footprint-v1",
+        "status": "measured",
+        "function_fingerprint": "c083e51ddc165966a502f42981d1d8404a3067fc5ab819c65c03ed1228a48c98",
+        "ast_nodes": 1451,
+        "expression_nodes": 570,
+        "operations": {
+          "BinaryOperator:&": 2,
+          "BinaryOperator:*": 3,
+          "BinaryOperator:+": 27,
+          "BinaryOperator:-": 17,
+          "BinaryOperator:<": 2,
+          "BinaryOperator:<<": 1,
+          "BinaryOperator:=": 21,
+          "BinaryOperator:==": 3,
+          "BinaryOperator:^": 1,
+          "BinaryOperator:|": 1,
+          "CompoundAssignOperator:-=": 1,
+          "pre:&": 39,
+          "pre:++": 1
+        },
+        "literals": {
+          "[\"IntegerLiteral\",\"int\",\"0\"]": 17,
+          "[\"IntegerLiteral\",\"int\",\"1\"]": 8,
+          "[\"IntegerLiteral\",\"int\",\"112\"]": 2,
+          "[\"IntegerLiteral\",\"int\",\"120\"]": 1,
+          "[\"IntegerLiteral\",\"int\",\"136\"]": 1,
+          "[\"IntegerLiteral\",\"int\",\"15\"]": 1,
+          "[\"IntegerLiteral\",\"int\",\"16\"]": 14,
+          "[\"IntegerLiteral\",\"int\",\"160\"]": 1,
+          "[\"IntegerLiteral\",\"int\",\"184\"]": 1,
+          "[\"IntegerLiteral\",\"int\",\"2\"]": 10,
+          "[\"IntegerLiteral\",\"int\",\"24\"]": 3,
+          "[\"IntegerLiteral\",\"int\",\"32\"]": 1,
+          "[\"IntegerLiteral\",\"int\",\"4\"]": 2,
+          "[\"IntegerLiteral\",\"int\",\"40\"]": 2,
+          "[\"IntegerLiteral\",\"int\",\"48\"]": 1,
+          "[\"IntegerLiteral\",\"int\",\"6\"]": 2,
+          "[\"IntegerLiteral\",\"int\",\"64\"]": 2,
+          "[\"IntegerLiteral\",\"int\",\"72\"]": 1,
+          "[\"IntegerLiteral\",\"int\",\"8\"]": 49,
+          "[\"IntegerLiteral\",\"int\",\"88\"]": 2,
+          "[\"IntegerLiteral\",\"int\",\"96\"]": 1,
+          "[\"IntegerLiteral\",\"unsigned long\",\"4294967295\"]": 1
+        },
+        "unevaluated_syntax": {
+          "BinaryOperator:+": 9
+        },
+        "access_syntax": {
+          "MemberExpr": 9,
+          "checked_read_helper_sites": 7,
+          "checked_write_helper_sites": 25,
+          "member_read_syntax": 9
+        },
+        "calls": {
+          "nirvana_check_memory": 7,
+          "nirvana_location_address": 17,
+          "nirvana_location_view": 15,
+          "nirvana_view_load": 7,
+          "nirvana_view_store": 25
+        },
+        "types": {
+          "__uint64_t": 34,
+          "const struct <anonymous>": 17,
+          "const struct nirvana_view": 68,
+          "const unsigned long": 1,
+          "int": 138,
+          "struct <anonymous>": 1,
+          "struct nirvana_memory": 41,
+          "struct nirvana_memory *": 39,
+          "struct nirvana_view": 171,
+          "struct nirvana_view (*)(struct nirvana_view)": 15,
+          "struct nirvana_view (*)(uint64_t)": 17,
+          "struct nirvana_view (struct nirvana_view)": 47,
+          "struct nirvana_view (uint64_t)": 49,
+          "uint64_t": 34,
+          "uint64_t (*)(struct nirvana_memory *, struct nirvana_view, unsigned int)": 7,
+          "uint64_t (*)(struct nirvana_memory *, uint64_t, uint64_t, unsigned int, unsigned int)": 7,
+          "uint64_t (struct nirvana_memory *, struct nirvana_view, unsigned int)": 7,
+          "uint64_t (struct nirvana_memory *, uint64_t, uint64_t, unsigned int, unsigned int)": 7,
+          "uint64_t (uint64_t, uint64_t, uint8_t *, uint64_t, uint64_t)": 1,
+          "uint8_t *": 3,
+          "unsigned char": 47,
+          "unsigned int": 66,
+          "unsigned long": 440,
+          "unsigned short": 17,
+          "void": 25,
+          "void (*)(struct nirvana_memory *, struct nirvana_view, unsigned int, uint64_t)": 25,
+          "void (struct nirvana_memory *, struct nirvana_view, unsigned int, uint64_t)": 25
+        },
+        "conditions": [
+          {
+            "kind": "IfStmt",
+            "fingerprint": "5ad9609ed819e7f56b0843a9be4a75feddbecf71713d3e4cae8f948a9f670d03",
+            "expression_nodes": 3
+          },
+          {
+            "kind": "ConditionalOperator",
+            "fingerprint": "dc1ae34640e9390a6fc03bf7612485acc5d1d68a0a1b1f804726a1b82a30249b",
+            "expression_nodes": 1
+          },
+          {
+            "kind": "IfStmt",
+            "fingerprint": "a7d1044785d00a2929b2cee38fadf0cee16fdc5c12bb76647cde35f7a7795b2f",
+            "expression_nodes": 3
+          },
+          {
+            "kind": "IfStmt",
+            "fingerprint": "343abbabd5f1bec0c355fa0b527a7defb01ddc8e46415c3d8f679dd1c5698cc7",
+            "expression_nodes": 15
+          }
+        ],
+        "condition_kinds": {
+          "ConditionalOperator": 1,
+          "IfStmt": 3
+        },
+        "condition_expression_nodes": 22,
+        "max_condition_expression_nodes": 15,
+        "repeated_condition_syntax": 0,
+        "c_sha256": "b9f99433a09ac72b481353d51fd0185f32913fbde53bbbafe1867759dcadf778"
+      }
+    }
+  },
+  "validation": {
+    "rust_all_targets": {
+      "revision": "7cfde892b014bb8e86c394d0a45ee8593bd550d8",
+      "command": [
+        "python3",
+        "tools/dev.py",
+        "cargo",
+        "test",
+        "--all-targets",
+        "--locked",
+        "--no-fail-fast",
+        "--",
+        "--nocapture"
+      ],
+      "returncode": 0,
+      "seconds": 452.5321590989988,
+      "log_sha256": "52dceaeb8b92aad383943849d1d1040e9f2ccd0d7232ca08530afd9b45fd8ee1",
+      "targets": 26,
+      "passed": 1736,
+      "failed": 0,
+      "ignored": 99,
+      "raw_failed_tests": [],
+      "target_summaries": [
+        "test result: ok. 350 passed; 0 failed; 30 ignored; 0 measured; 0 filtered out; finished in 1.53s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 181 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 25.76s",
+        "test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.78s",
+        "test result: ok. 151 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 58.67s",
+        "test result: ok. 112 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s",
+        "test result: ok. 392 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.75s",
+        "test result: ok. 37 passed; 0 failed; 7 ignored; 0 measured; 0 filtered out; finished in 139.24s",
+        "test result: ok. 135 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 12.49s",
+        "test result: ok. 58 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 189.61s",
+        "test result: ok. 281 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 7.22s",
+        "test result: ok. 12 passed; 0 failed; 55 ignored; 0 measured; 0 filtered out; finished in 0.34s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 20 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.02s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+      ]
+    },
+    "clippy_all_targets": {
+      "status": "passed",
+      "log_sha256": "e86651ac3f4c82d762b3eb0a3723194309f53dc2ba3239dc6f9c9fcdb83dc02f"
+    },
+    "algorithm_log_sha256": "69850cbca07c0c3382fb5fa197676f23dad272c8119161f412cfc992a9aed9ee",
+    "vector_boundary_log_sha256": "be987deceb2553ad0d03fc068442fa07d053465e1867ab73214a6d30d6e10192",
+    "memory_checks": "Boundary tests compare all 80 registers, RAM, fault access/address/span, PC and instruction budgets; portable C tests compare the return, all 64 RAM bytes and first-fault tuple at O0/O2.",
+    "python_suite": "The earlier full Python suite retains a 20-second SMT timeout in test_state_value_ranges; this checkpoint does not claim it passed."
+  },
+  "reproduce": [
+    "python3 tools/dev.py cargo test --locked --test end_to_end algorithm_fixtures::bounded_algorithms_match_native_binary_ir_and_checked_generated_c -- --nocapture",
+    "python3 tools/dev.py cargo test --locked --test binary x86_vector::ordinary",
+    "python3 tools/dev.py cargo test --locked --test model memory_checks",
+    "python3 tools/dev.py cargo test --locked --test codegen memory_checks"
+  ],
+  "limitations": [
+    "This is a bounded legacy SSE data-transfer and packed-integer profile; floating-point arithmetic and AVX remain separate input extensions.",
+    "Algorithm native comparisons observe return/state words; C comparisons additionally use a whole-RAM digest. Exact byte comparisons are recorded separately for guard boundaries.",
+    "The modeled memory is ordinary RAM, with declared span/alignment faults; CPU exception classes, concurrent RAM and MMIO require separate contracts.",
+    "M5 remains partial: this result does not establish recovery for arbitrary x86-64 ELF programs."
+  ],
+  "next": "Simplify flag-derived word comparisons in generated C using the checked width information, measuring readability on these same object bytes."
+}

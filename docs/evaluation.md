@@ -116,6 +116,8 @@ CLIとprobeへ同じ設定を渡し、選んだCの本文一致、実際に使�
 
 [2laneの比較](../tools/corpora/paired-lanes-v1.m2.json)では、Clang O2が展開した処理を二重ループへ戻し、元ソースとの構造距離15→4、条件式node数37→18、C全体5,764→5,069 bytesとなりました。カウンタを追加して局所変数は7→8個、非局所脱出のgotoは0→1個です。既存32+2構成は両出力方針でCを維持し、追加2構成も同じ入力のnative・IR・O0/O2生成C比較を通しました。採用理由は処理と条件の重複削減です。全入力のC値モデルはnode予算で未対応となり、IRの検査と具体実行の範囲を分けて記録しています。
 
+[単一関数のSSE対応](../tools/corpora/core-sse-v1.m5.json)では、未対応だったGCC O2の二分探索木から7,284 bytesのCを生成しました。同じobjectを保持し、アルゴリズムcorpusは9/10→10/10、IR比較は767→850件、生成Cの返り値・全RAM digest比較は3,068→3,400件となりました。範囲・整列違反は全80レジスタとRAMを比較し、Cの事前検査では64 bytes全てと最初のfaultを直接比較しています。既存36構成のC本文は両出力方針で同じでした。
+
 ## 追加入力
 
 [追加入力の探索](../examples/evaluation_witnesses.rs)は、元の非debug objectと入力集合から未観測のCFG遷移を求めます。`checked-memory-path-inputs-v1`は512-byteのRAM、RDI/RSP、他レジスタを固定し、4状態ワードだけを任意値とします。生成Cのprobeと[同じ初期化](../examples/evaluation/fixture.rs)を使います。SAT入力は元IRで命令prefixと次のPCを再現し、正常returnまで実行できたものを`inputs.txt`へ加えます。途中停止やfaultへ至った候補も根拠を残します。
