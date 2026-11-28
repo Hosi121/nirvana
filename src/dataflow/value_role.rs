@@ -93,6 +93,20 @@ fn infer_extended(
     base.roles
 }
 
+/// Operation-result groups constrain source-lifetime proposals. They provide
+/// neither equal-value facts nor recovered source-variable identities. The
+/// consumer still validates its complete allocation independently.
+pub(crate) fn population_result_groups(
+    nodes: &[Node],
+    group: impl Fn(Reg) -> Option<usize>,
+) -> BTreeSet<usize> {
+    let mut remaining = MAX_NODES;
+    if validate_nodes(nodes, 0, &mut remaining).is_none() {
+        return BTreeSet::new();
+    }
+    arithmetic::bit_counts(nodes, &group, &BTreeSet::new()).unwrap_or_default()
+}
+
 struct BaseRoles {
     roles: BTreeMap<usize, ValueRole>,
     blocked: BTreeSet<usize>,

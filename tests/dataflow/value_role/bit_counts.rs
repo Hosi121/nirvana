@@ -36,7 +36,7 @@ fn incoming_alias_reads_and_conditional_first_writes_cannot_name_a_slot() {
             },
             set(10, count(r(50))),
         ])],
-        vec![Node::Evaluate(c(0)), step(vec![set(0, count(r(50)))])],
+        vec![Node::Evaluate(r(0)), step(vec![set(0, count(r(50)))])],
         vec![Node::If {
             condition: r(50),
             taken: vec![step(vec![set(0, count(r(51)))])],
@@ -53,6 +53,31 @@ fn incoming_alias_reads_and_conditional_first_writes_cannot_name_a_slot() {
         infer_names(&valid, mapping).get(&0),
         Some(&ValueRole::BitCount)
     );
+}
+
+#[test]
+fn straight_line_evaluations_preserve_count_initialization_but_control_does_not() {
+    for prefix in [
+        Node::Evaluate(c(0)),
+        Node::Evaluate(Expr::load(r(51), Width::U8)),
+    ] {
+        let nodes = [prefix, step(vec![set(0, count(r(50)))]), Node::Return(r(0))];
+        assert_eq!(names(&nodes).get(&0), Some(&ValueRole::BitCount));
+        assert_ne!(
+            infer_with_arithmetic(&nodes, |reg| Some(reg.0)).get(&0),
+            Some(&ValueRole::BitCount)
+        );
+    }
+    let nodes = [
+        Node::If {
+            condition: r(51),
+            taken: vec![],
+            not_taken: vec![],
+        },
+        step(vec![set(0, count(r(50)))]),
+        Node::Return(r(0)),
+    ];
+    assert_ne!(names(&nodes).get(&0), Some(&ValueRole::BitCount));
 }
 
 #[test]

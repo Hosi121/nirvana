@@ -112,6 +112,15 @@ impl LocalPlan {
                 semantic_colors(&eligible, &storage, refined, nodes, stack_roles.as_ref())
             })
             .unwrap_or_else(|| storage.clone());
+        let population_results = if options.coalesce_locals
+            && program.uses_unary_operator(crate::model::ir::UnaryOp::PopulationCount)
+        {
+            crate::dataflow::value_role::population_result_groups(nodes, |reg| {
+                (read.contains(&reg.0) && !names.contains_key(&reg.0)).then_some(reg.0)
+            })
+        } else {
+            BTreeSet::new()
+        };
         let source_candidate = (stack_roles.is_some() || stack_cells.is_some())
             .then(|| {
                 let initial: Vec<_> = eligible
@@ -119,8 +128,12 @@ impl LocalPlan {
                     .copied()
                     .zip(colors.iter().copied())
                     .collect();
-                let lineages =
-                    source_lineages(&eligible, stack_roles.as_ref(), stack_cells.as_ref());
+                let lineages = source_lineages(
+                    &eligible,
+                    stack_roles.as_ref(),
+                    stack_cells.as_ref(),
+                    &population_results,
+                );
                 crate::dataflow::source_locals::recover(program, &initial, &lineages)
             })
             .flatten();
@@ -155,7 +168,12 @@ impl LocalPlan {
                     &initial,
                     &widths,
                     &roles,
-                    &source_lineages(&eligible, stack_roles.as_ref(), stack_cells.as_ref()),
+                    &source_lineages(
+                        &eligible,
+                        stack_roles.as_ref(),
+                        stack_cells.as_ref(),
+                        &population_results,
+                    ),
                 )
             })
             .flatten();
@@ -521,9 +539,9 @@ fn local_role(
 
 #[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd)]
 enum SourceKey {
-    Location(crate::dataflow::stack_values::StackLocation),
-    Web(usize),
-    Register(usize),
+    Location(crate::dataflow::stack_values::StackLocation, bool),
+    Web(usize, bool),
+    Register(usize, bool),
 }
 
 // Distinct reaching-store webs can be updates of one source variable. A shared
@@ -534,6 +552,7 @@ fn source_lineages(
     eligible: &[Reg],
     roles: Option<&StackRoles>,
     cells: Option<&CellBindings>,
+    population_results: &BTreeSet<usize>,
 ) -> Vec<(Reg, usize)> {
     let bindings: Vec<_> = eligible
         .iter()
@@ -553,10 +572,15 @@ fn source_lineages(
     bindings
         .into_iter()
         .map(|(reg, web, location)| {
+            // An operation result and an uncertain later reload can occupy
+            // the same stack cell while belonging to distinct value lifetimes.
+            let population = population_results.contains(&reg.0);
             let key = if by_location[&location].len() <= 1 {
-                SourceKey::Location(location)
+                SourceKey::Location(location, population)
             } else {
-                web.map_or(SourceKey::Register(reg.0), SourceKey::Web)
+                web.map_or(SourceKey::Register(reg.0, population), |web| {
+                    SourceKey::Web(web, population)
+                })
             };
             let next = labels.len();
             (reg, *labels.entry(key).or_insert(next))
