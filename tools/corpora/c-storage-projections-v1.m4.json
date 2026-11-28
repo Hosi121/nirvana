@@ -1,0 +1,217 @@
+{
+  "schema": "nirvana-c-storage-projections-m4-v1",
+  "milestones": [
+    "M4"
+  ],
+  "goal": "Use final unsigned C storage types to omit redundant low-word projections while retaining integer promotions.",
+  "baseline_binary_revision": "dfcfb7e7dd85f2ede57873b60e34a3e00df73672",
+  "candidate_revision": "83572641ca06bca7e1fb0d9e34ac5f98f939f46a",
+  "observer_revision": "43f0d0091ba62aa01febf9261cb4cbf1c39906e4",
+  "git_trees": {
+    "src": "8868b11d37dfa687772c4d8390ead37bc34f06f8",
+    "tests": "41c8539ac403db6acc8d943c43b3e2725c1556d9",
+    "examples": "8592f1f63c41891178526087ccef49bd39a72310",
+    "tools": "0b67542bf8bcc5de75c37d4dc073aae50185acb8"
+  },
+  "contract": {
+    "rule": "A zero-offset extraction from an unsigned final C slot is redundant when the stored type fits the extraction width. Preserve the child Render metadata so parent arithmetic and shifts still promote to64 bits.",
+    "bound": "Final slot widths cover every member lifetime; source virtual-register widths and parameter guesses do not supply this bound.",
+    "retained": "Signed storage, address typedefs, unknown/wider slots, nonzero offsets and memory expressions retain their existing paths."
+  },
+  "result": {
+    "unique_inputs": 78,
+    "emissions": 114,
+    "identities": {
+      "development_profiles": 98,
+      "development_identical_objects": 98,
+      "development_generated": 94,
+      "development_identical_c": 93,
+      "holdout_profiles": 16,
+      "holdout_identical_objects": 16,
+      "holdout_generated": 16,
+      "holdout_identical_c": 16
+    },
+    "storage_identities": {
+      "development_same_storage_evidence": 94,
+      "holdout_same_storage_evidence": 16
+    },
+    "quality": {
+      "development": {
+        "before": {
+          "expression_nodes": 15113,
+          "condition_expression_nodes": 1060,
+          "gotos": 169,
+          "c_bytes": 430208,
+          "locals": 368
+        },
+        "after": {
+          "expression_nodes": 15110,
+          "condition_expression_nodes": 1060,
+          "gotos": 169,
+          "c_bytes": 430175,
+          "locals": 368
+        }
+      },
+      "holdout": {
+        "before": {
+          "expression_nodes": 4032,
+          "condition_expression_nodes": 884,
+          "gotos": 44,
+          "c_bytes": 86572,
+          "locals": 106
+        },
+        "after": {
+          "expression_nodes": 4032,
+          "condition_expression_nodes": 884,
+          "gotos": 44,
+          "c_bytes": 86572,
+          "locals": 106
+        }
+      }
+    },
+    "native_ir_c": {
+      "native": 3934,
+      "generated_O0": 11802,
+      "generated_O2": 11802,
+      "stage_comparisons": 511470
+    },
+    "examples": [
+      {
+        "kind": "software8",
+        "mode": "default",
+        "id": "population-word-clang18-O2",
+        "object_sha256": "1f26e37d1d76ad2ce1d7374c352d4b4041d5bd4c4085f7112e151ab8f337140d",
+        "before_c_sha256": "e625518fb6dafb1d0a3a2c88d94794f199296056eca241a1e6a5d33226499957",
+        "after_c_sha256": "dee89133f073ceb77010ecad2aac8081d7c9c7acb40534bea6361f6f327cf91f",
+        "before_expression_nodes": 58,
+        "after_expression_nodes": 55,
+        "storage_evidence_identical": true
+      }
+    ],
+    "adoption": "One generated C body loses a redundant32-bit mask; the other109 bodies and all110 storage-evidence records remain identical. No regression counter increased."
+  },
+  "comparisons": [
+    {
+      "kind": "software8",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "fe5a8d234158ea15ca0b82fd3993234285c9216c4fac822c54a65712018e3352",
+        "after_sha256": "5532bf9a77c3d6884f3c5d17270e1ce16f2d7125563ad94cb66f4f33c640068c"
+      },
+      "regressions": 0
+    },
+    {
+      "kind": "zero16",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "db9e13c17e7b247fe4d521937e7d6d33905a0523a064216647f91458231b70e9",
+        "after_sha256": "96116aff488f50053eaab4e958efb6d915efefbd6b65030c092a5203b76125e0"
+      },
+      "regressions": 0
+    },
+    {
+      "kind": "population8",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "bfef9e5b28e19912c53bf189d2daf7ee209bf38a3d74b6735d2655c14e2e7f92",
+        "after_sha256": "47fbb330d6abee77c3c939239376780b309ce2542a249525354c3a759fdffdf9"
+      },
+      "regressions": 0
+    },
+    {
+      "kind": "sse4",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "6c53f684f40eeaa9ccd1a1eeb1e9c4ae5a14ba102f6c5ba5b61ea9adae8f5344",
+        "after_sha256": "15dc95d9e1a39b145789a611b0b84e5682121b53bea799004f45a5da211789d7"
+      },
+      "regressions": 0
+    },
+    {
+      "kind": "bits6",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "2bb54f377cf5219ac2599f5281175a0cd03c8e9bcb620e882338b1de3c394167",
+        "after_sha256": "177d7e2572862235b60045a01d71c979aab1a1671b602750b32f501c65b7e867"
+      },
+      "regressions": 0
+    },
+    {
+      "kind": "pair2",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "25ac0d535eaa8279dab5a2e21da4b3163f741b9cf66088453f7824fe51d78fb5",
+        "after_sha256": "a41d8b90da77657c3fbb97ff2667461aeb8a48b4fd561f1d7b129791db5a29be"
+      },
+      "regressions": 0
+    },
+    {
+      "kind": "pair2",
+      "mode": "selected",
+      "reports": {
+        "before_sha256": "37762d672024e119eb4e472853386e819aca40c9487b72df254d99d82532eba5",
+        "after_sha256": "95741d72fd42d7ae1ad8473fe16e1cdf7781b28bbd9599f6d389ad44b4c3e851"
+      },
+      "regressions": 0
+    },
+    {
+      "kind": "nested2",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "04a9e4213232794219852f77cdd609de8a59b1b6486ff29bd4f51b2094c9a8b6",
+        "after_sha256": "86c252dd50465a5165cc3077b389873618a6f4cf6be10dc5bfaadd97531bca88"
+      },
+      "regressions": 0
+    },
+    {
+      "kind": "nested2",
+      "mode": "selected",
+      "reports": {
+        "before_sha256": "827188a1e6c4483f6d2be92b6660a86acdff46b98ddba07c48763768bbbc125a",
+        "after_sha256": "3d6b9b1e5ba8f2a3886cdb9fa6177d8f430d7c9569a1f107631f7a0239d4e10f"
+      },
+      "regressions": 0
+    },
+    {
+      "kind": "fresh32",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "fb4b181c68f170d614afded3318fd2b85a015bb6d43945bcb27474e5eee57777",
+        "after_sha256": "056040faabe8516a211c61b5ae86d3c562a34fb7db8816b3e1414df1639bc540"
+      },
+      "regressions": 0
+    },
+    {
+      "kind": "fresh32",
+      "mode": "selected",
+      "reports": {
+        "before_sha256": "7a38548ff7ceda1b732bda04084b89a3c3ce8e88a42a7e2781c3de3e57b35af1",
+        "after_sha256": "fa5e3ae3348f0f0c92b845bbcb6bbc606b1b94a74734a2b458c1dfc08790df59"
+      },
+      "regressions": 0
+    }
+  ],
+  "validation": {
+    "targeted_codegen": "Two signed-word and two typed-local tests pass, including unsigned products above int/u32 limits and signed/fault/lazy-arm behavior.",
+    "count_shift_boundary": {
+      "revision": "356b10ed8e7834236ee1184c04bef2175c90a7d8",
+      "observations": 29880,
+      "scope": "Raw/SSA/readable C at O0/O2 with UBSan, including all three64-bit count operations used as shift amounts."
+    },
+    "clippy_all_targets": "passed with warnings denied",
+    "format": "passed",
+    "production_baseline": "The prior DFCF source passed1768 Rust tests with102 ignored. This presentation change uses the targeted checks and full fixed-corpus comparison above."
+  },
+  "limits": [
+    "The current corpus exercises one additional projection after final storage allocation; the rule is conservative for signed/address/unknown storage.",
+    "Source variable and field types remain distinct from C storage widths.",
+    "Existing four unsupported GCC software-count profiles, the SSE unsigned-bounds inconclusive and C value-model gaps remain unchanged."
+  ],
+  "local_evidence": {
+    "root": "target/checkpoints/storage-projection-v1",
+    "comparison_sha256": "31ce90e0028ffca15d1b39b4c8b4ffe8074e9d82c890f6f80dfa5df18f69531e",
+    "tools_sha256": "f821f0a59a4f64a0d904c3f942449bd531588a39894fb72abab8f6a480952af1",
+    "review_c": "target/checkpoints/storage-projection-v1/review",
+    "archive_policy": "Per-file SHA verification before raw report removal."
+  }
+}

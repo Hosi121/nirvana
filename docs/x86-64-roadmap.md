@@ -107,7 +107,7 @@ M5の[ビット集合corpus](../tools/corpora/bitsets-v1.m5.json)は、GCC O2の
 
 続く[M3/M4のソフトウェア回復](../tools/corpora/software-population-v1.m3-m4.json)は、シフト・マスク・乗算に展開されたClangの4構成を同じ意味演算へ戻した。式node合計650→437、局所変数11→13個で、既存54入力の90通りのC本文を維持した。[M4の結果名](../tools/corpora/count-result-names-v1.m4.json)では保存先の割当てを保ち、O2の6構成へ`bit_count`を付けた。O0の再読込みを含む寿命は、メモリの別名参照を扱うM3の回復対象になる。
 
-[M5のLZCNT/TZCNT](../tools/corpora/zero-count-v1.m5.json)は、語幅付きの意味演算とCPU featureのprofileを追加し、未対応の16構成をCへ通した。同じ78入力・114出力設定で既存94通りのC本文を維持した。次はM4で実際のC保存幅を使い、余分なmaskを減らす。
+[M5のLZCNT/TZCNT](../tools/corpora/zero-count-v1.m5.json)は、語幅付きの意味演算とCPU featureのprofileを追加し、未対応の16構成をCへ通した。同じ78入力・114出力設定で既存94通りのC本文を維持した。[M4の保存幅による整理](../tools/corpora/c-storage-projections-v1.m4.json)は、最終的なunsigned型を使って1構成の余分なmaskを省き、式node数58→55となった。次はM3で意味付きの結果と未知の再読込みを分け、変数の寿命と名前の回復を比較する。
 
 語幅付きの商・剰余をCの演算へ結び、SSAの保存範囲を検査してsigned局所変数を選べるようになった。式の整理は認識済みの意味演算を保持する描画段階へ置き、追加整数例の式node数はGCCで103→92、Clangで99→96となった。
 
