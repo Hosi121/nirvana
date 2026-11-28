@@ -257,10 +257,13 @@ fn reference(name: &str, input: &[u64; 4]) -> Vec<u64> {
     }
 }
 
-fn prepare(input: &[u64; 4]) -> (Vec<u64>, Vec<u8>) {
-    let mut registers = vec![0; x86::REGISTER_COUNT];
+fn prepare(input: &[u64; 4], register_count: usize) -> (Vec<u64>, Vec<u8>) {
+    let mut registers = vec![0; register_count];
     registers[x86::RDI] = BASE + STATE as u64;
-    registers[x86::RSP] = BASE + SIZE as u64;
+    // The new vector profile uses the SysV entry alignment, RSP mod16 ==8.
+    // Existing scalar profiles retain their recorded stack initialization.
+    registers[x86::RSP] =
+        BASE + SIZE as u64 - u64::from(register_count == x86::VECTOR_REGISTER_COUNT) * 8;
     let mut memory: Vec<_> = (0..SIZE).map(|i| (i * 29 + 7) as u8).collect();
     for (i, word) in input.iter().enumerate() {
         memory[STATE + i * 8..STATE + i * 8 + 8].copy_from_slice(&word.to_le_bytes());
@@ -323,7 +326,7 @@ int main(void) {{
         rdi = x86::RDI,
         rsp = x86::RSP,
         state = BASE + STATE as u64,
-        stack = BASE + SIZE as u64
+        stack = BASE + SIZE as u64 - u64::from(register_count == x86::VECTOR_REGISTER_COUNT) * 8
     )
 }
 
@@ -368,23 +371,8 @@ fn bounded_algorithms_match_native_binary_ir_and_checked_generated_c() {
             let lifted = match frontend::lift_elf(&std::fs::read(&original).unwrap(), "fixture") {
                 Ok(lifted) => lifted,
                 Err(error) => {
-                    // The ordinary frontend has no opt-in vector runner. GCC
-                    // currently emits GPR->XMM MOVQ in this one source profile.
-                    // Keep its native/oracle checks and exact negative evidence;
-                    // if lifting starts succeeding, run every positive check.
-                    let known_vector_limit = name == "bst-lookup"
-                        && optimization == "-O2"
-                        && matches!(&error, frontend::FrontendError::Lift(x86::LiftError::Decode(error))
-                            if error.reason == "unsupported opcode 0f 6e");
-                    if known_vector_limit {
-                        println!(
-                            "known unsupported {name} {optimization}: {error}; all {} native/oracle cases pass",
-                            inputs.len()
-                        );
-                        unsupported += 1;
-                        unsupported_cases += inputs.len();
-                        continue;
-                    }
+                    unsupported += 1;
+                    unsupported_cases += inputs.len();
                     failures.push(format!("{name} {optimization}: frontend: {error}"));
                     continue;
                 }
@@ -393,7 +381,7 @@ fn bounded_algorithms_match_native_binary_ir_and_checked_generated_c() {
             let program = &lifted.program;
             let mut with_memory = Vec::new();
             for (input, expected) in inputs.iter().zip(&expected) {
-                let (registers, memory) = prepare(input);
+                let (registers, memory) = prepare(input, program.register_count());
                 let execution = program
                     .execute_with_memory(&registers, BASE, &memory, 100_000)
                     .unwrap_or_else(|error| {
@@ -469,9 +457,9 @@ fn bounded_algorithms_match_native_binary_ir_and_checked_generated_c() {
         "algorithm support failures:\n{}",
         failures.join("\n")
     );
-    assert!(supported >= 9, "at least nine binary profiles must pass");
+    assert_eq!(supported, 10, "all ten binary profiles must pass");
     assert_eq!(supported + unsupported, 10);
-    assert!(unsupported <= 1);
+    assert_eq!(unsupported, 0);
     assert_eq!(ir_cases + unsupported_cases, native_cases);
     assert_eq!(generated_cases, 4 * ir_cases);
 }

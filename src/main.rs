@@ -336,9 +336,10 @@ fn run() -> Result<(), Box<dyn Error>> {
             let offset = (state_address - memory_base) as usize + i * 8;
             memory[offset..offset + 8].copy_from_slice(&value.to_le_bytes());
         }
-        let mut registers = vec![0; x86::REGISTER_COUNT];
+        let mut registers = vec![0; program.register_count()];
         registers[x86::RDI] = state_address;
-        registers[x86::RSP] = 0x10000;
+        registers[x86::RSP] =
+            0x10000 - u64::from(program.register_count() == x86::VECTOR_REGISTER_COUNT) * 8;
         let execution = program.execute_with_memory(&registers, memory_base, &memory, limit)?;
         let state: Vec<_> = (0..4)
             .map(|i| {

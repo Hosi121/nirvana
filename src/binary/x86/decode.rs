@@ -918,6 +918,15 @@ pub fn decode_reachable(
     base: u64,
     entry: u64,
 ) -> Result<Vec<DecodedInstruction>, DecodeError> {
+    decode_reachable_with(bytes, base, entry, decode_at)
+}
+
+pub(super) fn decode_reachable_with(
+    bytes: &[u8],
+    base: u64,
+    entry: u64,
+    mut decode: impl FnMut(&[u8], u64) -> Result<DecodedInstruction, DecodeError>,
+) -> Result<Vec<DecodedInstruction>, DecodeError> {
     let end = base
         .checked_add(bytes.len() as u64)
         .ok_or_else(|| DecodeError {
@@ -944,7 +953,7 @@ pub fn decode_reachable(
                 reason: "branch enters an instruction".into(),
             });
         }
-        let instruction = decode_at(&bytes[(address - base) as usize..], address)?;
+        let instruction = decode(&bytes[(address - base) as usize..], address)?;
         let next = address + u64::from(instruction.size);
         if decoded.range(address..next).next().is_some() {
             return Err(DecodeError {

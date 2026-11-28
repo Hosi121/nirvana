@@ -42,3 +42,5 @@ pub const PF: usize = 20;
 // Scalar temporaries occupy 21..=28; direction is an architectural bit.
 pub const DF: usize = 29;
 pub const REGISTER_COUNT: usize = 32;
+/// Scalar registers, sixteen two-word XMM registers and private vector scratch.
+pub const VECTOR_REGISTER_COUNT: usize = 80;

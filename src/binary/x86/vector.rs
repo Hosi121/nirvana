@@ -1,9 +1,10 @@
-//! Opt-in legacy SSE integer operations for the whole-module runner.
+//! Legacy SSE integer operations shared by ordinary and module execution.
 //!
 //! XMM0..15 occupy pairs of 64-bit registers at 32..63. Scratch registers
 //! 64..68 are private to an instruction. The caller must charge its instruction
 //! budget and check `memory` in full, including alignment, BEFORE executing any
-//! assignment. In particular, two U64 stores are one guarded vector store.
+//! assignment. Ordinary lifting embeds that check with `into_checked_core`.
+//! In particular, two U64 stores are one guarded vector store.
 //! This models ordinary contiguous RAM, not MMIO or concurrent memory.
 
 use super::{Addressing, DecodeError};
@@ -25,6 +26,40 @@ pub struct VectorInstruction {
     pub size: u32,
     pub assignments: Vec<Assignment>,
     pub memory: Option<VectorMemory>,
+}
+
+impl VectorInstruction {
+    /// Preserve one machine step and check the full access before any scratch,
+    /// architectural register or RAM assignment can commit.
+    pub(crate) fn into_checked_core(
+        mut self,
+    ) -> Result<crate::model::ir::IrInstruction, DecodeError> {
+        use crate::model::ir::{AccessSize, Control, IrInstruction, MemoryCheck};
+        let address = self.address;
+        let error = || DecodeError {
+            address,
+            reason: "invalid vector preflight contract".into(),
+        };
+        if self.size == 0 || self.size > 15 {
+            return Err(error());
+        }
+        if let Some(memory) = &self.memory {
+            let width = AccessSize::new(memory.width).ok_or_else(error)?;
+            let check =
+                MemoryCheck::new(width, memory.alignment, memory.access).ok_or_else(error)?;
+            let first = self.assignments.first_mut().ok_or_else(error)?;
+            if first.destination != Place::Register(Reg(ADDRESS)) || first.value != memory.address {
+                return Err(error());
+            }
+            first.value = Expr::check_memory(first.value.clone(), check);
+        }
+        Ok(IrInstruction {
+            address: self.address,
+            size: self.size,
+            assignments: self.assignments,
+            control: Control::Next,
+        })
+    }
 }
 
 const ADDRESS: usize = 64;

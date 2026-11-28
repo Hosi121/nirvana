@@ -49,7 +49,7 @@ FDEは関数の一部の場合もあるため、合成名`sub_ADDRESS`を持つ�
 `module-*`は8/16/32/64-bitのDIV/IDIVを、sourceのLoadとdivide error（#DE）を持つ命令として実行します。
 商・剰余・部分レジスタと停止位置の規則は[実行モデル](equivalence.md)にあります。
 `module-*`のSTOS・MOVSは8/16/32/64-bit、REP（F3）、CLD／STDを扱い、64-bitのアドレスとcountを使います。途中faultまでの書込みとcount・pointerの進捗を保持します。
-`module-*`のlegacy SSE2はXMM0〜15を二つの64-bit値で表し、MOVAPS/UPS/DQA/DQU、PXOR/XORPS、PUNPCKLQDQ、GPRとのMOVQ、m64からのMOVHPSを扱います。レジスタ形式のPADDQ・PSHUFD・即値PSRLQ/PSRLDQも扱います。シフト数がlane幅・vector幅以上なら結果は0です。メモリの全幅とalignmentを先に検査してから値を反映します。個別のprefix・オペランド制限は[vector lifter](../src/binary/x86/vector.rs)にまとめています。
+単一関数の実行IR・C生成と`module-*`のlegacy SSE2はXMM0〜15を二つの64-bit値で表し、MOVAPS/UPS/DQA/DQU、PXOR/XORPS、PUNPCKLQDQ、GPRとのMOVQ、m64からのMOVHPSを扱います。レジスタ形式のPADDQ・PSHUFD・即値PSRLQ/PSRLDQも扱います。シフト数がlane幅・vector幅以上なら結果は0です。単一関数では全幅とalignmentの`CheckMemory`を代入の先頭に置き、一つの機械語命令として実行します。moduleも同じ全幅の事前検査を使います。個別のprefix・オペランド制限は[vector lifter](../src/binary/x86/vector.rs)にまとめています。
 仕様は[Intel SDM Vol.1 §18.3.1](https://cdrdv2-public.intel.com/843827/253665-sdm-vol-1-dec-24.pdf)と、[命令リファレンス](https://cdrdv2-public.intel.com/782156/325383-sdm-vol-2abcd.pdf)を参照してください。
 CMOVのメモリsourceは、条件の真偽にかかわらず読み込みます。
 RETではRSPを進め、RAXを対象関数の返り値として実行を終えます。
@@ -125,7 +125,7 @@ extended長、追加のCIE形式、`.eh_frame`内の動的再配置、section ta
 `readable::loop_recovery`のAPIは基準C・候補C・採否と復元の証跡を保持します。生成Cの意味は再コンパイル比較で別に評価します。
 
 `--run`は`0x1000`から64 KiBをゼロ初期化し、`0x2000`に入力状態を置きます。
-RDI=`0x2000`、RSP=`0x10000`、その他のレジスタはゼロです。
+RDI=`0x2000`、RSP=`0x10000`、その他のレジスタはゼロです。SSE経路のRSPはSysV入口の整列に合わせて`0xfff8`とします。
 独自の引数・メモリ配置には[実行API](equivalence.md)へ初期状態を渡します。
 
 ## 生成C
@@ -136,7 +136,7 @@ RDI=`0x2000`、RSP=`0x10000`、その他のレジスタはゼロです。
 uint64_t nirvana_fn(uint64_t *r, uint8_t *memory, uint64_t base, uint64_t size);
 ```
 
-x86フロントエンドの`r`は32要素で、RAX=`r[0]`、RSP=`r[4]`、RDI=`r[7]`です。
+x86フロントエンドの`r`は整数経路で32要素、SSE経路で80要素です。RAX=`r[0]`、RSP=`r[4]`、RDI=`r[7]`、XMM0〜15は`r[32]`〜`r[63]`の二wordずつで、vector一時値は`r[64]`以降です。ライブラリ呼出しでは`Program::register_count()`に合わせて入力を用意します。
 メモリ操作を持つ関数には、ゲストbyte配列とそのbase・sizeを渡します。それ以外の関数は`r`を受け取ります。
 
 readable-cの`nirvana_readable`は、必要な入口レジスタを`uint64_t`の値引数として受け取ります。

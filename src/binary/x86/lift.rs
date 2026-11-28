@@ -2,7 +2,7 @@ use std::fmt;
 
 use super::decode::{
     Addressing, Alu, DecodeError, DecodedInstruction, Operand, Operation, Register, Rotate, Shift,
-    Unary, decode_reachable,
+    Unary, decode_at, decode_reachable_with,
 };
 use super::{CF, OF, PF, RAX, RBP, RDX, REGISTER_COUNT, RSP, SF, ZF};
 use crate::control_flow::cfg::{BuildError, Cfg};
@@ -982,7 +982,24 @@ impl Lifter {
 }
 
 pub fn lift(bytes: &[u8], base: u64, entry: u64) -> Result<Program, LiftError> {
-    let decoded = decode_reachable(bytes, base, entry).map_err(LiftError::Decode)?;
+    let mut vectors = std::collections::BTreeMap::new();
+    let decoded = decode_reachable_with(bytes, base, entry, |bytes, address| {
+        match decode_at(bytes, address) {
+            Ok(scalar) => Ok(scalar),
+            Err(scalar_error) => {
+                let vector = super::decode_vector_at(bytes, address).map_err(|_| scalar_error)?;
+                let size = vector.size as u8;
+                vectors.insert(address, vector);
+                // Accepted vector forms fall through and preserve scalar flags.
+                Ok(DecodedInstruction {
+                    address,
+                    size,
+                    operation: Operation::Nop,
+                })
+            }
+        }
+    })
+    .map_err(LiftError::Decode)?;
     let cfg = Cfg::build(
         entry,
         decoded
@@ -993,11 +1010,19 @@ pub fn lift(bytes: &[u8], base: u64, entry: u64) -> Result<Program, LiftError> {
     )
     .map_err(LiftError::Layout)?;
     check_flags(&cfg, &decoded)?;
+    let register_count = if vectors.is_empty() {
+        REGISTER_COUNT
+    } else {
+        super::VECTOR_REGISTER_COUNT
+    };
     let instructions = decoded
         .into_iter()
-        .map(lift_instruction)
+        .map(|instruction| match vectors.remove(&instruction.address) {
+            Some(vector) => vector.into_checked_core().map_err(LiftError::Decode),
+            None => lift_instruction(instruction),
+        })
         .collect::<Result<_, _>>()?;
-    Program::new(entry, REGISTER_COUNT, instructions).map_err(LiftError::Program)
+    Program::new(entry, register_count, instructions).map_err(LiftError::Program)
 }
 
 // Decode/layout/flags stay the caller's responsibility. The instruction's

@@ -10,7 +10,7 @@ mod run;
 pub use lift::{lift_elf, lift_elf_at};
 pub use run::{Environment, ExternalContext, RejectImports};
 
-pub const REGISTER_COUNT: usize = 80;
+pub const REGISTER_COUNT: usize = crate::binary::x86::VECTOR_REGISTER_COUNT;
 pub const ROOT_RETURN: u64 = u64::MAX;
 pub const MODEL_ID: &str = "module-normal-ram-calls-v2";
 pub const SPARSE_MODEL_ID: &str = "module-sparse-ram-calls-v1";

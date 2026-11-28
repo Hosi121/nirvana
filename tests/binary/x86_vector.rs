@@ -813,3 +813,6 @@ fn assembler_encoded_forms_match_native_sse_results_memory_and_preserved_flags()
         );
     }
 }
+
+#[path = "x86_vector/ordinary.rs"]
+mod ordinary;
