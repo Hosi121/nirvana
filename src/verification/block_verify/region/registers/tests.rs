@@ -268,3 +268,74 @@ fn comparison_uses_one_map_for_different_register_uses_and_boundary_only_slots()
         Err(Error::BoundaryMapping)
     ));
 }
+
+#[test]
+fn large_sparse_sources_keep_every_machine_prefix_without_enlarging_query_dags() {
+    let source = Program::new(
+        0,
+        52002,
+        (0..192)
+            .map(|pc| IrInstruction {
+                address: pc,
+                size: 1,
+                assignments: vec![
+                    Assignment {
+                        destination: Reg(52000).into(),
+                        value: Expr::binary(
+                            BinaryOp::Add,
+                            Expr::Register(Reg(52000)),
+                            Expr::Const(pc + 1),
+                        ),
+                    },
+                    Assignment {
+                        destination: Place::Memory {
+                            address: Expr::Register(Reg(52001)),
+                            width: Width::U8,
+                        },
+                        value: Expr::Register(Reg(52000)),
+                    },
+                ],
+                control: if pc == 191 {
+                    Control::Return(Expr::Register(Reg(52000)))
+                } else {
+                    Control::Next
+                },
+            })
+            .collect(),
+    )
+    .unwrap();
+    let projected = compact(&source).expect("the whole source can exceed the query DAG cap");
+    projected.validate().unwrap();
+    assert_eq!(projected.program().register_count(), 2);
+    assert_eq!(projected.program().instructions().len(), 192);
+    for pointer in [99, 100, u64::MAX] {
+        for value in [0, u64::MAX] {
+            let mut input: Vec<_> = (0..source.register_count())
+                .map(|n| (n as u64).wrapping_mul(0x1234_5678_9abc))
+                .collect();
+            input[52000] = value;
+            input[52001] = pointer;
+            let dense = projected.project_input(&input).unwrap();
+            for budget in [0, 1, 2, 4, 16, 64, 127, 128, 129, 191, 192, 193] {
+                let expected = source
+                    .run_with_memory(&input, 100, &[7, 9, 11], budget)
+                    .unwrap();
+                let mut actual = projected
+                    .program()
+                    .run_with_memory(&dense, 100, &[7, 9, 11], budget)
+                    .unwrap();
+                actual.state.registers = projected
+                    .restore_registers(&input, &actual.state.registers)
+                    .unwrap();
+                assert_eq!(
+                    actual, expected,
+                    "pointer={pointer} value={value} budget={budget}"
+                );
+            }
+        }
+    }
+    assert!(matches!(
+        super::super::query(projected.program(), projected.program(), &[], &[]),
+        Err(Error::Limit)
+    ));
+}

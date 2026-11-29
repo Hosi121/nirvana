@@ -2,6 +2,9 @@
 use super::*;
 
 pub(super) fn inspect(program: &Program) -> Result<Vec<u64>, Error> {
+    if program.instructions().len() > MAX_INSTRUCTIONS {
+        return Err(Error::Limit);
+    }
     let successors = bounded_successors(program)?;
     let entry = program.cfg().block(program.cfg().entry()).start;
     let mut reachable = BTreeSet::new();
@@ -48,7 +51,8 @@ pub(super) fn bounded_source(
     program: &Program,
     register_limit: usize,
 ) -> Result<BTreeMap<u64, Vec<u64>>, Error> {
-    if program.register_count() > register_limit || program.instructions().len() > MAX_INSTRUCTIONS
+    if program.register_count() > register_limit
+        || program.instructions().len() > MAX_SOURCE_INSTRUCTIONS
     {
         return Err(Error::Limit);
     }

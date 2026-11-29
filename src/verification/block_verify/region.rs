@@ -27,6 +27,8 @@ pub const RETURN_OUTPUTS_MODEL_ID: &str = "checked-memory-dag-return-outputs-v1"
 pub const PARTITION_MODEL_ID: &str = "checked-return-partitions-v1";
 pub const MAX_REGISTERS: usize = 128;
 pub const MAX_INSTRUCTIONS: usize = 128;
+/// Whole-function source traversal; extracted query DAGs keep the 128-instruction cap.
+pub const MAX_SOURCE_INSTRUCTIONS: usize = 1024;
 const MAX_EXPRESSIONS: usize = 65_536;
 const MAX_DEPTH: usize = 128;
 const MAX_SCRIPT: usize = 4 * 1024 * 1024;

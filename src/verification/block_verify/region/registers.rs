@@ -106,9 +106,10 @@ fn used(program: &Program) -> BTreeSet<usize> {
     used
 }
 /// Reindex all syntactically read/written registers into a dense namespace.
-/// Source instruction/expression bounds remain the region bounds, while the
-/// source register space may be sparse. The emitted query retains its existing
-/// 128-register limit. Closed cyclic sources are allowed for later extraction.
+/// Whole-function source traversal has its own bounded instruction budget;
+/// the source register space may be sparse. Query DAGs retain their existing
+/// 128-instruction and 128-register limits. Closed cyclic sources are allowed
+/// for later extraction.
 pub fn compact(source: &Program) -> Result<Compact, Error> {
     shape::bounded_source(source, MAX_SOURCE_REGISTERS)?;
     let registers: Vec<_> = used(source).into_iter().map(Reg).collect();

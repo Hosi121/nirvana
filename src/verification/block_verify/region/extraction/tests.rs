@@ -400,3 +400,56 @@ fn source_expression_depth_and_extra_capture_register_are_bounded() {
         Err(ExtractionError::Region(Error::Limit))
     ));
 }
+
+#[test]
+fn small_regions_can_be_cut_from_large_sources_while_query_and_source_caps_stay_separate() {
+    let source = |count| {
+        Program::new(
+            0,
+            1,
+            (0..count)
+                .map(|pc| IrInstruction {
+                    address: pc as u64,
+                    size: 1,
+                    assignments: vec![Assignment {
+                        destination: Reg(0).into(),
+                        value: Expr::binary(BinaryOp::Add, Expr::Register(Reg(0)), Expr::Const(1)),
+                    }],
+                    control: if pc + 1 == count {
+                        Control::Return(Expr::Register(Reg(0)))
+                    } else {
+                        Control::Jump(pc as u64 + 1)
+                    },
+                })
+                .collect(),
+        )
+        .unwrap()
+    };
+    let original = source(192);
+    let small = extract(&original, 96, &[110], None).unwrap();
+    small.validate().unwrap();
+    assert_eq!(small.source_to_region().len(), 14);
+    for value in [0, 1, u64::MAX] {
+        compare(&original, &small, &[value], 0, &[]);
+    }
+    assert!(matches!(
+        extract(&original, 0, &[191], None),
+        Err(ExtractionError::Region(Error::Limit))
+    ));
+    let too_large = source(super::super::MAX_SOURCE_INSTRUCTIONS + 1);
+    assert!(matches!(
+        extract(&too_large, 96, &[110], None),
+        Err(ExtractionError::Region(Error::Limit))
+    ));
+    let mut code = original.instructions().to_vec();
+    let mut deep = Expr::Const(0);
+    for _ in 0..=128 {
+        deep = Expr::binary(BinaryOp::Add, deep, Expr::Const(1));
+    }
+    code[191].control = Control::Return(deep);
+    let malformed = Program::new(0, 1, code).unwrap();
+    assert!(matches!(
+        extract(&malformed, 96, &[110], None),
+        Err(ExtractionError::Region(Error::Limit))
+    ));
+}
