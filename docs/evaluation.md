@@ -46,6 +46,20 @@ python3 tools/audit_large_elf.py --verify-checkpoint tools/corpora/large-program
 
 一つのmanaged runへ入力・生成C・実行比較をまとめます。`evaluation/checkpoint.json`と`observations.tsv`は全件の集計、`leaves-checkpoint.json`は具体実行の結果です。[別ディレクトリでの再現](../tools/corpora/large-programs-v1.reproduction.json)も通り、同じ入力バイナリのhash、時間以外の全2,586行、271件の生成Cのhash、4関数の実行観測が一致しました。長期保存にはcheckpointと観測表を残し、配布ソース・実行ファイル・中間生成物は[容量管理](../README.md#開発)付きの短期出力として扱います。
 
+### 大きいcatalogの実体化
+
+[8入口の比較](../tools/corpora/large-module-entries-v1.m5.json)は、同じSQLite/LuaのELFを`61fc927`と`dd69b43`で比較しました。各生成・再コンパイル30秒、1GiBのプロセスメモリ、16MiBの出力ファイルという同じ条件で、module IR・C生成は各0/8→6/8となり、6件ともO0/O2再コンパイルを通りました。`SHA3Final`は直接呼び出す3関数を含めて生成できました。対象は[開発用の選択入口](../tools/corpora/large-module-entries-v1.json)です。
+
+入口の直接呼出し閉包を先に実体化し、大きいcatalogでは範囲外の関数を理由付きで保留します。動的にそのPCへ移転した場合は`UnknownTarget`となります。小さいcatalogでは予算内で追加の関数も保持します。初期imageのC表記も16-byte行へまとめ、Luaのシフト入口のCは4,140,088→1,651,335 bytesとなりました。内容は全RAMのbyte比較を含むmoduleテストで照合しました。
+
+最終実装のmoduleテストは61件成功・Z3用1件保留で、既存4関数のreadable Cのhashも維持しました。`main`は両入力とも未対応命令で停止し、次の境界はSQLiteのMOVQ loadとLuaのUD2です。今回の6件は入口を指定したmodule生成の到達率として扱います。
+
+準備済みの入力ディレクトリには、次の比較器を使えます。checkpointには旧版・新版の版、入力hash、全入口の失敗理由、生成Cのhashと再コンパイル結果を保存しています。
+
+```sh
+python3 tools/dev.py run --keep -- python3 tools/audit_module_entries.py --inputs INPUTS --output '{out}'
+```
+
 ## 観測と指標
 
 指標`nirvana-control-topology-v1`は、入口・出口・return・分岐・残るflowをラベルにした有向多重グラフを使います。式・名前・分岐の極性を捨て、明示的に剪定された辺と入口から届かないblockを除きます。出口は保持し、単一後続のflowを縮約します。自己循環は残します。関数内のdispatcherも同じ規則で比較します。
