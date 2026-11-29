@@ -88,10 +88,14 @@ class CheckedRanges(unittest.TestCase):
             differences.append(f'(or ({lt} v{i} {literal(lo)}) ({gt} v{i} {literal(hi)}))')
         self.assertGreater(informative,50)
         differences.extend(f'(not {predicate})' for _,predicate in definedness.predicates(g))
-        script=g.smt()+'(assert (or '+' '.join(differences)+'))\n(check-sat)\n'
+        # Each predicate must be unreachable under the same graph. Separate
+        # checks prove exactly the same conjunction while avoiding one large
+        # disjunction of unrelated nonlinear bit-vector obligations.
+        script=g.smt()+''.join('(push)\n(assert '+difference+')\n(check-sat)\n(pop)\n'
+                               for difference in differences)
         result=subprocess.run([self.solver,'-in','-smt2'],input=script,capture_output=True,text=True,timeout=20)
         self.assertEqual(result.returncode,0,result.stderr or result.stdout)
-        self.assertEqual(result.stdout.strip(),'unsat')
+        self.assertEqual(result.stdout.split(),['unsat']*len(differences))
 
     def test_an_unsound_interval_proposal_cannot_turn_undefined_math_into_equivalence(self):
         for operation in ['cast','+','-','*','neg','/','%','<<','>>']:
