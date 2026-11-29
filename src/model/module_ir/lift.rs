@@ -44,9 +44,6 @@ pub fn lift_elf_at(
 }
 
 fn lift_binary(mut binary: BinaryImage) -> Result<Module, ModuleError> {
-    if binary.functions.len() > MAX_FUNCTIONS {
-        return Err(error("module function catalog exceeds 512 entries"));
-    }
     if binary.image.puts_address == ROOT_RETURN {
         return Err(error("image conflicts with root return marker"));
     }
@@ -56,39 +53,72 @@ fn lift_binary(mut binary: BinaryImage) -> Result<Module, ModuleError> {
     let mut rejected = BTreeMap::new();
     let mut nodes = MAX_NODES;
     let mut total = 0usize;
-    for function in &binary.functions {
-        match lift_function(&binary, function, &mut nodes) {
-            Ok(body) => {
-                total += body.instructions.len();
-                if total > MAX_INSTRUCTIONS {
-                    return Err(error("module instruction limit exceeded"));
-                }
-                built.insert(function.address, body);
-            }
-            Err(e) => {
-                rejected.insert(function.address, (function.name.clone(), e.to_string()));
-            }
-        }
-    }
     let entry = binary.image.function.address;
-    // Every statically called function in the root's closure must be available.
-    // Dynamic targets remain checked against the module's decoded addresses.
+    // Reserve materialization capacity for the root's entire direct closure.
+    // The loader independently bounds metadata, including unmaterialized code.
     let mut pending = vec![entry];
     let mut required = BTreeSet::new();
     while let Some(address) = pending.pop() {
         if !required.insert(address) || imports.iter().any(|i| i.address == address) {
             continue;
         }
-        let function = built.get(&address).ok_or_else(|| {
-            if let Some((name, reason)) = rejected.get(&address) {
-                error(format!("module function {name:?}: {reason}"))
-            } else {
-                error(format!(
-                    "module direct target {address:#x} lacks a bounded code region"
-                ))
-            }
+        if built.len() == MAX_FUNCTIONS {
+            return Err(error("module required function limit exceeds 512 entries"));
+        }
+        let function = catalog.get(&address).ok_or_else(|| {
+            error(format!(
+                "module direct target {address:#x} lacks a bounded code region"
+            ))
         })?;
-        pending.extend(function.direct.iter().copied());
+        let body = lift_function(&binary, function, &mut nodes)
+            .map_err(|reason| error(format!("module function {:?}: {reason}", function.name)))?;
+        total += body.instructions.len();
+        if total > MAX_INSTRUCTIONS {
+            return Err(error("module required instruction limit exceeded"));
+        }
+        pending.extend(body.direct.iter().copied());
+        built.insert(address, body);
+    }
+    // Small catalogs retain additional bodies for dynamic dispatch/resumption.
+    // A catalog beyond the body bound selects the root's direct closure only;
+    // a layout-dependent prefix would add arbitrary code and inflate output.
+    // An unavailable optional target stays explicit in both diagnostics and
+    // runtime dispatch; its absence never closes an indirect branch.
+    for function in &binary.functions {
+        if built.contains_key(&function.address) {
+            continue;
+        }
+        let candidate = if catalog.len() > MAX_FUNCTIONS {
+            Err(error(
+                "module body deferred outside selected direct call closure",
+            ))
+        } else if built.len() == MAX_FUNCTIONS {
+            Err(error(
+                "module optional function materialization limit reached",
+            ))
+        } else {
+            lift_function(&binary, function, &mut nodes).and_then(|body| {
+                if total + body.instructions.len() > MAX_INSTRUCTIONS {
+                    Err(error(
+                        "module optional instruction materialization limit reached",
+                    ))
+                } else {
+                    Ok(body)
+                }
+            })
+        };
+        match candidate {
+            Ok(body) => {
+                total += body.instructions.len();
+                built.insert(function.address, body);
+            }
+            Err(reason) => {
+                rejected.insert(
+                    function.address,
+                    (function.name.clone(), reason.to_string()),
+                );
+            }
+        }
     }
     let mut instructions = Vec::new();
     let mut functions = Vec::new();

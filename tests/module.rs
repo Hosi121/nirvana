@@ -9,6 +9,8 @@ mod support {
 
 #[path = "module/module_bindings.rs"]
 mod module_bindings;
+#[path = "module/module_catalog.rs"]
+mod module_catalog;
 #[path = "module/module_divide.rs"]
 mod module_divide;
 #[path = "module/module_emit.rs"]

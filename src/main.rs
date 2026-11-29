@@ -160,6 +160,14 @@ fn run() -> Result<(), Box<dyn Error>> {
         } else {
             nirvana::module_ir::lift_elf(&bytes, &symbol, options)?
         };
+        let materialized = module.program.functions().len();
+        let unavailable = module.rejected_functions.len();
+        if materialized + unavailable > 512 {
+            eprintln!(
+                "module coverage: {materialized}/{} code regions materialized; {unavailable} unavailable; dynamic targets remain checked",
+                materialized + unavailable
+            );
+        }
         if format == "module-jumps" {
             print!(
                 "{}",

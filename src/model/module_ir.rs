@@ -145,8 +145,9 @@ impl Program {
 pub struct Module {
     pub image: crate::binary::loader::LinkedImage,
     pub program: Program,
-    /// Symbols whose bodies could not be lifted. Directly reachable rejected
-    /// functions prevent module construction; dynamic targets stop explicitly.
+    /// Bodies unavailable because of unsupported code or materialization bounds.
+    /// The root's direct closure must be available. Other dynamic targets stop
+    /// explicitly rather than claiming a complete set of indirect destinations.
     pub rejected_functions: Vec<(String, String)>,
     /// Open initial-image hints used only to discover additional instructions.
     pub jump_tables: Vec<crate::binary::jump_tables::Candidate>,
