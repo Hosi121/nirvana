@@ -188,7 +188,9 @@ M2の次の比較は、[入れ子ループの固定baseline](../tools/corpora/st
 
 ## 確認できる現在地
 
-M5の[大きいOSS評価](evaluation.md#大きいossの入力評価)は、GCC O2のSQLite/Luaを開発用入力として固定しました。初回は全2,586関数領域のうち、3秒の生成予算で271領域のreadable Cを生成し、O0/O2再コンパイルを通しました。4関数の8,192入力もnativeと比較しました。続く[入口単位の比較](../tools/corpora/large-module-entries-v1.m5.json)は、必須の直接呼出し先を先に実体化し、module生成を0/8→6/8へ広げました。動的な移転先の未知状態を保持し、6件のO0/O2再コンパイルとmoduleの61テストを通しました。[SIMDとコード量による実体化の比較](../tools/corpora/large-module-entries-v2.m5.json)ではbzip2を加え、同じ11入口でIR/C生成6→8件、O0再コンパイル6→8件、O2は6→7件となりました。11.6KBの復号本体を含む4関数はO0/O2を通り、buffer復号入口のO2は30秒予算に達しました。次のM5境界はSQLiteのLOCK、Luaのcold領域への条件分岐、bzip2のscalar FP・allocator callbackです。M4では生成Cの最適化負荷を扱い、M2の構造品質は従来の構造corpusで並行して評価します。
+M5の[大きいOSS評価](evaluation.md#大きいossの入力評価)は、GCC O2のSQLite/Luaを開発用入力として固定しました。初回は全2,586関数領域のうち、3秒の生成予算で271領域のreadable Cを生成し、O0/O2再コンパイルを通しました。4関数の8,192入力もnativeと比較しました。続く[入口単位の比較](../tools/corpora/large-module-entries-v1.m5.json)は、必須の直接呼出し先を先に実体化し、module生成を0/8→6/8へ広げました。動的な移転先の未知状態を保持し、6件のO0/O2再コンパイルとmoduleの61テストを通しました。[SIMDとコード量による実体化の比較](../tools/corpora/large-module-entries-v2.m5.json)ではbzip2を加え、同じ11入口でIR/C生成6→8件、O0再コンパイル6→8件、O2は6→7件となりました。11.6KBの復号本体を含む4関数はO0/O2を通り、buffer復号入口のO2は30秒予算に達しました。当時のM5境界はSQLiteのLOCK、Luaのcold領域への条件分岐、bzip2のscalar FP・allocator callbackでした。M4では生成Cの最適化負荷を扱い、M2の構造品質は従来の構造corpusで並行して評価します。
+
+M5の[cold領域への条件分岐](../tools/corpora/cold-regions-v1.m5.json)は、物理領域を保ったままPC移転で接続します。同じ11入口のIR/C生成8件と全8件のCのhashを保ち、追加のLua `genlink`入口はhot/coldの2領域でO0/O2再コンパイルを通りました。Lua全体は`tostringbuff`のMOVSD loadが次の境界です。領域間の4,476回の全RAM比較とhost深さ1の再開を確認しました。次はM5でallocator callbackを含む実行範囲を検証し、ソース関数への領域所属と入口flagの証拠をM1/M2へ結びます。
 
 | 領域 | 現在の能力 | 次の境界 |
 | --- | --- | --- |

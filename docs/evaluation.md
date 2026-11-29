@@ -77,7 +77,7 @@ python3 tools/dev.py run --keep -- python3 tools/audit_module_entries.py --input
 
 catalogが512領域またはコード合計32KiBを超える場合は、入口の直接呼出し閉包を実体化します。関数数が少なくても大きいbzip2をこの方針へ含め、必要な関数へ出力量を絞りました。範囲外への動的移転は`UnknownTarget`として観測します。選択した入口からの生成と、アプリケーション全体の実行は別のゲートです。
 
-命令の検証は、全XMM番号・alias・実CPUの値とflag・RAM境界を含む12テストと、UD2の74ケース×3種類のC出力×O0/O2で行いました。復号全体の実行比較は、allocator callbackと外部効果を整えた次のゲートで行います。`main`に残る境界は、SQLiteのLOCK付きOR、Luaのcold領域へ向かう条件分岐、bzip2のscalar FPです。次のM5はcold領域への分岐接続を優先し、M4はbuffer復号Cの最適化負荷を扱います。
+命令の検証は、全XMM番号・alias・実CPUの値とflag・RAM境界を含む12テストと、UD2の74ケース×3種類のC出力×O0/O2で行いました。復号全体の実行比較は、allocator callbackと外部効果を整えた次のゲートで行います。当時の`main`の境界は、SQLiteのLOCK付きOR、Luaのcold領域へ向かう条件分岐、bzip2のscalar FPです。この段階でM5の次対象をcold分岐とし、M4にはbuffer復号Cの最適化負荷を残しました。
 
 最終のmodule回帰は64件成功・Z3用1件保留で、Clippyの全target検査も通りました。
 
@@ -87,6 +87,22 @@ catalogが512領域またはコード合計32KiBを超える場合は、入口�
 python3 tools/dev.py cargo build --locked --bin nirvana
 python3 tools/dev.py run --keep -- python3 tools/prepare_large_elf.py --manifest tools/corpora/large-programs-v2.json --output '{out}'
 python3 tools/dev.py run --keep -- python3 tools/audit_module_entries.py --inputs INPUTS --manifest tools/corpora/large-module-entries-v2.json --output '{out}'
+```
+
+### cold領域をまたぐ条件分岐
+
+[cold領域のcheckpoint](../tools/corpora/cold-regions-v1.m5.json)は、`ae9e6b9`で同じ11入口を再評価しています。IR/C生成は8/11を維持し、既存8件のCのhashも一致しました。O0/O2は各8件成功です。O2の前回7件との差は、同じCでの30秒予算の時間変動として記録します。
+
+Luaの`main`は`genlink`のcold分岐を通過し、次の停止箇所が`tostringbuff`のMOVSD loadへ進みました。[追加のgenlink入口](../tools/corpora/cold-regions-v1.json)は、hot/coldの2領域で1,654,885-byteのCを生成し、O0/O2再コンパイルを通りました。この追加入口は、従来の11件と分けて数えます。
+
+[領域間移転のテスト](../tests/module/module_regions.rs)では、任意名の離れた領域、元領域の途中への戻り、ループと選択したcold側でのfaultを使います。通常ELFとPIEのnative 28入力を確認し、各373ケース×3種類のC出力×O0/O2で4,476回の全RAM byte比較を通りました。host深さ1でも12回の状態・RAM digest比較を通り、命令途中の飛び先・未知の入口flag・領域外fallthroughの負例を検査しました。module回帰は65件成功・Z3用1件保留です。既存の大きい除算行列を1件除き、Clippy全targetとformat検査を通しました。
+
+物理領域は独立したC本文を持ち、PCディスパッチで接続します。領域を一つのソース関数へまとめる処理と、領域をまたぐflagの根拠は次の回復対象です。追加のLua入口の実行比較も、生成・再コンパイルのゲートから区別します。次の実行範囲の候補はbzip2のallocator callbackで、FP搬送・外部関数の浮動小数点ABIには別の評価profileを設けます。
+
+```sh
+python3 tools/dev.py cargo test --locked --test module module_regions -- --nocapture
+python3 tools/dev.py cargo build --locked --bin nirvana
+python3 tools/dev.py run --keep -- python3 tools/audit_module_entries.py --inputs INPUTS --manifest tools/corpora/cold-regions-v1.json --output '{out}'
 ```
 
 ## 観測と指標
