@@ -1,0 +1,47 @@
+{
+  "schema": "nirvana-structure-corpus-v1",
+  "corpus_id": "nirvana-record-algorithms-v1",
+  "profile": "nirvana-fixture-state4-checked-v1",
+  "compiler_profiles": [
+    "gcc-O0",
+    "gcc-O2",
+    "clang18-O0",
+    "clang18-O2"
+  ],
+  "input_flags": [
+    "-fno-stack-protector"
+  ],
+  "cohort_policy": "Development-only record algorithms. GCC BST profiles overlap the existing core-SSE corpus and count once in the union of source/compiler profiles. These profiles use16384 guest steps; prior corpora retain their original budgets.",
+  "cases": [
+    {
+      "id": "linked-list",
+      "family": "record-linked-list",
+      "cohort": "development",
+      "source": "tests/fixtures/algorithms/linked-list.c",
+      "source_sha256": "e005e1b51a767d263a3b221682c056b7ef06fb0704e33f5b35ba91ad9f17fccc",
+      "function": "fixture",
+      "shape": "Bounded traversal through eight self-referential records, null links and cycles",
+      "origin": "existing repository algorithm fixture with independent native/oracle tests"
+    },
+    {
+      "id": "ring-queue",
+      "family": "record-ring-queue",
+      "cohort": "development",
+      "source": "tests/fixtures/algorithms/ring-queue.c",
+      "source_sha256": "c35993e9a53e541d0963c5392ba82c520dc2b24d7122866963c68e82110eee7b",
+      "function": "fixture",
+      "shape": "Embedded eight-word array with head/tail/count fields, full/empty transitions and wraparound",
+      "origin": "existing repository algorithm fixture with independent native/oracle tests"
+    },
+    {
+      "id": "bst-lookup",
+      "family": "record-bst-lookup",
+      "cohort": "development",
+      "source": "tests/fixtures/algorithms/bst-lookup.c",
+      "source_sha256": "3b5cbf52696c1f6671516ba79194ab6541d027a0f9874a0868a1dbaa391379a0",
+      "function": "fixture",
+      "shape": "Seven records with left/right pointers, successful and missing key searches",
+      "origin": "existing repository algorithm fixture with independent native/oracle tests"
+    }
+  ]
+}
