@@ -158,7 +158,7 @@ def checkpoint(report, output):
     table = output / "observations.tsv"
     cases = []
     with table.open("w", newline="") as stream:
-        writer = csv.DictWriter(stream, fields, delimiter="\t")
+        writer = csv.DictWriter(stream, fields, delimiter="\t", lineterminator="\n")
         writer.writeheader()
         for case in report["cases"]:
             summary = {k: v for k, v in case.items() if k not in {"functions", "counts", "failures"}}

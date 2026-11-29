@@ -73,6 +73,7 @@ class LargeElfAuditTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             checkpoint(report, root)
+            self.assertNotIn(b"\r", (root / "observations.tsv").read_bytes())
             verified = verify_checkpoint(root / "checkpoint.json")
             self.assertEqual(verified["cases"][0]["counts"]["total"], 2)
             table = root / "observations.tsv"
