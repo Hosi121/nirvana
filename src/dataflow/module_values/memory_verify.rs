@@ -122,6 +122,11 @@ pub(super) fn validate(
                 )?;
                 &Control::Jump(continuation(original)?)
             }
+            Instruction::ConditionalTransfer { condition, .. } => {
+                check.read(condition, PointRole::TransferCondition)?;
+                check.inputs(&all)?;
+                &Control::Jump(continuation(original)?)
+            }
             Instruction::Transfer { target, link, .. } => {
                 match target {
                     Target::Value(expression) => check.read(expression, PointRole::Target)?,
@@ -365,7 +370,10 @@ fn bound_source(source: &[Instruction], guests: usize) -> Result<(), ValidationE
                     pending.push((&memory.address, 1));
                 }
             }
-            Instruction::Divide { source, .. }
+            Instruction::ConditionalTransfer {
+                condition: source, ..
+            }
+            | Instruction::Divide { source, .. }
             | Instruction::Transfer {
                 target: Target::Value(source),
                 ..

@@ -201,6 +201,19 @@ fn function_plan(
                     .checked_add(u64::from(instruction.size()))
                     .ok_or("module local string continuation overflow")?,
             ),
+            Instruction::ConditionalTransfer {
+                condition,
+                size,
+                address,
+                ..
+            } => {
+                budget.scan(condition)?;
+                Control::Jump(
+                    address
+                        .checked_add(u64::from(*size))
+                        .ok_or("module local conditional continuation overflow")?,
+                )
+            }
             Instruction::Divide { source, .. } => {
                 budget.scan(source)?;
                 Control::Jump(
@@ -881,6 +894,10 @@ fn validate_observation(
                 .clone(),
         ),
         (Instruction::Divide { source, .. }, Some(PointRole::DivideSource)) => Some(source.clone()),
+        (
+            Instruction::ConditionalTransfer { condition, .. },
+            Some(PointRole::TransferCondition),
+        ) => Some(condition.clone()),
         (Instruction::Transfer { target, .. }, Some(PointRole::Target)) => Some(match target {
             module_ir::Target::Value(e) => e.clone(),
             module_ir::Target::Plt(address) => Expr::load(Expr::Const(*address), ir::Width::U64),
@@ -891,6 +908,7 @@ fn validate_observation(
         )),
         (
             Instruction::Transfer { .. }
+            | Instruction::ConditionalTransfer { .. }
             | Instruction::Return { .. }
             | Instruction::InvalidOpcode { .. }
             | Instruction::Divide { .. }
@@ -1029,7 +1047,7 @@ fn append_edges(
         Instruction::Vector(_)
         | Instruction::StoreString { .. }
         | Instruction::MoveString { .. } => append(next, None)?,
-        Instruction::Divide { .. } => append(next, None)?,
+        Instruction::Divide { .. } | Instruction::ConditionalTransfer { .. } => append(next, None)?,
         Instruction::Transfer {
             link: Some(link), ..
         } => append(*link, None)?,

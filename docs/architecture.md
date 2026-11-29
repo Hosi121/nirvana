@@ -125,6 +125,10 @@ PCごとのメモリviewを使う既存printerが生成した断片を固定し�
 
 ## 機械語から実行IRへ
 
+moduleの`Function`は、シンボルまたはFDEで範囲を検査した物理コード領域です。論理的なソース関数の所属とは区別します。別領域へのJccは`ConditionalTransfer`、JMPは戻り先を積まない`Transfer`で表し、必要な領域を先に実体化します。領域の途中へ戻る辺は、デコード済みの命令境界と照合します。
+
+領域内のSSA・構造ASTは条件分岐のfalse側の継続を扱い、taken側は全レジスタとRAMを保持してmoduleのPCディスパッチへ渡します。この境界にCALLのclobberを加えず、移転先では元PCから局所変数を復元します。離れた領域を一つのソース関数へ所属付け、単一の構造へまとめる処理は次の回復段階です。
+
 [elf](../src/binary/elf.rs)は元のセクション座標と再配置を保持し、[object_refs](../src/binary/object_refs.rs)が実opcodeのフィールドと照合して文字列・呼出し参照を導きます。
 [loader](../src/binary/loader.rs)はオブジェクトの割当てセクションを、[linked_elf](../src/binary/linked_elf.rs)は実行ファイルのsegment・GOT・動的再配置をゲスト画像へ配置します。
 strip入力の数値入口は、[eh_frame](../src/binary/eh_frame.rs)のFDE範囲を実行可能なファイル範囲と照合して読み込みます。

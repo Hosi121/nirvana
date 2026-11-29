@@ -29,6 +29,7 @@ pub enum PointRole {
     VectorGuard,
     DivideSource,
     Target,
+    TransferCondition,
     Input { register: Reg },
     OpaqueOutput { register: Reg },
 }
@@ -54,6 +55,10 @@ pub enum BoundaryKind {
         signed: bool,
     },
     Tail,
+    ConditionalTail {
+        target: u64,
+        continuation: u64,
+    },
     Return,
     InvalidOpcode,
 }
@@ -524,6 +529,32 @@ impl Projection<'_> {
                 self.copy_assignments(address, &mut assignments, &i.assignments, true)?;
                 Control::Next
             }
+            Instruction::ConditionalTransfer {
+                condition, target, ..
+            } => {
+                self.expression(condition)?;
+                self.read(
+                    address,
+                    &mut assignments,
+                    condition.clone(),
+                    PointRole::TransferCondition,
+                )?;
+                let all: Vec<_> = (0..self.guest_registers).map(Reg).collect();
+                self.observe(address, &mut assignments, &all)?;
+                let continuation = address
+                    .checked_add(u64::from(instruction.size()))
+                    .ok_or("conditional continuation overflow")?;
+                self.boundaries.push((
+                    address,
+                    BoundaryKind::ConditionalTail {
+                        target: *target,
+                        continuation,
+                    },
+                ));
+                // Only the false edge continues in this region. The taken edge
+                // exposes canonical registers and RAM, with no opaque writes.
+                Control::Jump(continuation)
+            }
             Instruction::Transfer { target, link, .. } => {
                 let summary = match target {
                     Target::Value(Expr::Const(callee)) => self.summaries.at(*callee),
@@ -720,7 +751,9 @@ fn analyze_function(
             reached.insert(boundary.address);
             match projection.roles.get(&point.site) {
                 Some(PointRole::Target) => boundary.target_reads.extend(&point.reads),
-                Some(PointRole::DivideSource) => boundary.operand_reads.extend(&point.reads),
+                Some(PointRole::DivideSource | PointRole::TransferCondition) => {
+                    boundary.operand_reads.extend(&point.reads)
+                }
                 Some(PointRole::Input { .. }) => boundary.inputs.extend(&point.reads),
                 Some(PointRole::OpaqueOutput { register }) => {
                     boundary.outputs.push(RegisterValue {
@@ -742,6 +775,7 @@ fn analyze_function(
         {
             let preserved = match boundary.kind {
                 BoundaryKind::Divide { .. }
+                | BoundaryKind::ConditionalTail { .. }
                 | BoundaryKind::StoreString { .. }
                 | BoundaryKind::MoveString { .. } => None,
                 _ => match boundary.call_contract {

@@ -188,6 +188,11 @@ pub fn validate(
                     }
                     &[]
                 }
+                Instruction::ConditionalTransfer { .. } => {
+                    return Err(
+                        "call footprint validation cross-region conditional transfer".into(),
+                    );
+                }
                 Instruction::InvalidOpcode { .. } => {
                     return Err("call footprint validation trap outcome is not summarized".into());
                 }

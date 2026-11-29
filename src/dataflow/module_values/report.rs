@@ -117,6 +117,7 @@ impl Json {
             Some(PointRole::VectorGuard) => ("vector-guard", None, None),
             Some(PointRole::DivideSource) => ("divide-source", None, None),
             Some(PointRole::Target) => ("transfer-target", None, None),
+            Some(PointRole::TransferCondition) => ("transfer-condition", None, None),
             Some(PointRole::Input { register }) => ("boundary-input", None, Some(register.0)),
             Some(PointRole::OpaqueOutput { register }) => ("opaque-output", None, Some(register.0)),
             None => ("control", None, None),
@@ -153,6 +154,7 @@ impl Json {
                     Some(
                         PointRole::Input { .. }
                         | PointRole::Target
+                        | PointRole::TransferCondition
                         | PointRole::VectorGuard
                         | PointRole::DivideSource,
                     ) => "observation",
@@ -405,16 +407,22 @@ impl Json {
                 BoundaryKind::StoreString { .. } => "store-string",
                 BoundaryKind::MoveString { .. } => "move-string",
                 BoundaryKind::Tail => "tail",
+                BoundaryKind::ConditionalTail { .. } => "conditional-tail",
                 BoundaryKind::Return => "return",
                 BoundaryKind::InvalidOpcode => "invalid-opcode",
             })?;
             if let BoundaryKind::Call { continuation }
+            | BoundaryKind::ConditionalTail { continuation, .. }
             | BoundaryKind::Divide { continuation, .. }
             | BoundaryKind::StoreString { continuation, .. }
             | BoundaryKind::MoveString { continuation, .. } = boundary.kind
             {
                 self.raw(",\"continuation\":")?;
                 self.number(continuation)?;
+            }
+            if let BoundaryKind::ConditionalTail { target, .. } = boundary.kind {
+                self.raw(",\"target\":")?;
+                self.number(target)?;
             }
             if let BoundaryKind::Divide { width, signed, .. } = boundary.kind {
                 self.raw(",\"width\":")?;

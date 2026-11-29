@@ -204,6 +204,19 @@ impl Program {
                             }
                         };
                     }
+                    Instruction::ConditionalTransfer {
+                        condition,
+                        target,
+                        size,
+                        ..
+                    } => {
+                        machine.step(pc, &[]).map_err(stop)?;
+                        pc = if condition.evaluate(&machine).map_err(fault)? != 0 {
+                            *target
+                        } else {
+                            pc + u64::from(*size)
+                        };
+                    }
                     Instruction::Transfer { target, link, .. } => {
                         machine.step(pc, &[]).map_err(stop)?;
                         let mut value = match target {

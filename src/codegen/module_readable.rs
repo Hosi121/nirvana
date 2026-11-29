@@ -647,6 +647,30 @@ impl Renderer<'_> {
                     local_step.map_or(&instruction.assignments, |step| &step.assignments),
                 )
                 .map_err(|error| error.to_string())?,
+            Instruction::ConditionalTransfer {
+                condition,
+                target,
+                size,
+                ..
+            } => {
+                expressions
+                    .statement(
+                        code,
+                        inner,
+                        condition,
+                        "s->pc = (",
+                        &format!(
+                            ") ? UINT64_C({target}) : UINT64_C({});",
+                            address + u64::from(*size)
+                        ),
+                    )
+                    .map_err(|e| e.to_string())?;
+                line(
+                    code,
+                    inner,
+                    &format!("if(s->pc==UINT64_C({target})) goto nv_exit;"),
+                );
+            }
             Instruction::Transfer { target, link, .. } => {
                 line(code, inner, "uint64_t nv_target;");
                 if let Target::Value(value) = target {
@@ -901,6 +925,7 @@ impl Renderer<'_> {
             | Instruction::StoreString { .. }
             | Instruction::MoveString { .. }
             | Instruction::Divide { .. }
+            | Instruction::ConditionalTransfer { .. }
             | Instruction::Transfer { link: Some(_), .. } => line(code, indent, &destination(next)),
             Instruction::Return { .. }
             | Instruction::Transfer { link: None, .. }

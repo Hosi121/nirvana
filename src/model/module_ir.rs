@@ -52,6 +52,14 @@ pub enum Instruction {
         target: Target,
         link: Option<u64>,
     },
+    /// A taken edge leaves this bounded code region; the false edge stays local.
+    /// This changes only PC and never creates a guest call or return slot.
+    ConditionalTransfer {
+        address: u64,
+        size: u32,
+        condition: Expr,
+        target: u64,
+    },
     Return {
         address: u64,
         size: u32,
@@ -68,6 +76,7 @@ impl Instruction {
         match self {
             Self::Core(i) => i.address,
             Self::Transfer { address, .. }
+            | Self::ConditionalTransfer { address, .. }
             | Self::StoreString { address, .. }
             | Self::MoveString { address, .. }
             | Self::Return { address, .. }
@@ -80,6 +89,7 @@ impl Instruction {
         match self {
             Self::Core(i) => i.size,
             Self::Transfer { size, .. }
+            | Self::ConditionalTransfer { size, .. }
             | Self::StoreString { size, .. }
             | Self::MoveString { size, .. }
             | Self::Return { size, .. }
@@ -97,6 +107,8 @@ pub struct Import {
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Function {
+    /// A bounded physical code region. Cross-region edges do not imply a
+    /// source-level function call or a distinct calling convention.
     pub name: String,
     pub address: u64,
     pub size: u64,

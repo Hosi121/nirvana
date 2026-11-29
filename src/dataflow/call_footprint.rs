@@ -332,6 +332,11 @@ fn preflight(source: &[Instruction], registers: usize, work: &mut Work) -> Resul
     }
     for instruction in source {
         let assignments = match instruction {
+            Instruction::ConditionalTransfer { .. } => {
+                return Err(
+                    "call footprint cross-region conditional transfer is not summarized".into(),
+                );
+            }
             Instruction::InvalidOpcode { .. } => {
                 return Err("call footprint trap outcome is not summarized".into());
             }
@@ -562,6 +567,10 @@ fn local_source(
                     } else if offset != Some(0) {
                         local.reject("tail transfer does not restore the entry stack pointer");
                     }
+                    &[]
+                }
+                Instruction::ConditionalTransfer { .. } => {
+                    local.reject("cross-region conditional transfer is not summarized");
                     &[]
                 }
                 Instruction::InvalidOpcode { .. } => {

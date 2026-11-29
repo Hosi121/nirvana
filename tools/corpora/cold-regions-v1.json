@@ -1,0 +1,14 @@
+{
+  "schema": "nirvana-large-module-entries-v1",
+  "split": "development",
+  "build_manifest": "large-programs-v2.json",
+  "scope": "additional genlink probe of the same pinned Lua ELF",
+  "projects": [
+    {
+      "id": "lua",
+      "binary": "lua",
+      "sha256": "3a4089d53f05902c0ef50b7990fa3918243c38448928de0ae0da2561ee5d5ca6",
+      "entries": ["genlink"]
+    }
+  ]
+}

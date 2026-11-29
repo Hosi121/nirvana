@@ -133,6 +133,8 @@ RAXの上位32bitも結果入力として保持します。`Output::All`は全�
 
 ## 複数関数とPOSIX
 
+`ConditionalTransfer`は一命令を課金して条件を一度評価し、takenなら検査済みの他領域のPC、falseなら同じ領域の次命令へ進みます。レジスタ・RAM・RSPを保持します。領域をまたぐJMPも元のstackを使い、CALLの戻り先Storeを加えません。移転先の領域は、入口flagを未知として独立に検査します。現在のJcc profileは、領域内のfallthroughとデコード済みのtaken先を受理します。
+
 `module_ir::MODEL_ID`は`module-normal-ram-calls-v2`です。
 v2は既存の通常RAM・呼出し規則へ、DIV/IDIVのdivide error（#DE）を加えます。
 通常CALLはtargetを評価してから戻り先をStoreし、直接PLTではStore後にGOTを読みます。

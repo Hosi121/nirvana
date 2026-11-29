@@ -31,6 +31,8 @@ mod module_posix;
 mod module_readable;
 #[path = "module/module_readable_render.rs"]
 mod module_readable_render;
+#[path = "module/module_regions.rs"]
+mod module_regions;
 #[path = "module/module_sparse.rs"]
 mod module_sparse;
 #[path = "module/module_tail_dispatch.rs"]

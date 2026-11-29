@@ -108,6 +108,19 @@ pub fn emit_c(module: &Module) -> Result<String, String> {
                     }
                 }
             }
+            Instruction::ConditionalTransfer {
+                condition, target, ..
+            } => {
+                expressions
+                    .statement(
+                        &mut code,
+                        3,
+                        condition,
+                        "s->pc = (",
+                        &format!(") ? UINT64_C({target}) : UINT64_C({next});"),
+                    )
+                    .map_err(|error| error.to_string())?;
+            }
             Instruction::Transfer { target, link, .. } => {
                 code.push_str("            uint64_t nv_target;\n");
                 if let Target::Value(value) = target {

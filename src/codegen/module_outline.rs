@@ -161,6 +161,12 @@ fn shape_instruction(instruction: &Instruction, end: u64) -> IrInstruction {
             control: Control::Next,
         },
         Instruction::Core(instruction) => instruction.clone(),
+        Instruction::ConditionalTransfer { address, size, .. } => IrInstruction {
+            address: *address,
+            size: *size,
+            assignments: vec![],
+            control: Control::Next,
+        },
         Instruction::Vector(instruction) => IrInstruction {
             address: instruction.address,
             size: instruction.size,

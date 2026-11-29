@@ -148,6 +148,34 @@ fn lift_binary(mut binary: BinaryImage) -> Result<Module, ModuleError> {
         }
     }
     instructions.sort_by_key(Instruction::address);
+    // Dependencies may name another region's interior. It must already be an
+    // independently decoded instruction, rather than an unchecked byte offset.
+    for instruction in &instructions {
+        let owner = catalog
+            .range(..=instruction.address())
+            .next_back()
+            .map(|(address, _)| address);
+        if owner.is_none_or(|address| !required.contains(address)) {
+            continue;
+        }
+        let target = match instruction {
+            Instruction::ConditionalTransfer { target, .. } => Some(*target),
+            Instruction::Transfer {
+                target: Target::Value(Expr::Const(target)),
+                ..
+            } if !imports.iter().any(|i| i.address == *target) => Some(*target),
+            _ => None,
+        };
+        if let Some(target) = target
+            && instructions
+                .binary_search_by_key(&target, Instruction::address)
+                .is_err()
+        {
+            return Err(error(format!(
+                "direct target {target:#x} is not a decoded instruction boundary"
+            )));
+        }
+    }
     for pair in instructions.windows(2) {
         if pair[0]
             .address()
@@ -267,6 +295,17 @@ fn shape(instruction: &Instruction) -> IrInstruction {
             address: *address,
             size: *size,
             assignments: vec![marker(source.clone())],
+            control: Control::Next,
+        },
+        Instruction::ConditionalTransfer {
+            address,
+            size,
+            condition,
+            ..
+        } => IrInstruction {
+            address: *address,
+            size: *size,
+            assignments: vec![marker(condition.clone())],
             control: Control::Next,
         },
         Instruction::Transfer {
@@ -416,21 +455,39 @@ fn lift_function_inner(
                         }
                         _ => None,
                     };
-                    let instruction = if let Some((mut target, link)) = transfer {
+                    let instruction = if let Operation::Branch { target, .. } = original.operation
+                        && !(base..end).contains(&target)
+                    {
+                        if next >= end {
+                            return Err(error(
+                                "cross-region conditional transfer requires an in-region fallthrough",
+                            ));
+                        }
+                        let owner = target_region(binary, target)?;
+                        direct.insert(owner.address);
+                        let lifted =
+                            x86::lift_instruction(original).map_err(|e| error(e.to_string()))?;
+                        let Control::Branch { condition, .. } = lifted.control else {
+                            return Err(error("conditional transfer lacks a branch condition"));
+                        };
+                        Instruction::ConditionalTransfer {
+                            address,
+                            size: u32::from(original.size),
+                            condition,
+                            target,
+                        }
+                    } else if let Some((mut target, link)) = transfer {
                         if let Target::Value(Expr::Const(value)) = &target {
                             if let Some(slot) = binary.plt_slot(*value) {
                                 target = Target::Plt(slot.address);
                             } else {
-                                if !binary
-                                    .functions
-                                    .iter()
-                                    .any(|function| function.address == *value)
-                                {
-                                    return Err(error(format!(
-                                        "unsupported direct target {value:#x}: requires a bounded code region or proven PLT"
-                                    )));
+                                let owner = target_region(binary, *value)?;
+                                if link.is_some() && owner.address != *value {
+                                    return Err(error(
+                                        "direct call requires an exact bounded code-region entry",
+                                    ));
                                 }
-                                direct.insert(*value);
+                                direct.insert(owner.address);
                             }
                         }
                         Instruction::Transfer {
@@ -545,6 +602,7 @@ fn lift_function_inner(
                     }
                     Control::Return(_) => return Err(error("unexpected scalar return")),
                 },
+                Instruction::ConditionalTransfer { .. } => pending.push(next),
                 Instruction::Transfer {
                     link: Some(next), ..
                 } => {
@@ -642,6 +700,9 @@ fn lift_function_inner(
                 Control::Branch { target, .. } => Flow::Branch(target),
                 Control::Return(_) => Flow::Return,
             },
+            // Check the original Jcc's flag reads and its local continuation.
+            // The target region is validated separately with unknown entry flags.
+            Instruction::ConditionalTransfer { .. } => Flow::Next,
             Instruction::Transfer { link: None, .. }
             | Instruction::Return { .. }
             | Instruction::InvalidOpcode { .. } => Flow::Return,
@@ -675,6 +736,14 @@ fn lift_function_inner(
         discovery_declined: None,
         context_limits,
     })
+}
+
+fn target_region(binary: &BinaryImage, target: u64) -> Result<&FunctionSymbol, ModuleError> {
+    binary.functions.iter().find(|function| {
+        function.address <= target && target - function.address < function.size
+    }).ok_or_else(|| error(format!(
+        "unsupported direct target {target:#x}: requires a bounded code region or proven PLT"
+    )))
 }
 
 fn operand_target(operand: Operand, next: u64) -> Result<Target, ModuleError> {
