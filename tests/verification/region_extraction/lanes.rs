@@ -632,3 +632,83 @@ fn actual_compiler_loop_entry_induction_proves_the_peeled_index_bound() {
         },
     );
 }
+
+#[test]
+#[ignore = "requires pinned Clang18 BFS NIRVANA_GUARDED_OBJECT and NIRVANA_Z3"]
+fn actual_guarded_traversal_selection_keeps_the_original_abi_and_full_endpoints() {
+    let object = std::fs::read(std::env::var("NIRVANA_GUARDED_OBJECT").unwrap()).unwrap();
+    let source = nirvana::frontend::lift_elf_auto(&object, "fixture")
+        .unwrap()
+        .program;
+    let solver = Solver::new(std::env::var("NIRVANA_Z3").unwrap())
+        .with_timeout(std::time::Duration::from_secs(15));
+    let emission = nirvana::readable::loop_recovery::emit_readable_c(
+        &source,
+        nirvana::readable::ReadableOptions {
+            stack_register: Some(Reg(4)),
+            recover_objects: true,
+            coalesce_locals: true,
+            compact_memory: true,
+        },
+        &solver,
+    )
+    .unwrap();
+    assert!(emission.accepted(), "{:?}", emission.retention());
+    let candidate = emission.candidate().unwrap();
+    assert_eq!(candidate.recovery().kind(), "guarded_regions");
+    let recovery = candidate.recovery().guarded_recovery().unwrap();
+    recovery.validate().unwrap();
+    assert_eq!(
+        emission.selected().parameters,
+        emission.baseline().parameters
+    );
+    assert!(emission.selected().code.len() < emission.baseline().code.len());
+    assert!(emission.selected().code.contains("for ("));
+    assert_eq!(
+        recovery.verified().proof().checked(),
+        2 * (recovery.verified().proposal().entries().len() + 1)
+    );
+    assert!(recovery.verified().frame().outside_instructions > 0);
+    let data = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tools/corpora/graph-traversals-v1.inputs.txt"
+    ));
+    let memory = |words: [u64; 4], pointer: u64| {
+        let mut memory: Vec<_> = (0..512).map(|n| (n * 29 + 7) as u8).collect();
+        for (n, value) in words.iter().enumerate() {
+            if let Some(at) = pointer
+                .checked_add(n as u64 * 8)
+                .and_then(|a| a.checked_sub(4096))
+                .filter(|&a| a <= 504)
+            {
+                memory[at as usize..at as usize + 8].copy_from_slice(&value.to_le_bytes());
+            }
+        }
+        memory
+    };
+    for row in data
+        .lines()
+        .filter(|line| !line.trim().is_empty() && !line.trim_start().starts_with('#'))
+    {
+        let words: Vec<u64> = row.split_whitespace().map(|v| v.parse().unwrap()).collect();
+        let words: [u64; 4] = words.try_into().unwrap();
+        for pointer in [4224, 4095, 4607] {
+            let ram = memory(words, pointer);
+            let mut input = vec![0; source.register_count()];
+            input[4] = 4600;
+            input[7] = pointer;
+            let expected = source.run_with_memory(&input, 4096, &ram, 8192).unwrap();
+            for fresh in [0, u64::MAX] {
+                let mut display = vec![fresh; recovery.source().register_count()];
+                display[..input.len()].copy_from_slice(&input);
+                let mapped = recovery.extend_input(&display, fresh).unwrap();
+                let actual = recovery
+                    .program()
+                    .run_with_memory(&mapped, 4096, &ram, 8192)
+                    .unwrap();
+                assert_eq!(actual.status, expected.status);
+                assert_eq!(actual.state.memory, expected.state.memory);
+            }
+        }
+    }
+}

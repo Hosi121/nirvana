@@ -14,6 +14,7 @@ pub const MODEL_ID: &str = "checked-readable-loop-selection-v1";
 pub enum Retention {
     Provenance(&'static str),
     Recovery(loop_recovery::Reason),
+    Guarded(crate::transform::guarded_regions::Error),
     Rendering(ReadableError),
     Parameters,
     Quality,
@@ -23,6 +24,9 @@ impl Retention {
         match self {
             Self::Provenance(_) => "provenance_unavailable",
             Self::Recovery(loop_recovery::Reason::Unknown(_)) => "unknown",
+            Self::Guarded(crate::transform::guarded_regions::Error::Unknown(_)) => "unknown",
+            Self::Guarded(crate::transform::guarded_regions::Error::Incomplete(_)) => "incomplete",
+            Self::Guarded(_) => "recovery_unavailable",
             Self::Recovery(loop_recovery::Reason::Counterexample(_)) => "counterexample",
             Self::Recovery(loop_recovery::Reason::Incomplete(_)) => "incomplete",
             Self::Recovery(loop_recovery::Reason::NoGroups) => "no_groups",
@@ -140,13 +144,39 @@ fn recover(
         solver,
         start + Duration::from_secs(10),
     ) {
-        loop_recovery::Outcome::Recovered(recovered) => recovered,
+        loop_recovery::Outcome::Recovered(recovered) => {
+            emission.entry_attempt = Some(recovered.entry_attempt().clone());
+            Recovery::Lanes(recovered)
+        }
+        loop_recovery::Outcome::Retained {
+            reason: loop_recovery::Reason::NoGroups,
+            ..
+        } => {
+            match crate::transform::guarded_regions::recover_with_deadline(
+                &source,
+                &emission.baseline.parameters,
+                solver,
+                start + Duration::from_secs(10),
+            ) {
+                Ok(Some(recovered)) => Recovery::Guarded(Box::new(recovered)),
+                Ok(None) => {
+                    retain(
+                        &mut emission,
+                        Retention::Recovery(loop_recovery::Reason::NoGroups),
+                    );
+                    return emission;
+                }
+                Err(error) => {
+                    retain(&mut emission, Retention::Guarded(error));
+                    return emission;
+                }
+            }
+        }
         loop_recovery::Outcome::Retained { reason, .. } => {
             retain(&mut emission, Retention::Recovery(reason));
             return emission;
         }
     };
-    emission.entry_attempt = Some(recovery.entry_attempt().clone());
     let output = match super::emit_readable_c_with_storage_provenance(recovery.program(), options) {
         Ok(output) => output,
         Err(error) => {
@@ -159,10 +189,7 @@ fn recover(
         return emission;
     }
     let improves = cost(&output) < cost(&emission.baseline);
-    emission.candidate = Some(Candidate {
-        output,
-        recovery: Recovery::Lanes(recovery),
-    });
+    emission.candidate = Some(Candidate { output, recovery });
     if !improves {
         emission.retention = Some(Retention::Quality);
     }
