@@ -1,0 +1,91 @@
+{
+  "schema": "nirvana-structure-corpus-v1",
+  "corpus_id": "nirvana-bmi2-v1",
+  "profile": "nirvana-fixture-state4-checked-v1",
+  "compiler_profiles": [
+    "gcc-O0",
+    "gcc-O2",
+    "clang18-O0",
+    "clang18-O2"
+  ],
+  "input_flags": [
+    "-mbmi2",
+    "-fno-stack-protector"
+  ],
+  "cpu_features": [
+    "bmi2"
+  ],
+  "cohort_policy": "Development-only BMI2 compiler profiles. Existing78 compiled inputs and sealed holdout keep their cohorts.",
+  "cases": [
+    {
+      "id": "wide-product",
+      "family": "unsigned-wide-product-64",
+      "cohort": "development",
+      "source": "tests/fixtures/bmi2/wide-product.c",
+      "source_sha256": "2529602d7ef4e7fd2153ebeebfa9309d21e63026da08390c39f6bde84fb6800d",
+      "function": "fixture",
+      "shape": "64-bit unsigned full product with both result halves observed",
+      "origin": "repository-authored BMI2 compiler fixture"
+    },
+    {
+      "id": "wide-product-word",
+      "family": "unsigned-wide-product-32",
+      "cohort": "development",
+      "source": "tests/fixtures/bmi2/wide-product-word.c",
+      "source_sha256": "e9d0119a38036d0a31b3ad0aab6a3543d6445dfd16d918699427fcda217d57c5",
+      "function": "fixture",
+      "shape": "32-bit unsigned full product with both result halves observed",
+      "origin": "repository-authored BMI2 compiler fixture"
+    },
+    {
+      "id": "variable-shifts",
+      "family": "variable-logical-arithmetic-shifts-64",
+      "cohort": "development",
+      "source": "tests/fixtures/bmi2/variable-shifts.c",
+      "source_sha256": "374cd33a3c4d28c75ba04c1b202dfff559d27a6f885595d2ccba8137e2bde839",
+      "function": "fixture",
+      "shape": "64-bit left, logical-right and arithmetic-right shifts with masked counts",
+      "origin": "repository-authored BMI2 compiler fixture"
+    },
+    {
+      "id": "variable-shifts-word",
+      "family": "variable-logical-arithmetic-shifts-32",
+      "cohort": "development",
+      "source": "tests/fixtures/bmi2/variable-shifts-word.c",
+      "source_sha256": "317c0a515af8a18b1932783432fb05bd2d56ec3553314ca11d37a6b7fbdffe2e",
+      "function": "fixture",
+      "shape": "32-bit left, logical-right and arithmetic-right shifts with masked counts",
+      "origin": "repository-authored BMI2 compiler fixture"
+    },
+    {
+      "id": "mask-bits",
+      "family": "variable-low-bit-mask-64",
+      "cohort": "development",
+      "source": "tests/fixtures/bmi2/mask-bits.c",
+      "source_sha256": "77afdb25bfb731d93a955ad021759a724f7e856270dcac8f047d439455a8569a",
+      "function": "fixture",
+      "shape": "64-bit value masked below a variable bit position with observable updates",
+      "origin": "repository-authored BMI2 compiler fixture"
+    },
+    {
+      "id": "mask-bits-word",
+      "family": "variable-low-bit-mask-32",
+      "cohort": "development",
+      "source": "tests/fixtures/bmi2/mask-bits-word.c",
+      "source_sha256": "0bf9e174524a5ae8261d51fbda8f1f85b9c80be6f978177799d44defc4657e20",
+      "function": "fixture",
+      "shape": "32-bit value masked below a variable bit position with observable updates",
+      "origin": "repository-authored BMI2 compiler fixture"
+    },
+    {
+      "id": "constant-quotient-remainder",
+      "family": "constant-division-remainder-bmi2",
+      "cohort": "development",
+      "source": "tests/fixtures/recovery/unsigned-div-constant.c",
+      "source_sha256": "e0bb20525288225fd71dd677027d8336c2c513ce0bb1f6a5b2144dc89a110267",
+      "function": "fixture",
+      "shape": "64-bit and32-bit constant quotient and remainder with observable memory updates",
+      "origin": "existing repository arithmetic fixture under the BMI2 compiler profile"
+    }
+  ]
+}
