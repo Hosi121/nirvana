@@ -93,7 +93,15 @@ fn all_register_codes_and_aliases_use_only_reserved_vector_registers() {
         (Some(0x66), 0xef),
         (Some(0x66), 0xd4),
         (Some(0x66), 0x6c),
+        (Some(0x66), 0x60),
+        (Some(0x66), 0x61),
+        (Some(0x66), 0x62),
+        (Some(0x66), 0x68),
+        (Some(0x66), 0x69),
+        (Some(0x66), 0x6a),
+        (Some(0x66), 0x6d),
         (Some(0xf3), 0x7e),
+        (Some(0x66), 0xd6),
     ] {
         for destination in 0..16 {
             for source in 0..16 {
@@ -118,6 +126,10 @@ fn all_register_codes_and_aliases_use_only_reserved_vector_registers() {
                 let source_low = 32 + source as usize * 2;
                 let mut expected = registers;
                 match opcode {
+                    0xd6 => {
+                        expected[source_low] = registers[destination_low];
+                        expected[source_low + 1] = 0;
+                    }
                     0x7e => {
                         expected[destination_low] = registers[source_low];
                         expected[destination_low + 1] = 0;
@@ -130,7 +142,26 @@ fn all_register_codes_and_aliases_use_only_reserved_vector_registers() {
                         expected[destination_low] ^= registers[source_low];
                         expected[destination_low + 1] ^= registers[source_low + 1];
                     }
-                    0x6c => expected[destination_low + 1] = registers[source_low],
+                    0x60..=0x62 | 0x68..=0x6a | 0x6c | 0x6d => {
+                        let bits = match opcode {
+                            0x60 | 0x68 => 8,
+                            0x61 | 0x69 => 16,
+                            0x62 | 0x6a => 32,
+                            _ => 64,
+                        };
+                        let high = usize::from(matches!(opcode, 0x68..=0x6a | 0x6d));
+                        let mut output = Vec::new();
+                        for byte in (0..8).step_by(bits / 8) {
+                            for input in [destination_low, source_low] {
+                                let bytes = registers[input + high].to_le_bytes();
+                                output.extend_from_slice(&bytes[byte..byte + bits / 8]);
+                            }
+                        }
+                        expected[destination_low] =
+                            u64::from_le_bytes(output[..8].try_into().unwrap());
+                        expected[destination_low + 1] =
+                            u64::from_le_bytes(output[8..].try_into().unwrap());
+                    }
                     0xd4 => {
                         expected[destination_low] =
                             registers[destination_low].wrapping_add(registers[source_low]);
@@ -407,20 +438,21 @@ fn legacy_decoders_remain_opt_out_and_unsupported_forms_fail_closed() {
         &[0x66, 0x0f, 0x70, 0xc1, 0xee],
         &[0x66, 0x48, 0x0f, 0x7e, 0xc0],
         &[0xf3, 0x0f, 0x7e, 0x07],
+        &[0x66, 0x0f, 0x6e, 0xc0],
+        &[0x66, 0x48, 0x0f, 0x6e, 0x00],
+        &[0x66, 0x0f, 0xd6, 0x00],
     ] {
         assert!(x86::decode_at(bytes, 0).is_err());
         assert!(x86::decode_reference_at(bytes, 0).is_err());
         assert!(x86::decode_vector_at(bytes, 0).is_ok());
     }
     for bytes in [
-        &[0x66, 0x0f, 0x6e, 0xc0][..],   // MOVD is not MOVQ.
-        &[0x66, 0x48, 0x0f, 0x6e, 0x00], // Unsupported MOVQ m64.
-        &[0x0f, 0x16, 0xc0],             // MOVLHPS is not MOVHPS.
-        &[0x66, 0x0f, 0x10, 0xc0],       // MOVUPD.
-        &[0x66, 0x0f, 0x28, 0xc0],       // MOVAPD.
-        &[0xf3, 0x0f, 0x10, 0xc0],       // MOVSS.
-        &[0xf2, 0x0f, 0x10, 0xc0],       // MOVSD.
-        &[0x0f, 0x6f, 0xc0],             // MMX.
+        &[0x0f, 0x16, 0xc0][..],   // MOVLHPS is not MOVHPS.
+        &[0x66, 0x0f, 0x10, 0xc0], // MOVUPD.
+        &[0x66, 0x0f, 0x28, 0xc0], // MOVAPD.
+        &[0xf3, 0x0f, 0x10, 0xc0], // MOVSS.
+        &[0xf2, 0x0f, 0x10, 0xc0], // MOVSD.
+        &[0x0f, 0x6f, 0xc0],       // MMX.
         &[0xf3, 0x0f, 0xef, 0xc0],
         &[0x66, 0x0f, 0x57, 0xc0],
         &[0xc5, 0xf8, 0x57, 0xc0],
@@ -507,13 +539,20 @@ fn native_oracle(
         }
         assembly.push_str("lea r8, [rdi+32]\nmov r9, 8\n");
         let operand = if let Some(register) = case.gpr {
-            let gpr = ["rax", "r10", "r15"][register as usize];
-            writeln!(assembly, "mov {gpr}, [rdi+16]").unwrap();
+            let full = ["rax", "r10", "r15"][register as usize];
+            let gpr = if case.mnemonic == "movd" {
+                ["eax", "r10d", "r15d"][register as usize]
+            } else {
+                full
+            };
+            writeln!(assembly, "mov {full}, [rdi+16]").unwrap();
             gpr.to_owned()
         } else if let Some(register) = case.source {
             format!("xmm{register}")
         } else {
-            let width = if matches!(case.mnemonic, "movhps" | "movq") {
+            let width = if case.mnemonic == "movd" {
+                "dword"
+            } else if matches!(case.mnemonic, "movhps" | "movq") {
                 "qword"
             } else {
                 "xmmword"
@@ -633,6 +672,13 @@ fn assembler_encoded_forms_match_native_sse_results_memory_and_preserved_flags()
         "pxor",
         "xorps",
         "punpcklqdq",
+        "punpcklbw",
+        "punpcklwd",
+        "punpckldq",
+        "punpckhbw",
+        "punpckhwd",
+        "punpckhdq",
+        "punpckhqdq",
         "movq",
     ] {
         for destination in [0, 7, 8, 15] {
@@ -656,7 +702,7 @@ fn assembler_encoded_forms_match_native_sse_results_memory_and_preserved_flags()
                 gpr: None,
                 immediate: None,
             });
-            if matches!(mnemonic, "movaps" | "movups" | "movdqa" | "movdqu") {
+            if matches!(mnemonic, "movaps" | "movups" | "movdqa" | "movdqu" | "movq") {
                 cases.push(OracleCase {
                     mnemonic,
                     destination,
@@ -669,6 +715,26 @@ fn assembler_encoded_forms_match_native_sse_results_memory_and_preserved_flags()
         }
     }
     for destination in 0..16 {
+        for store in [false, true] {
+            cases.push(OracleCase {
+                mnemonic: "movd",
+                destination,
+                source: None,
+                store,
+                gpr: None,
+                immediate: None,
+            });
+            for gpr in 0..3 {
+                cases.push(OracleCase {
+                    mnemonic: "movd",
+                    destination,
+                    source: None,
+                    store,
+                    gpr: Some(gpr),
+                    immediate: None,
+                });
+            }
+        }
         cases.push(OracleCase {
             mnemonic: "movhps",
             destination,
@@ -804,7 +870,12 @@ fn assembler_encoded_forms_match_native_sse_results_memory_and_preserved_flags()
                 .map(|g| [0, 10, 15][g as usize]);
             let mut expected_gp = registers[..32].to_vec();
             if let Some(gpr) = gpr_output {
-                expected_gp[gpr] = registers[32 + case.destination as usize * 2];
+                expected_gp[gpr] = registers[32 + case.destination as usize * 2]
+                    & if case.mnemonic == "movd" {
+                        u64::from(u32::MAX)
+                    } else {
+                        u64::MAX
+                    };
             }
             assert_eq!(actual.registers[..32], expected_gp);
             let output = [

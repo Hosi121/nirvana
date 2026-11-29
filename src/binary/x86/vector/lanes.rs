@@ -14,6 +14,35 @@ fn shift(value: Expr, count: u64, left: bool) -> Expr {
     }
 }
 
+/// Interleave equal-sized unsigned elements from one 64-bit half of each
+/// operand. Each output is evaluated before either architectural half changes.
+pub(super) fn unpack(left: Expr, right: Expr, bits: u8) -> (Expr, Expr) {
+    if bits == 64 {
+        return (left, right);
+    }
+    let bits = u64::from(bits);
+    let mask = (1_u64 << bits) - 1;
+    let part = |start: u64| {
+        let mut value = Expr::Const(0);
+        for index in 0..32 / bits {
+            for (side, source) in [left.clone(), right.clone()].into_iter().enumerate() {
+                let element = Expr::binary(
+                    BinaryOp::And,
+                    shift(source, (start + index) * bits, false),
+                    Expr::Const(mask),
+                );
+                value = Expr::binary(
+                    BinaryOp::Or,
+                    value,
+                    shift(element, (2 * index + side as u64) * bits, true),
+                );
+            }
+        }
+        value
+    };
+    (part(0), part(32 / bits))
+}
+
 pub(super) fn shift_quadwords(register: u8, count: u8) -> (Expr, Expr) {
     if count >= 64 {
         return (Expr::Const(0), Expr::Const(0));

@@ -98,9 +98,9 @@ enum Operation {
     Move { store: bool, alignment: u32 },
     Xor,
     AddQuadwords,
-    UnpackLow,
-    MoveQuadword { store: bool },
-    MoveLowQuadword,
+    Unpack { bits: u8, high: bool },
+    MoveScalar { store: bool, width: Width },
+    MoveLowQuadword { store: bool },
     MoveHigh,
     ShiftImmediate,
     ShuffleDwords,
@@ -179,16 +179,30 @@ impl Decoder<'_> {
                 alignment: 1,
             }),
             (None, 0x57) | (Some(0x66), 0xef) => Ok(Operation::Xor),
-            (Some(0x66), 0x6c) => Ok(Operation::UnpackLow),
+            (Some(0x66), opcode @ (0x60..=0x62 | 0x68..=0x6a | 0x6c | 0x6d)) => {
+                Ok(Operation::Unpack {
+                    bits: match opcode {
+                        0x60 | 0x68 => 8,
+                        0x61 | 0x69 => 16,
+                        0x62 | 0x6a => 32,
+                        _ => 64,
+                    },
+                    high: matches!(opcode, 0x68..=0x6a | 0x6d),
+                })
+            }
             (Some(0x66), 0xd4) => Ok(Operation::AddQuadwords),
             (Some(0x66), 0x73) => Ok(Operation::ShiftImmediate),
             (Some(0x66), 0x70) => Ok(Operation::ShuffleDwords),
-            (Some(0xf3), 0x7e) => Ok(Operation::MoveLowQuadword),
-            (Some(0x66), opcode @ (0x6e | 0x7e)) if self.rex & 8 != 0 => {
-                Ok(Operation::MoveQuadword {
-                    store: opcode == 0x7e,
-                })
-            }
+            (Some(0xf3), 0x7e) => Ok(Operation::MoveLowQuadword { store: false }),
+            (Some(0x66), 0xd6) => Ok(Operation::MoveLowQuadword { store: true }),
+            (Some(0x66), opcode @ (0x6e | 0x7e)) => Ok(Operation::MoveScalar {
+                store: opcode == 0x7e,
+                width: if self.rex & 8 != 0 {
+                    Width::U64
+                } else {
+                    Width::U32
+                },
+            }),
             // Observed in the non-PIE O2 HTTP fixture. The register form of
             // 0F16 is MOVLHPS and is intentionally not accepted as MOVHPS.
             (None, 0x16) => Ok(Operation::MoveHigh),
@@ -263,13 +277,13 @@ fn address_expr(address: Addressing, next: u64) -> Expr {
 /// Decode and lift one supported legacy SSE instruction at `address`.
 ///
 /// This does not change `decode_at` or `decode_reference_at`. Supported forms
-/// are PXOR/XORPS, MOVAPS/UPS/DQA/DQU (register or m128), PUNPCKLQDQ (register
-/// or m128), MOVQ between a 64-bit GPR and XMM, MOVQ from XMM/m64 to XMM,
+/// are PXOR/XORPS, MOVAPS/UPS/DQA/DQU (register or m128), PUNPCKL/H{BW,WD,DQ,QDQ} (register
+/// or m128), MOVD/MOVQ between GPR/m32/m64 and XMM, MOVQ between XMM/m64 and XMM,
 /// and MOVHPS from m64. Register
 /// PADDQ, PSHUFD and immediate PSRLQ/PSRLDQ use explicit 64-bit lane values.
 /// Shifts saturate at the vector/lane width. Legacy XOR/unpack
 /// memory operands, MOVAPS, and MOVDQA require 16-byte alignment. Other SIMD,
-/// VEX/EVEX, GPR-form memory MOVQ/PADDQ/PSHUFD, and redundant prefixes return `DecodeError`.
+/// VEX/EVEX, memory PADDQ/PSHUFD, and redundant prefixes return `DecodeError`.
 pub fn decode_vector_at(bytes: &[u8], address: u64) -> Result<VectorInstruction, DecodeError> {
     let mut decoder = Decoder {
         bytes,
@@ -281,10 +295,7 @@ pub fn decode_vector_at(bytes: &[u8], address: u64) -> Result<VectorInstruction,
     let (register, source) = decoder.modrm()?;
     if matches!(
         operation,
-        Operation::MoveQuadword { .. }
-            | Operation::AddQuadwords
-            | Operation::ShuffleDwords
-            | Operation::ShiftImmediate
+        Operation::AddQuadwords | Operation::ShuffleDwords | Operation::ShiftImmediate
     ) && !matches!(source, Source::Register(_))
     {
         return Err(decoder.error("vector operation requires a register operand"));
@@ -324,18 +335,62 @@ pub fn decode_vector_at(bytes: &[u8], address: u64) -> Result<VectorInstruction,
             Operation::ShuffleDwords => {
                 Some((register, lanes::shuffle_dwords(operand, immediate.unwrap())))
             }
-            Operation::MoveQuadword { store: true } => {
-                instruction
-                    .assignments
-                    .push(assign(usize::from(operand), r(lane(register, false))));
-                return Ok(instruction);
-            }
             _ => None,
         };
         if let Some((destination, (low, high))) = result {
             commit(&mut instruction.assignments, destination, low, high);
             return Ok(instruction);
         }
+    }
+    if matches!(
+        operation,
+        Operation::MoveScalar { store: true, .. } | Operation::MoveLowQuadword { store: true }
+    ) {
+        let width = match operation {
+            Operation::MoveScalar { width, .. } => width,
+            _ => Width::U64,
+        };
+        let value = Expr::binary(
+            BinaryOp::And,
+            r(lane(register, false)),
+            Expr::Const(width.mask()),
+        );
+        match source {
+            Source::Register(destination) => {
+                if matches!(operation, Operation::MoveScalar { .. }) {
+                    instruction
+                        .assignments
+                        .push(assign(usize::from(destination), value));
+                } else {
+                    commit(
+                        &mut instruction.assignments,
+                        destination,
+                        value,
+                        Expr::Const(0),
+                    );
+                }
+            }
+            Source::Memory(memory) => {
+                let address = address_expr(memory, next);
+                instruction.memory = Some(VectorMemory {
+                    address: address.clone(),
+                    width: width.bytes() as u32,
+                    access: AccessKind::Write,
+                    alignment: 1,
+                });
+                instruction.assignments.extend([
+                    assign(ADDRESS, address),
+                    Assignment {
+                        destination: Place::Memory {
+                            address: r(ADDRESS),
+                            width,
+                        },
+                        value,
+                    },
+                ]);
+            }
+        }
+        return Ok(instruction);
     }
     if let Operation::Move {
         store: true,
@@ -384,8 +439,15 @@ pub fn decode_vector_at(bytes: &[u8], address: u64) -> Result<VectorInstruction,
     }
     let (source_low, source_high) = match source {
         Source::Register(source) => {
-            if matches!(operation, Operation::MoveQuadword { store: false }) {
-                (r(usize::from(source)), Expr::Const(0))
+            if let Operation::MoveScalar { width, .. } = operation {
+                (
+                    Expr::binary(
+                        BinaryOp::And,
+                        r(usize::from(source)),
+                        Expr::Const(width.mask()),
+                    ),
+                    Expr::Const(0),
+                )
             } else {
                 (r(lane(source, false)), r(lane(source, true)))
             }
@@ -393,7 +455,8 @@ pub fn decode_vector_at(bytes: &[u8], address: u64) -> Result<VectorInstruction,
         Source::Memory(memory) => {
             let (width, alignment) = match operation {
                 Operation::Move { alignment, .. } => (16, alignment),
-                Operation::MoveHigh | Operation::MoveLowQuadword => (8, 1),
+                Operation::MoveHigh | Operation::MoveLowQuadword { .. } => (8, 1),
+                Operation::MoveScalar { width, .. } => (width.bytes() as u32, 1),
                 _ => (16, 16),
             };
             let address = address_expr(memory, next);
@@ -405,7 +468,10 @@ pub fn decode_vector_at(bytes: &[u8], address: u64) -> Result<VectorInstruction,
             });
             instruction.assignments.extend([
                 assign(ADDRESS, address),
-                assign(SOURCE_LOW, Expr::load(r(ADDRESS), Width::U64)),
+                assign(
+                    SOURCE_LOW,
+                    Expr::load(r(ADDRESS), if width == 4 { Width::U32 } else { Width::U64 }),
+                ),
             ]);
             if width == 16 {
                 instruction.assignments.push(assign(
@@ -417,21 +483,25 @@ pub fn decode_vector_at(bytes: &[u8], address: u64) -> Result<VectorInstruction,
         }
     };
     let (low, high) = match operation {
-        Operation::Move { .. } | Operation::MoveQuadword { store: false } => {
-            (source_low, source_high)
-        }
-        Operation::MoveLowQuadword => (source_low, Expr::Const(0)),
+        Operation::Move { .. } => (source_low, source_high),
+        Operation::MoveLowQuadword { store: false }
+        | Operation::MoveScalar { store: false, .. } => (source_low, Expr::Const(0)),
         Operation::Xor => (
             Expr::binary(BinaryOp::Xor, r(lane(register, false)), source_low),
             Expr::binary(BinaryOp::Xor, r(lane(register, true)), source_high),
         ),
-        Operation::UnpackLow => (r(lane(register, false)), source_low),
+        Operation::Unpack { bits, high } => lanes::unpack(
+            r(lane(register, high)),
+            if high { source_high } else { source_low },
+            bits,
+        ),
         Operation::MoveHigh => (r(lane(register, false)), source_low),
         Operation::AddQuadwords => (
             add(r(lane(register, false)), source_low),
             add(r(lane(register, true)), source_high),
         ),
-        Operation::MoveQuadword { store: true }
+        Operation::MoveScalar { store: true, .. }
+        | Operation::MoveLowQuadword { store: true }
         | Operation::ShiftImmediate
         | Operation::ShuffleDwords => unreachable!(),
     };
