@@ -34,6 +34,16 @@ fn c_integer_promotions_precedence_and_shift_counts_match_u64_ir() {
         b(UMulHigh, b(Mul, r(0), r(1)), b(Add, r(2), c(17))),
         b(SMulHigh, b(Mul, r(0), r(1)), b(Add, r(2), c(17))),
         b(AShr, b(Sub, r(0), r(1)), r(2)),
+        b(Shl, b(Or, b(Eq, r(0), r(1)), b(Ult, r(1), r(0))), r(2)),
+        b(Sub, b(And, b(Eq, r(0), r(1)), b(Ule, r(1), r(0))), c(1)),
+        b(
+            Mul,
+            b(Or, b(And, r(0), c(1)), b(And, r(1), c(1))),
+            c(u64::MAX),
+        ),
+        b(Eq, b(Xor, b(And, r(0), c(1)), c(1)), c(0)),
+        b(Ne, c(0), b(Xor, c(1), b(And, r(0), c(1)))),
+        b(Eq, b(Xor, r(0), c(1)), c(0)),
     ];
     let values = [0, 1, 2, 31, 63, 64, 65, 1 << 63, u64::MAX];
     for optimization in ["-O0", "-O2"] {

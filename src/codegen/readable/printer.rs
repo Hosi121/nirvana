@@ -278,6 +278,37 @@ impl Printer<'_> {
                 }
             }
             Expr::Binary(op, left, right) => {
+                // Removing a Boolean XOR-with-one truth wrapper preserves
+                // the payload's reads and lazy arms exactly once. Constants
+                // can occur on either side of commutative Eq/Ne and XOR.
+                if matches!(op, BinaryOp::Eq | BinaryOp::Ne) {
+                    let payload = match (&**left, &**right) {
+                        (value, Expr::Const(0)) | (Expr::Const(0), value) => Some(value),
+                        _ => None,
+                    };
+                    if let Some(Expr::Binary(BinaryOp::Xor, a, b)) = payload {
+                        let truth = match (&**a, &**b) {
+                            (value, Expr::Const(1)) | (Expr::Const(1), value)
+                                if crate::transform::simplify::boolean(value) =>
+                            {
+                                Some(value)
+                            }
+                            _ => None,
+                        };
+                        if let Some(truth) = truth {
+                            let value = self.expression_at(truth, point);
+                            return if *op == BinaryOp::Eq {
+                                value
+                            } else {
+                                Render {
+                                    text: format!("!{}", value.child(12)),
+                                    precedence: 12,
+                                    unsigned: false,
+                                }
+                            };
+                        }
+                    }
+                }
                 // Truth wrappers are introduced by control-flow rendering.
                 // Only remove/invert these wrappers; general algebra here can
                 // erase a variable after dependency/allocation analysis.
@@ -381,8 +412,15 @@ impl Printer<'_> {
                 let shift = matches!(op, BinaryOp::Shl | BinaryOp::Shr);
                 // A comparison in C has type int. Promote before wrapping
                 // arithmetic and before a shift, not after a possible overflow.
-                let promote = !comparison && (!l.unsigned && (!r.unsigned || shift));
                 let bitwise = matches!(op, BinaryOp::And | BinaryOp::Or | BinaryOp::Xor);
+                let boolean_bitwise = bitwise
+                    && crate::transform::simplify::boolean(left)
+                    && crate::transform::simplify::boolean(right);
+                // C int can represent every Boolean bitwise result. Retain
+                // eager bitwise evaluation; enclosing arithmetic/shift still
+                // promotes to uint64_t through Render::u64().
+                let promote =
+                    !comparison && !boolean_bitwise && (!l.unsigned && (!r.unsigned || shift));
                 // Equal bitwise operators associate without changing any bits.
                 // Keep mixed/arithmetic operands parenthesized for C warnings.
                 let bitwise_precedence = |operand: &Expr| {
@@ -420,7 +458,7 @@ impl Printer<'_> {
                 Render {
                     text: format!("{left_text} {symbol} {right_text}"),
                     precedence,
-                    unsigned: !comparison,
+                    unsigned: !comparison && (!boolean_bitwise || l.unsigned || r.unsigned),
                 }
             }
         }

@@ -98,7 +98,9 @@ fn pure(expression: &Expr) -> bool {
     }
 }
 
-fn boolean(expression: &Expr) -> bool {
+/// The successful result is in 0..=1. This is a value property; operands may
+/// still read memory or fault, so callers retain every evaluation site.
+pub(crate) fn boolean(expression: &Expr) -> bool {
     match expression {
         Expr::Const(value) => *value <= 1,
         Expr::Binary(B::Eq | B::Ne | B::Ult | B::Ule, ..) => true,
