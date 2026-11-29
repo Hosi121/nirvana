@@ -22,6 +22,8 @@ FDEは関数の一部の場合もあるため、合成名`sub_ADDRESS`を持つ�
 `effects-*`は単一関数と`puts`、`module-*`は内部・間接CALL・RETとPOSIX importを扱います。
 初期状態はロード直後のモデル画像です。疎なRAM、stream binding、TLS、外部効果の規則は[実行モデル](equivalence.md#複数関数とposix)にあります。
 
+再配置可能ELFの`references`は、文字列と外部関数のアドレスをCFG上で追跡します。レジスタの書換え先は共通の実行IRから取得し、コピー・LEA・呼出し規約の規則と組み合わせます。[固定比較](../tools/corpora/reference-write-effects-v1.m5.json)では、同じ10個のELFで古い引数に基づく文字列ヒント8件を解消し、読取り専用・無関係な書込みを持つ2例のヒントを維持しました。
+
 デコーダは入口から直接辺と継続先をたどり、命令先頭・範囲・必要byteを検査します。
 表の初期値から追加命令を発見し、動的移転は現在のRAMから評価します。
 `module-jumps`は候補・読取り位置・範囲のヒントと未知の残余を表示し、探索上限に達した分岐を`context_limited_branches`へ記録します。

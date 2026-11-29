@@ -1,0 +1,203 @@
+{
+  "schema": "nirvana-reference-write-effects-m5-v1",
+  "milestones": [
+    "M5",
+    "M1"
+  ],
+  "goal": "Keep file-literal hints and indirect call targets tied to registers that still contain the resolved address.",
+  "baseline_binary": {
+    "version": "nirvana 0.1.0 git=479b44c209cab65ecc4f8cd4304cb6d763f828c5 source_dirty=false",
+    "sha256": "2289f1ae0a60de255825ba1fd47d6130eb83655a1f691b4edd8f25d5d7e8d6d9"
+  },
+  "candidate_binary": {
+    "version": "nirvana 0.1.0 git=36a67753cda6e838b597c443ee13a96abb45c1de source_dirty=false",
+    "sha256": "7aef726b7f89cfdc96781765577dca9990f8e204dd565b2177a71b112766d352"
+  },
+  "implementation_revision": "36a67753cda6e838b597c443ee13a96abb45c1de",
+  "compiler": {
+    "version": "cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+    "sha256": "1b99826121ae6682a634e5efe09bd3e3df58ce58e0b28f849114ab5b89139c26"
+  },
+  "observation": "Same10 development ELF objects, exact instruction bytes, source hashes and reference/call metadata; source_hint read from the actual CLI JSON.",
+  "contract": {
+    "writes": "Compute a bounded GPR write mask once per decoded instruction from the shared executable lowering; MOV/LEA retain their established reference rules.",
+    "calls": "Existing SysV caller-saved clobbers remain explicit for reference-only calls.",
+    "division": "DIV/IDIV clobber RAX and, above8-bit operand width, RDX. The8-bit form writes AX and preserves RDX.",
+    "unavailable": "An instruction without executable lowering invalidates all tracked GPR addresses.",
+    "effects": "Reference hints and target resolution change; executable IR and machine instruction semantics keep their existing implementation."
+  },
+  "result": {
+    "before": {
+      "profiles": 10,
+      "correct": 2,
+      "incorrect": 8
+    },
+    "after": {
+      "profiles": 10,
+      "correct": 10,
+      "incorrect": 0
+    },
+    "identical_source_and_object_hashes": 10,
+    "identical_relocations_literals_and_direct_targets": 10,
+    "retained_controls": [
+      "read-only BT on the argument",
+      "CQO writing an unrelated register"
+    ],
+    "repaired_families": [
+      "SHLD/SHRD",
+      "BTS/BTR/BTC",
+      "DIV/IDIV quotient and remainder",
+      "CWD/CDQ/CQO"
+    ],
+    "adoption": "Retire8 stale literal hints while preserving2 controls; actual lowered writes also govern indirect function-address facts."
+  },
+  "inputs": [
+    {
+      "id": "shld",
+      "source_sha256": "dbe851a8dfdb33ed0ec83987f014b3f35bd12374de247df3d8e9a9245ecdf458",
+      "object_sha256": "c475681d0cb4363f155464261545643aede963bff3e07bb40cd5e31a8ef910ef",
+      "source_asm": ".text\n.globl fixture\n.type fixture,@function\nfixture:\nlea .Lone(%rip),%rdi\nshld $1,%rax,%rdi\ncall puts@PLT\nret\n.size fixture,.-fixture\n.section .rodata,\"a\",@progbits\n.Lone:.asciz \"first\"\n.section .note.GNU-stack,\"\",@progbits\n",
+      "before_hint": "puts(\"first\")",
+      "after_hint": null,
+      "expected": null,
+      "before_report_sha256": "56386ffd1e25d5558c74ec069495a74150b119815df9babade34083887c4afad",
+      "after_report_sha256": "91c95638e9854b4e950a0ae94886203a58554ce8dbe56892a9b8a4d4d87e6593"
+    },
+    {
+      "id": "shrd",
+      "source_sha256": "091e8fb4dd21af029b083ceafe668e701bb049dfd8bf1b285d8fd10aed6ec522",
+      "object_sha256": "f26529b52afe806b57583faffa6f8ee336560a823a59f93e97457cbfaa56b93c",
+      "source_asm": ".text\n.globl fixture\n.type fixture,@function\nfixture:\nlea .Lone(%rip),%rdi\nshrd $1,%rax,%rdi\ncall puts@PLT\nret\n.size fixture,.-fixture\n.section .rodata,\"a\",@progbits\n.Lone:.asciz \"first\"\n.section .note.GNU-stack,\"\",@progbits\n",
+      "before_hint": "puts(\"first\")",
+      "after_hint": null,
+      "expected": null,
+      "before_report_sha256": "56386ffd1e25d5558c74ec069495a74150b119815df9babade34083887c4afad",
+      "after_report_sha256": "91c95638e9854b4e950a0ae94886203a58554ce8dbe56892a9b8a4d4d87e6593"
+    },
+    {
+      "id": "bts",
+      "source_sha256": "129fb03172f892be07505b045dd50fa677299ad28fb2e31b4877d6b52dabd635",
+      "object_sha256": "c86f23e7c6068d3d3d56abe467663b47995a11b1feaed6838b1345ca70c4954a",
+      "source_asm": ".text\n.globl fixture\n.type fixture,@function\nfixture:\nlea .Lone(%rip),%rdi\nbts $6,%rdi\ncall puts@PLT\nret\n.size fixture,.-fixture\n.section .rodata,\"a\",@progbits\n.Lone:.asciz \"first\"\n.section .note.GNU-stack,\"\",@progbits\n",
+      "before_hint": "puts(\"first\")",
+      "after_hint": null,
+      "expected": null,
+      "before_report_sha256": "56386ffd1e25d5558c74ec069495a74150b119815df9babade34083887c4afad",
+      "after_report_sha256": "91c95638e9854b4e950a0ae94886203a58554ce8dbe56892a9b8a4d4d87e6593"
+    },
+    {
+      "id": "btr",
+      "source_sha256": "b8dbba48bc7150f36b01a2f5559bd95aed1ff7709d2241da1b9e20bcb1165ed4",
+      "object_sha256": "027c3825ecc135e9a7fe9b73b85d22b71350e04698d7239e6b5b1cc015a62cec",
+      "source_asm": ".text\n.globl fixture\n.type fixture,@function\nfixture:\nlea .Lone(%rip),%rdi\nbtr $6,%rdi\ncall puts@PLT\nret\n.size fixture,.-fixture\n.section .rodata,\"a\",@progbits\n.Lone:.asciz \"first\"\n.section .note.GNU-stack,\"\",@progbits\n",
+      "before_hint": "puts(\"first\")",
+      "after_hint": null,
+      "expected": null,
+      "before_report_sha256": "56386ffd1e25d5558c74ec069495a74150b119815df9babade34083887c4afad",
+      "after_report_sha256": "91c95638e9854b4e950a0ae94886203a58554ce8dbe56892a9b8a4d4d87e6593"
+    },
+    {
+      "id": "btc",
+      "source_sha256": "6a3cda061878df49b757d429032391fdafb171f03552d3bcb48d9c5c569add52",
+      "object_sha256": "7cc8cf64a7261cd8c54bc073cd7614121a1e0200b812e1bbabcf0fc75d7b5e6a",
+      "source_asm": ".text\n.globl fixture\n.type fixture,@function\nfixture:\nlea .Lone(%rip),%rdi\nbtc $6,%rdi\ncall puts@PLT\nret\n.size fixture,.-fixture\n.section .rodata,\"a\",@progbits\n.Lone:.asciz \"first\"\n.section .note.GNU-stack,\"\",@progbits\n",
+      "before_hint": "puts(\"first\")",
+      "after_hint": null,
+      "expected": null,
+      "before_report_sha256": "56386ffd1e25d5558c74ec069495a74150b119815df9babade34083887c4afad",
+      "after_report_sha256": "91c95638e9854b4e950a0ae94886203a58554ce8dbe56892a9b8a4d4d87e6593"
+    },
+    {
+      "id": "div-quotient",
+      "source_sha256": "1fc643ba9813293b543cc9c7321cd406dd73ea1d70a3186e0b9eb7ea73a9efb7",
+      "object_sha256": "94c839cd7936d2d3b8b63416d21b3348b1c980edac9d837f9ca9d8796a941e41",
+      "source_asm": ".text\n.globl fixture\n.type fixture,@function\nfixture:\nlea .Lone(%rip),%rax\ndiv %rcx\nmov %rax,%rdi\ncall puts@PLT\nret\n.size fixture,.-fixture\n.section .rodata,\"a\",@progbits\n.Lone:.asciz \"first\"\n.section .note.GNU-stack,\"\",@progbits\n",
+      "before_hint": "puts(\"first\")",
+      "after_hint": null,
+      "expected": null,
+      "before_report_sha256": "c7be9dc615fd30420db37dee42b3f103aa2e338befbaa98069a853cacdfb3ca9",
+      "after_report_sha256": "7f7719e0ca3bb1ea189827bcf6766eab69e32400f1fc811e25abf248efacbf05"
+    },
+    {
+      "id": "div-remainder",
+      "source_sha256": "1611b93d88f775240470b61d50e56826cfda26c26f9218e74542ac207b79ccf2",
+      "object_sha256": "6402b77946b8eda44d2b5f790ea1e4ace272e82bdfd9faffe3159fa31a5cde3a",
+      "source_asm": ".text\n.globl fixture\n.type fixture,@function\nfixture:\nlea .Lone(%rip),%rdx\ndiv %rcx\nmov %rdx,%rdi\ncall puts@PLT\nret\n.size fixture,.-fixture\n.section .rodata,\"a\",@progbits\n.Lone:.asciz \"first\"\n.section .note.GNU-stack,\"\",@progbits\n",
+      "before_hint": "puts(\"first\")",
+      "after_hint": null,
+      "expected": null,
+      "before_report_sha256": "0343de181af46ca0c8b8d6ebbe902928b7d242738c76695956352ef6de4a3886",
+      "after_report_sha256": "7f7719e0ca3bb1ea189827bcf6766eab69e32400f1fc811e25abf248efacbf05"
+    },
+    {
+      "id": "cqo",
+      "source_sha256": "9ca2cdaa4dd7eee321f7df9e4667507f235a672a1d1d3d2604245a00d1126d2b",
+      "object_sha256": "b5e15c83f40c72303330086685941307b5bd0269b336699c3212c0db077f9310",
+      "source_asm": ".text\n.globl fixture\n.type fixture,@function\nfixture:\nlea .Lone(%rip),%rdx\ncqo\nmov %rdx,%rdi\ncall puts@PLT\nret\n.size fixture,.-fixture\n.section .rodata,\"a\",@progbits\n.Lone:.asciz \"first\"\n.section .note.GNU-stack,\"\",@progbits\n",
+      "before_hint": "puts(\"first\")",
+      "after_hint": null,
+      "expected": null,
+      "before_report_sha256": "94dc45a8ca52f79fe7001cdfa4ad8581d4671fe1c2996c1010b2a74cbbf02f57",
+      "after_report_sha256": "91c95638e9854b4e950a0ae94886203a58554ce8dbe56892a9b8a4d4d87e6593"
+    },
+    {
+      "id": "control-bt",
+      "source_sha256": "96521633dc2f13ad8cf637106560a71f4cf75ad9045e0d4999d32a9aa5227679",
+      "object_sha256": "a1ce733d7c4c9fbe28514329218abfca747372e975ad73af4a7e075bc9929a0d",
+      "source_asm": ".text\n.globl fixture\n.type fixture,@function\nfixture:\nlea .Lone(%rip),%rdi\nbt $6,%rdi\ncall puts@PLT\nret\n.size fixture,.-fixture\n.section .rodata,\"a\",@progbits\n.Lone:.asciz \"first\"\n.section .note.GNU-stack,\"\",@progbits\n",
+      "before_hint": "puts(\"first\")",
+      "after_hint": "puts(\"first\")",
+      "expected": "puts(\"first\")",
+      "before_report_sha256": "56386ffd1e25d5558c74ec069495a74150b119815df9babade34083887c4afad",
+      "after_report_sha256": "56386ffd1e25d5558c74ec069495a74150b119815df9babade34083887c4afad"
+    },
+    {
+      "id": "control-unrelated",
+      "source_sha256": "346185694a5b6ec7cf66de4d741ef8fb8d8269bcaf6480b7ba013357bb76715c",
+      "object_sha256": "7e7052805060bd567ce4aa6a6fc5d2cc77112d1b8c83b8f6ecc23dea0b5ca827",
+      "source_asm": ".text\n.globl fixture\n.type fixture,@function\nfixture:\nlea .Lone(%rip),%rdi\ncqo\ncall puts@PLT\nret\n.size fixture,.-fixture\n.section .rodata,\"a\",@progbits\n.Lone:.asciz \"first\"\n.section .note.GNU-stack,\"\",@progbits\n",
+      "before_hint": "puts(\"first\")",
+      "after_hint": "puts(\"first\")",
+      "expected": "puts(\"first\")",
+      "before_report_sha256": "1a456f39a79bb6fbf10e97832776f23591fe274f052f2db1bc80b83226ea4c64",
+      "after_report_sha256": "1a456f39a79bb6fbf10e97832776f23591fe274f052f2db1bc80b83226ea4c64"
+    }
+  ],
+  "validation": {
+    "binary": {
+      "passed": 199,
+      "log_sha256": "b66064f5928ca23ab17c7bfe5a5f9d3373cbe6fed27f050be257e543095a6103"
+    },
+    "puts": {
+      "passed": 2,
+      "log_sha256": "b759dc9833b951384b35601ede4d41ec425e36955e36b5a5eab11185cf94138e"
+    },
+    "linked": {
+      "passed": 3,
+      "log_sha256": "f4463bf3bcbd36dfb16d985ca36b06508fd3506860cf106b08973002da010161"
+    },
+    "assembly_cases": {
+      "literal_arguments": 18,
+      "indirect_function_targets": 6,
+      "before": "Both new regression tests failed on the old transfer logic.",
+      "after": "Both passed after using the shared lowered writes."
+    },
+    "clippy": {
+      "status": "passed",
+      "command": "python3 tools/dev.py cargo clippy --all-targets -- -D warnings",
+      "log_sha256": "acac393f87b70e72769de71e9576f1fcaa2e53a3715877f4c06e3c85934b079b"
+    },
+    "format": {
+      "status": "passed",
+      "command": "python3 tools/dev.py cargo fmt --check"
+    }
+  },
+  "sources": {
+    "src/binary/object_refs/flow.rs": "ecf39d5cffcdfa25aa8feef599ae24261f23b43bd352d92f789e4c5e5c131b87",
+    "src/binary/object_refs/flow/effects.rs": "1e5f173b7ef29683c94ebf56e5a51ab68ddaa2625a9874d153eda33b68c771de",
+    "tests/binary/object_refs/write_effects.rs": "d016ad75ceecc950494ff615f9ff44a3be174b86d1354d01567fe73f80f7e739"
+  },
+  "reproduce": "python3 tools/dev.py cargo test --test binary object_refs::write_effects",
+  "scope": "The pure-function106-input/142-emission BMI2 checkpoint remains the prior full corpus gate. This independent change uses the reference API gate plus executable external-call and linked-ELF regressions.",
+  "remaining": "Address facts cross supported copies and CFG joins; further pointer arithmetic and memory-loaded function-pointer inference keep their own recovery rules."
+}
