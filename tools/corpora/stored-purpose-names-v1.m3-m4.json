@@ -1,0 +1,234 @@
+{
+  "schema": "nirvana-stored-purpose-names-m3-m4-v1",
+  "milestones": [
+    "M3",
+    "M4",
+    "M0"
+  ],
+  "goal": "Recover semantic-purpose names across stack spills while preserving selected IR, C storage and candidate ranking.",
+  "baseline_binary": {
+    "version": "nirvana 0.1.0 git=e673d4dcfe8fbb6fa1a0ddc6570ebbcc684c2aba source_dirty=false",
+    "sha256": "89f477a507c2e3a21f1997d614e6de2db3a6f3e97c066694986744d93b8dd280"
+  },
+  "candidate_binary": {
+    "version": "nirvana 0.1.0 git=03f4a316f7eb5d3d49cd7c634e5093eaa4bb7ea0 source_dirty=false",
+    "sha256": "cfa8db005493c983456018ed3472a7687703d9f7bd0ffb0d9fa98bf67e7ad1fe"
+  },
+  "core_revision": "2f9c38ee0e2a2cffdc30c40ce886d2a14540d4e3",
+  "candidate_revision": "03f4a316f7eb5d3d49cd7c634e5093eaa4bb7ea0",
+  "contract": {
+    "source": "MIR result origins, SSA copies/phis and exact stack-relative cells are scoped to the selected display Program.",
+    "purpose": "Whole-group agreement supplies descriptive names. Numeric bounds, storage sharing and types keep their independent evidence.",
+    "aliases": "Unknown alias writes retain all reads, writes, full-width reload values and faults. Explicit incompatible or overlapping stores cancel a cell hint.",
+    "selection": "Names change after candidate selection. Further loop comparisons retain the pre-name render cost.",
+    "comparison": "Same 78 inputs and 114 emissions, compilers, observation contracts and evaluator. Selected IR, unsigned/signed storage, result bindings and normalized C AST stay identical."
+  },
+  "result": {
+    "unique_inputs": 78,
+    "emissions": 114,
+    "identities": {
+      "development_profiles": 98,
+      "development_identical_objects": 98,
+      "development_generated": 94,
+      "development_identical_c": 84,
+      "development_identical_normalized_c_ast": 94,
+      "development_identical_selected_ir": 94,
+      "development_identical_storage_and_origins": 94,
+      "holdout_profiles": 16,
+      "holdout_identical_objects": 16,
+      "holdout_generated": 16,
+      "holdout_identical_c": 16,
+      "holdout_identical_normalized_c_ast": 16,
+      "holdout_identical_selected_ir": 16,
+      "holdout_identical_storage_and_origins": 16
+    },
+    "new_names": {
+      "development": {
+        "bit_count": 6,
+        "profiles_changed": 10,
+        "locals_renamed": 10,
+        "leading_zeros": 2,
+        "trailing_zeros": 2
+      },
+      "holdout": {
+        "profiles_changed": 0,
+        "locals_renamed": 0
+      }
+    },
+    "cohort_quality": {
+      "development": {
+        "before": {
+          "expression_nodes": 15110,
+          "condition_expression_nodes": 1060,
+          "gotos": 169,
+          "c_bytes": 430175,
+          "locals": 368
+        },
+        "after": {
+          "expression_nodes": 15110,
+          "condition_expression_nodes": 1060,
+          "gotos": 169,
+          "c_bytes": 430451,
+          "locals": 368
+        }
+      },
+      "holdout": {
+        "before": {
+          "expression_nodes": 4032,
+          "condition_expression_nodes": 884,
+          "gotos": 44,
+          "c_bytes": 86572,
+          "locals": 106
+        },
+        "after": {
+          "expression_nodes": 4032,
+          "condition_expression_nodes": 884,
+          "gotos": 44,
+          "c_bytes": 86572,
+          "locals": 106
+        }
+      }
+    },
+    "architecture": {
+      "not_run": 4,
+      "passed": 109,
+      "inconclusive": 1
+    },
+    "native_ir_c": {
+      "native": 3934,
+      "generated_O0": 11802,
+      "generated_O2": 11802,
+      "stage_comparisons": 511470
+    },
+    "regressions": 0,
+    "adoption": "Stored-purpose naming adopted with unchanged computation, control, types and local count.",
+    "remaining": [
+      "Original variable identities remain a separate recovery problem.",
+      "Constant branch stores and successive spill copies still limit the initial cell catalog.",
+      "Four GCC software-popcount helper-call profiles remain unsupported; the existing SSE O0 unsigned-bound result stays inconclusive."
+    ]
+  },
+  "comparisons": [
+    {
+      "kind": "software8",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "e5e25932bc8fbc192876e3e6cbc7276393f76d9eb2b579c070c8986189c07386",
+        "after_sha256": "b4e9edd1036bbe04277602247e7aea9e36f3e5acf60aca6fa04f7b869a26ab4b"
+      },
+      "regressions": 0
+    },
+    {
+      "kind": "zero16",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "1edb27128aea485526b212133997be0df5b3679333aec00bffc87dc8d45b4707",
+        "after_sha256": "570356a8b1e557b98d3ad64a67906317ebe50ca53dc1fba6ed95e44646e9bcca"
+      },
+      "regressions": 0
+    },
+    {
+      "kind": "population8",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "7ec6a7e1a12963eeac592d60ec43ad34d53aac71016e1a621f03952d58c53b13",
+        "after_sha256": "9566458606838a3c4a72e07877cc8b4243eaa468cbbb4443f590c94c9e378e08"
+      },
+      "regressions": 0
+    },
+    {
+      "kind": "sse4",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "03c2379a42a69daccdad8a413a207cc7a28d95d5fad8f2d5c6504bde74af4288",
+        "after_sha256": "ea35b10418444693e75b5cdb2db8713fa8ea6dfc2409e5cf1f36a66f31082daf"
+      },
+      "regressions": 0
+    },
+    {
+      "kind": "bits6",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "381af7c35602b0f71caf68a242abf068b3d5579592a0a01a5dab196251f3db73",
+        "after_sha256": "c375d095c863f879f7eefface0b33a11ebfb96cf2ae2e5171df662e381fafaf1"
+      },
+      "regressions": 0
+    },
+    {
+      "kind": "pair2",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "f9df5531c0df06a35c30d686022cd8507df2189020d4c85be778852ae101b90b",
+        "after_sha256": "7fb030d63a86f63026f38f85e551b69beec2d66e81bab044fc3b4e03c3a82e49"
+      },
+      "regressions": 0
+    },
+    {
+      "kind": "pair2",
+      "mode": "selected",
+      "reports": {
+        "before_sha256": "85d8553b22c1334a54cf1148d2968d6b4ffa7191901451c83305e5c09d06567d",
+        "after_sha256": "d6add050ee81a5b317828b6acf7f8791759900355d1500e2594f430f39657696"
+      },
+      "regressions": 0
+    },
+    {
+      "kind": "nested2",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "058cc2fefbcb5b47c40fae1498c380badc85acac9336d7250e71051efeaf046e",
+        "after_sha256": "be919578ececae09e9e6b4a42c20d8faea3ffce4282c683cc83e97ebbc8650c1"
+      },
+      "regressions": 0
+    },
+    {
+      "kind": "nested2",
+      "mode": "selected",
+      "reports": {
+        "before_sha256": "15ebaa90b3d398f92128a3c6374aae97b7135939c13864fd4b828b7fd52e6048",
+        "after_sha256": "8956b44227cb8e2703da07e4fa0e0abae6a7e0f7a65b6a8ca5eb315738ff7c67"
+      },
+      "regressions": 0
+    },
+    {
+      "kind": "fresh32",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "69c2356861639ab8d145899fa4e4b1f8dd022baf6ea01dc3f2bdca31de64fb73",
+        "after_sha256": "abd258890ae4a8e9edf1cc0667c13a821900a09150bf315f7f51620b83c6e288"
+      },
+      "regressions": 0
+    },
+    {
+      "kind": "fresh32",
+      "mode": "selected",
+      "reports": {
+        "before_sha256": "1b0657c6ee49a05add7cc8fa04db23ac98c1ce43f7012274afa291a28143cdc3",
+        "after_sha256": "46904855dfeb4491baf6a6d7f4c0a9dfa4daf1384185bf2ab3d2ca800b410651"
+      },
+      "regressions": 0
+    }
+  ],
+  "validation": {
+    "rust_all_targets": {
+      "passed": 1783,
+      "failed": 0,
+      "ignored": 103,
+      "targets": 26
+    },
+    "clang18_extra_alias_test": {
+      "passed": 1,
+      "generated_c_comparisons": 1560
+    },
+    "alias_contract": "Three compiler outputs exercise 2340 O0/O2 UBSan full-RAM/fault comparisons, including returned values above 64 and U64 named reload storage.",
+    "style": [
+      "cargo fmt --all --check",
+      "cargo clippy --all-targets -- -D warnings"
+    ],
+    "evaluator": "Unchanged e673d4d Python observer and profile hashes; this change only adds Rust naming and tests."
+  },
+  "evidence": {
+    "local_checkpoint": "target/checkpoints/stored-purpose-names-v1",
+    "raw_reports": "Eleven group archives retain verified per-file SHA256 manifests; development before/after C examples are kept separately."
+  }
+}
