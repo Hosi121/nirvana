@@ -1,0 +1,565 @@
+{
+  "schema": "nirvana-bmi2-m5-v1",
+  "milestones": [
+    "M5",
+    "M1",
+    "M0"
+  ],
+  "goal": "Broaden compiler-produced scalar x86-64 inputs through the shared executable IR and existing C backends.",
+  "corpus_revision": "7b63a0c7dd2ea6a3eeba38b142f52554f25b05bc",
+  "implementation_revision": "479b44c209cab65ecc4f8cd4304cb6d763f828c5",
+  "baseline_binary": {
+    "version": "nirvana 0.1.0 git=7b63a0c7dd2ea6a3eeba38b142f52554f25b05bc source_dirty=false",
+    "sha256": "c46a9afb5c2dd435251a70760670b8fd25c1eb99f63951c887d5f8e7a1644609"
+  },
+  "candidate_binary": {
+    "version": "nirvana 0.1.0 git=479b44c209cab65ecc4f8cd4304cb6d763f828c5 source_dirty=false",
+    "sha256": "2289f1ae0a60de255825ba1fd47d6130eb83655a1f691b4edd8f25d5d7e8d6d9"
+  },
+  "corpus": {
+    "path": "tools/corpora/bmi2-v1.json",
+    "sha256": "7da2926767143bec83a7308ef46f5c0df112e56ba1c948e88568c7b3cafb04e6",
+    "profiles": 28,
+    "cohort": "development"
+  },
+  "inputs": {
+    "path": "tools/corpora/bmi2-v1.inputs.txt",
+    "sha256": "4e5954224b67c0f9a57f6f8698fa26d1390310d1f0270ec700026246d82dab53",
+    "cases": 65,
+    "coverage": "Shift/mask boundaries0,1,7,8,15,16,31,32,63,64,65,255,256 crossed with0,1,high-bit/all-ones values, wide-product edges and seeded inputs."
+  },
+  "contract": {
+    "model": "nirvana-fixture-state4-checked-v1",
+    "steps": 4096,
+    "value_solver_seconds": 3,
+    "instructions": "C4 VEX.0F38.L0 MULX, SHLX, SHRX, SARX and BZHI with32/64-bit GPR destinations and register/memory sources;64-bit addressing.",
+    "ir": "Lower to existing Mul/UMulHigh, logical/arithmetic shifts, masks and lazy Select. Executable IR and C backend vocabularies remain shared.",
+    "aliases": "Freeze the source, implicit product input and both halves before destination writes. MULX low is written first, so high wins coincident destinations.",
+    "shifts": "Mask count by31 or63. SARX sign-extends the projected source.32-bit destination writes zero-extend even when count is0.",
+    "flags": "MULX and the three shifts preserve all modeled flags. BZHI uses low8 index bits; CF marks index>=width, ZF/SF observe the result, OF=0, and PF is unavailable. DF remains unchanged.",
+    "faults": "Read the memory source once, before any architectural register/flag write. Preserve access width and first-fault state.",
+    "references": "Invalidate overwritten reference facts for both MULX destinations and shift/mask destinations. Jump-table analysis uses the actual lowered effects.",
+    "cpu": "BMI2 required for input generation/native execution; detected on this host. Other VEX/vector forms retain independent decoding."
+  },
+  "result": {
+    "new_profiles": 28,
+    "before_status": {
+      "measured": 11,
+      "unsupported": 17
+    },
+    "after_status": {
+      "measured": 27,
+      "unsupported": 1
+    },
+    "identities": {
+      "identical_objects": 28,
+      "generated": 27,
+      "previously_generated_identical_c": 11,
+      "previously_generated_identical_ir_storage_origins": 11,
+      "retained_unsupported": 1
+    },
+    "newly_generated_profiles": [
+      "wide-product-clang18-O0",
+      "wide-product-clang18-O2",
+      "variable-shifts-clang18-O2",
+      "variable-shifts-word-clang18-O2",
+      "mask-bits-clang18-O2",
+      "mask-bits-word-clang18-O2",
+      "constant-quotient-remainder-clang18-O2",
+      "variable-shifts-gcc-O0",
+      "variable-shifts-word-gcc-O0",
+      "mask-bits-gcc-O0",
+      "mask-bits-word-gcc-O0",
+      "wide-product-gcc-O2",
+      "variable-shifts-gcc-O2",
+      "variable-shifts-word-gcc-O2",
+      "mask-bits-gcc-O2",
+      "mask-bits-word-gcc-O2"
+    ],
+    "native_ir_c": {
+      "native": 1755,
+      "generated_O0": 5265,
+      "generated_O2": 5265,
+      "stage_comparisons": 224250
+    },
+    "architecture": {
+      "passed": 27,
+      "not_run": 1
+    },
+    "quality": {
+      "before": {
+        "expression_nodes": 2570,
+        "c_bytes": 56081,
+        "locals": 54
+      },
+      "after": {
+        "expression_nodes": 4892,
+        "c_bytes": 129448,
+        "locals": 118,
+        "condition_expression_nodes": 4
+      }
+    },
+    "quality_scope": "The before/after totals cover different generated denominators (11 and27); they measure breadth, not a readability gain.",
+    "adoption": "Accept16 additional compiler profiles with all existing11 BMI2 C bodies/selected IR/storage/origin records unchanged.",
+    "remaining": "One Clang-O0 constant-division input still requires the module divide-error model under this single-function profile."
+  },
+  "regression_profile": {
+    "old_unique_inputs": 78,
+    "old_emissions": 114,
+    "identities": {
+      "development_profiles": 98,
+      "development_identical_objects": 98,
+      "development_generated": 94,
+      "development_identical_c": 94,
+      "development_identical_normalized_c_ast": 94,
+      "development_identical_selected_ir": 94,
+      "development_identical_storage_and_origins": 94,
+      "holdout_profiles": 16,
+      "holdout_identical_objects": 16,
+      "holdout_generated": 16,
+      "holdout_identical_c": 16,
+      "holdout_identical_normalized_c_ast": 16,
+      "holdout_identical_selected_ir": 16,
+      "holdout_identical_storage_and_origins": 16
+    },
+    "native_ir_c": {
+      "native": 3934,
+      "generated_O0": 11802,
+      "generated_O2": 11802,
+      "stage_comparisons": 511470
+    },
+    "architecture": {
+      "not_run": 4,
+      "passed": 109,
+      "inconclusive": 1
+    },
+    "cohorts": "Existing sealed holdout kept intact; only aggregate cohort results and identity gates inspected."
+  },
+  "combined": {
+    "unique_compiled_inputs": 106,
+    "emissions": 142,
+    "generated": 137,
+    "unsupported": 5,
+    "native_ir_c": {
+      "native": 5689,
+      "generated_O0": 17067,
+      "generated_O2": 17067,
+      "stage_comparisons": 735720
+    },
+    "remaining": "Four GCC software-popcount helper-call profiles and one Clang-O0 DIV profile remain in the denominator; existing SSE-O0 unsigned-bound analysis remains inconclusive."
+  },
+  "validation": {
+    "rust": {
+      "revision": "479b44c209cab65ecc4f8cd4304cb6d763f828c5",
+      "command": [
+        "python3",
+        "tools/dev.py",
+        "cargo",
+        "test",
+        "--all-targets",
+        "--locked",
+        "--no-fail-fast",
+        "--",
+        "--nocapture"
+      ],
+      "returncode": 0,
+      "seconds": 762.4684166810039,
+      "log_sha256": "083381ff5485177f209fbd77f813a9a35c4a0b69d9a0903b4d67c00002a89c1f",
+      "targets": 26,
+      "passed": 1797,
+      "failed": 0,
+      "ignored": 103,
+      "raw_failed_tests": [],
+      "target_summaries": [
+        "test result: ok. 359 passed; 0 failed; 30 ignored; 0 measured; 0 filtered out; finished in 4.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 197 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 73.83s",
+        "test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.94s",
+        "test result: ok. 154 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 173.22s",
+        "test result: ok. 112 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.49s",
+        "test result: ok. 411 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 4.99s",
+        "test result: ok. 37 passed; 0 failed; 7 ignored; 0 measured; 0 filtered out; finished in 243.94s",
+        "test result: ok. 146 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 17.34s",
+        "test result: ok. 58 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 190.29s",
+        "test result: ok. 281 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 7.54s",
+        "test result: ok. 12 passed; 0 failed; 57 ignored; 0 measured; 0 filtered out; finished in 0.35s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 23 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.02s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+      ],
+      "outer_exec_exit_code": 143,
+      "outer_exec_note": "Tool session later reported143 after the runner had saved all26 successful Cargo target summaries and child returncode0. Complete Cargo log and runner stdout are retained."
+    },
+    "native_bmi2_comparisons": 16968,
+    "native_mulx_comparisons": 3528,
+    "native_shift_mask_comparisons": 13440,
+    "decoder_combinations": 81920,
+    "clippy": {
+      "command": "python3 tools/dev.py cargo clippy --all-targets -- -D warnings",
+      "log_sha256": "10ee03290dac798bd7131b602fbc069a4f6765ecf3dfe8d799c6b10e97fb37bd",
+      "status": "passed"
+    },
+    "format": {
+      "command": "python3 tools/dev.py cargo fmt --check",
+      "status": "passed"
+    },
+    "unit_scope": "All architectural GPRs, defined flags and DF, operand/destination aliases, implicit RDX and coincident MULX outputs, masked counts, zero extension, single reads, fault-before-write, flag availability, malformed table operands and reference clobbers."
+  },
+  "observers": {
+    "python_source_revision": "e673d4d",
+    "python_tree": "197ff18f72beebb03a0170646c9102aafef40573",
+    "rust_observer_tree": "21249265b24ab721c6dc910421f7b4a7484b5788",
+    "comparison": "Fixed evaluator, compiler identities, flags, vectors, budgets and contracts. Byte-identical old C and selected artifacts required."
+  },
+  "specifications": [
+    {
+      "title": "Intel SDM Vol.2B MULX; SARX/SHLX/SHRX",
+      "url": "https://cdrdv2-public.intel.com/782151/253667-sdm-vol-2b.pdf",
+      "pages": "MULX4-158; SARX/SHLX/SHRX4-597..598"
+    },
+    {
+      "title": "Intel SDM Vol.2 BZHI",
+      "url": "https://cdrdv2-public.intel.com/789581/325383-sdm-vol-2abcd.pdf",
+      "pages": "3-138"
+    }
+  ],
+  "comparisons": {
+    "new": [
+      {
+        "reports": {
+          "before_sha256": "f1da4e39fc004f7b5f5e16a29c91c53f8322d54efa59aed788ee56c295339982",
+          "after_sha256": "fafaba903d85e9d06f0433b8846bd80b6086918008b17057b4671e133c1957e0"
+        },
+        "identities": {
+          "identical_objects": 7,
+          "generated": 6,
+          "previously_generated_identical_c": 5,
+          "previously_generated_identical_ir_storage_origins": 5,
+          "retained_unsupported": 1
+        },
+        "counts": {
+          "native": 390,
+          "generated_O0": 1170,
+          "generated_O2": 1170,
+          "stage_comparisons": 62400
+        }
+      },
+      {
+        "reports": {
+          "before_sha256": "ee3cfce6a234d78379466f0805ace03ba6bd53a9d6190e591d25a492469e6c14",
+          "after_sha256": "8c0ca8da9593de634e5d8cefb7a4170fe335d1a00563ad3240fb0c9022e91d7e"
+        },
+        "identities": {
+          "identical_objects": 7,
+          "generated": 7,
+          "previously_generated_identical_c": 1,
+          "previously_generated_identical_ir_storage_origins": 1
+        },
+        "counts": {
+          "native": 455,
+          "generated_O0": 1365,
+          "generated_O2": 1365,
+          "stage_comparisons": 46800
+        }
+      },
+      {
+        "reports": {
+          "before_sha256": "1cd539f09ea574cb5630c7b2bb6cbd1a6af90292b109a2ea5fe51835d039bf1d",
+          "after_sha256": "3cc3743437d6a8db9255c00a62c2431618a476eafe272f7b9bbc4f5b795b6219"
+        },
+        "identities": {
+          "identical_objects": 7,
+          "previously_generated_identical_c": 3,
+          "previously_generated_identical_ir_storage_origins": 3,
+          "generated": 7
+        },
+        "counts": {
+          "native": 455,
+          "generated_O0": 1365,
+          "generated_O2": 1365,
+          "stage_comparisons": 68250
+        }
+      },
+      {
+        "reports": {
+          "before_sha256": "9148df50372a3dc0106d8490fab116e2c3414b895380e2796da52dc1370519b0",
+          "after_sha256": "c84a1943acf44f5d1594d4ee9d82b98263d3588e29428f4fa52a857341084502"
+        },
+        "identities": {
+          "identical_objects": 7,
+          "generated": 7,
+          "previously_generated_identical_c": 2,
+          "previously_generated_identical_ir_storage_origins": 2
+        },
+        "counts": {
+          "native": 455,
+          "generated_O0": 1365,
+          "generated_O2": 1365,
+          "stage_comparisons": 46800
+        }
+      }
+    ],
+    "old": [
+      {
+        "reports": {
+          "before_sha256": "fc2df07302144d34d544901b52b4dd026193a072f4665fdaf8a4e657631d1458",
+          "after_sha256": "d7a1899c9175bc4e6be2b068302d73e3af0f5242c8b09814fe820a6b72b8010b"
+        },
+        "identities": {
+          "development_profiles": 8,
+          "development_identical_objects": 8,
+          "development_generated": 4,
+          "development_identical_c": 4,
+          "development_identical_normalized_c_ast": 4,
+          "development_identical_selected_ir": 4,
+          "development_identical_storage_and_origins": 4
+        },
+        "counts": {
+          "native": 260,
+          "generated_O0": 780,
+          "generated_O2": 780,
+          "stage_comparisons": 42900
+        }
+      },
+      {
+        "reports": {
+          "before_sha256": "4823a8b538876bee002b2c88fb1777359665ceb114404b71fc6816716e496a25",
+          "after_sha256": "2d480b3d853575ba888bcb009255083f7d84223825c6bdcf87986fa8be891a32"
+        },
+        "identities": {
+          "development_profiles": 16,
+          "development_identical_objects": 16,
+          "development_generated": 16,
+          "development_identical_c": 16,
+          "development_identical_normalized_c_ast": 16,
+          "development_identical_selected_ir": 16,
+          "development_identical_storage_and_origins": 16
+        },
+        "counts": {
+          "native": 1088,
+          "generated_O0": 3264,
+          "generated_O2": 3264,
+          "stage_comparisons": 130560
+        }
+      },
+      {
+        "reports": {
+          "before_sha256": "dabc4780906a0e7ca6fe95ad427a3284c6265a4b7faaf7138575ab3e413250f2",
+          "after_sha256": "fcef6aa8aa240ec17f1fcaee8f305985f2ce6193e44a81b0d8958e10d879cf1f"
+        },
+        "identities": {
+          "development_profiles": 8,
+          "development_identical_objects": 8,
+          "development_generated": 8,
+          "development_identical_c": 8,
+          "development_identical_normalized_c_ast": 8,
+          "development_identical_selected_ir": 8,
+          "development_identical_storage_and_origins": 8
+        },
+        "counts": {
+          "native": 520,
+          "generated_O0": 1560,
+          "generated_O2": 1560,
+          "stage_comparisons": 85800
+        }
+      },
+      {
+        "reports": {
+          "before_sha256": "d68810193b848c53a8c6cdeeff4d4d38ab9a7988e19ff9843a6bfd4a9694845f",
+          "after_sha256": "6d99f8f2178263fc4749efe3b462f45db3e910dad66143564e8344735310374b"
+        },
+        "identities": {
+          "development_profiles": 4,
+          "development_identical_objects": 4,
+          "development_generated": 4,
+          "development_identical_c": 4,
+          "development_identical_normalized_c_ast": 4,
+          "development_identical_selected_ir": 4,
+          "development_identical_storage_and_origins": 4
+        },
+        "counts": {
+          "native": 68,
+          "generated_O0": 204,
+          "generated_O2": 204,
+          "stage_comparisons": 9180
+        }
+      },
+      {
+        "reports": {
+          "before_sha256": "0f5a87cfffd7d9c41c66cdf98e32e13599d397b021999b028cf650f7de7014bd",
+          "after_sha256": "61b9c009f9bd2445f0a7b25ccaefe221f95957f0b8bdfe503c6232b3313b4f77"
+        },
+        "identities": {
+          "development_profiles": 6,
+          "development_identical_objects": 6,
+          "development_generated": 6,
+          "development_identical_c": 6,
+          "development_identical_normalized_c_ast": 6,
+          "development_identical_selected_ir": 6,
+          "development_identical_storage_and_origins": 6
+        },
+        "counts": {
+          "native": 390,
+          "generated_O0": 1170,
+          "generated_O2": 1170,
+          "stage_comparisons": 64350
+        }
+      },
+      {
+        "reports": {
+          "before_sha256": "28bf7c5d3869cbb9182986ff5195aba7678b909f4b8967dac870950b73697880",
+          "after_sha256": "58a1371f4ec8efa0f194a36c6929b597e62870f16b203e956b8458f44a3ed70c"
+        },
+        "identities": {
+          "development_profiles": 2,
+          "development_identical_objects": 2,
+          "development_generated": 2,
+          "development_identical_c": 2,
+          "development_identical_normalized_c_ast": 2,
+          "development_identical_selected_ir": 2,
+          "development_identical_storage_and_origins": 2
+        },
+        "counts": {
+          "native": 130,
+          "generated_O0": 390,
+          "generated_O2": 390,
+          "stage_comparisons": 15600
+        }
+      },
+      {
+        "reports": {
+          "before_sha256": "0f4a2afda23e9fac21917620cff8d7679adeb59a6c50d5a6a4e0d6265e80f227",
+          "after_sha256": "587e8df0d1fb99e0ffe619d5a29bdf84a83ea156465ff8333e5013121bdee2a8"
+        },
+        "identities": {
+          "development_profiles": 2,
+          "development_identical_objects": 2,
+          "development_generated": 2,
+          "development_identical_c": 2,
+          "development_identical_normalized_c_ast": 2,
+          "development_identical_selected_ir": 2,
+          "development_identical_storage_and_origins": 2
+        },
+        "counts": {
+          "native": 130,
+          "generated_O0": 390,
+          "generated_O2": 390,
+          "stage_comparisons": 15600
+        }
+      },
+      {
+        "reports": {
+          "before_sha256": "3391d606826c080532f0b99c4995bb943d6f5c6dde6462d8bb4670f4161acb13",
+          "after_sha256": "294819552f0c8ad94c37940ae65ec23d4f9a947493afd69e382106516f0cdce0"
+        },
+        "identities": {
+          "development_profiles": 2,
+          "development_identical_objects": 2,
+          "development_generated": 2,
+          "development_identical_c": 2,
+          "development_identical_normalized_c_ast": 2,
+          "development_identical_selected_ir": 2,
+          "development_identical_storage_and_origins": 2
+        },
+        "counts": {
+          "native": 130,
+          "generated_O0": 390,
+          "generated_O2": 390,
+          "stage_comparisons": 15600
+        }
+      },
+      {
+        "reports": {
+          "before_sha256": "2b8d2fd29cab0bd049404edc8a136627e9e24e00c6bb7dc12cb67123851dd057",
+          "after_sha256": "6511813594c9cb619687fafd8bd142b512f17caa937a8e16fee159e4f3233910"
+        },
+        "identities": {
+          "development_profiles": 2,
+          "development_identical_objects": 2,
+          "development_generated": 2,
+          "development_identical_c": 2,
+          "development_identical_normalized_c_ast": 2,
+          "development_identical_selected_ir": 2,
+          "development_identical_storage_and_origins": 2
+        },
+        "counts": {
+          "native": 130,
+          "generated_O0": 390,
+          "generated_O2": 390,
+          "stage_comparisons": 15600
+        }
+      },
+      {
+        "reports": {
+          "before_sha256": "cc4a317703178f6ff6bfb0caa3328b5d1e5166a9ac2401a4e9eb5c3db113c6de",
+          "after_sha256": "62fdfbd1df2a5e3e6b5aa52dc9902fa89939818c34d0903e53c9c6b60da41a2e"
+        },
+        "identities": {
+          "development_profiles": 24,
+          "development_identical_objects": 24,
+          "development_generated": 24,
+          "development_identical_c": 24,
+          "development_identical_normalized_c_ast": 24,
+          "development_identical_selected_ir": 24,
+          "development_identical_storage_and_origins": 24,
+          "holdout_profiles": 8,
+          "holdout_identical_objects": 8,
+          "holdout_generated": 8,
+          "holdout_identical_c": 8,
+          "holdout_identical_normalized_c_ast": 8,
+          "holdout_identical_selected_ir": 8,
+          "holdout_identical_storage_and_origins": 8
+        },
+        "counts": {
+          "native": 544,
+          "generated_O0": 1632,
+          "generated_O2": 1632,
+          "stage_comparisons": 58140
+        }
+      },
+      {
+        "reports": {
+          "before_sha256": "8676b80483d00206c48174e6e5ec8cacbe14ca2aa0825a2f812eacab3bb8966d",
+          "after_sha256": "3b8cba70268584b6000a6158f7e9b2a3c0a3f4d8667d5d22470c6376e47b31c5"
+        },
+        "identities": {
+          "development_profiles": 24,
+          "development_identical_objects": 24,
+          "development_generated": 24,
+          "development_identical_c": 24,
+          "development_identical_normalized_c_ast": 24,
+          "development_identical_selected_ir": 24,
+          "development_identical_storage_and_origins": 24,
+          "holdout_profiles": 8,
+          "holdout_identical_objects": 8,
+          "holdout_generated": 8,
+          "holdout_identical_c": 8,
+          "holdout_identical_normalized_c_ast": 8,
+          "holdout_identical_selected_ir": 8,
+          "holdout_identical_storage_and_origins": 8
+        },
+        "counts": {
+          "native": 544,
+          "generated_O0": 1632,
+          "generated_O2": 1632,
+          "stage_comparisons": 58140
+        }
+      }
+    ]
+  },
+  "local_evidence": {
+    "path": "target/checkpoints/bmi2-v1",
+    "archives": "Per-file SHA-256 manifests validated before deleting raw report groups. Managed experiment outputs removed after each group; binaries share the ordinary cache."
+  }
+}

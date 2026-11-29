@@ -111,7 +111,9 @@ M5の[ビット集合corpus](../tools/corpora/bitsets-v1.m5.json)は、GCC O2の
 
 [O0の寿命分離の試行](../tools/corpora/count-lifetimes-v1.m3.json)では、32構成の比較で候補選択のゲートに到達し、実装の採用を見送った。別名参照のテストを追加し、次のM3候補は式の由来を保存先へ結んで、意味付きの結果と再読込みを区別する方針とする。
 
-[M3の結果の由来](../tools/corpora/result-origins-v1.m3.json)をC保存先の命名へ結び、[退避先の用途](../tools/corpora/stored-purpose-names-v1.m3-m4.json)と[定数分岐・連続する退避](../tools/corpora/stored-purpose-transfers-v1.m3-m4.json)から、計14構成・18変数へ用途名を加えた。同じ78入力・114出力設定で、110通りの正規化C構文木・選択IR・型・保存先と既存の比較ゲートを維持した。M1の入口条件の検証式も整理し、5秒予算内で4レーンの復元を保った。次はM5でBMI2を使うコンパイラ出力を固定し、整数演算の入力範囲を広げる。
+[M3の結果の由来](../tools/corpora/result-origins-v1.m3.json)をC保存先の命名へ結び、[退避先の用途](../tools/corpora/stored-purpose-names-v1.m3-m4.json)と[定数分岐・連続する退避](../tools/corpora/stored-purpose-transfers-v1.m3-m4.json)から、計14構成・18変数へ用途名を加えた。同じ78入力・114出力設定で、110通りの正規化C構文木・選択IR・型・保存先と既存の比較ゲートを維持した。M1の入口条件の検証式も整理し、5秒予算内で4レーンの復元を保った。
+
+[M5のBMI2](../tools/corpora/bmi2-v1.m5.json)は、MULX・SHLX・SHRX・SARX・BZHIを既存の整数IRへ下ろし、追加28構成のC生成を11→27件へ広げた。従来110出力のC本文・選択IR・型・保存先は同一で、合計106入力・142出力設定のうち137件がC生成を通る。残る5件も分母に保持した。次は、参照先追跡の書換え漏れを直し、M3/M4で定数になった条件式と変数宣言の表示を整理する。
 
 語幅付きの商・剰余をCの演算へ結び、SSAの保存範囲を検査してsigned局所変数を選べるようになった。式の整理は認識済みの意味演算を保持する描画段階へ置き、追加整数例の式node数はGCCで103→92、Clangで99→96となった。
 
