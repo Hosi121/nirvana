@@ -1,0 +1,26 @@
+{
+  "schema": "nirvana-large-module-entries-v2",
+  "split": "development",
+  "build_manifest": "large-programs-v2.json",
+  "lineage": "large-module-entries-v1.json; original eight probes retained",
+  "projects": [
+    {
+      "id": "sqlite",
+      "binary": "sqlite3",
+      "sha256": "39726cbd032976407ff7bdb3bf23affa8f2ca8930b9ec0f8d5bc224275552a7f",
+      "entries": ["main", "sqlite3MemRoundup", "sqlite3_stricmp", "sqlite3_complete", "SHA3Final"]
+    },
+    {
+      "id": "lua",
+      "binary": "lua",
+      "sha256": "3a4089d53f05902c0ef50b7990fa3918243c38448928de0ae0da2561ee5d5ca6",
+      "entries": ["main", "luaV_shiftl", "lua_xmove"]
+    },
+    {
+      "id": "bzip2",
+      "binary": "bzip2",
+      "sha256": "cf106e9c77e81ef294197a34a2a1c5df5e4212fa712b0bdad4358fd5bafd64f4",
+      "entries": ["main", "BZ2_bzBuffToBuffDecompress", "BZ2_decompress"]
+    }
+  ]
+}

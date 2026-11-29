@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build hash-pinned SQLite/Lua inputs inside a managed experiment directory."""
+"""Build hash-pinned C program inputs inside a managed experiment directory."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
@@ -48,8 +48,8 @@ def prepare(project, manifest, output):
     (destination / "build.stderr").write_bytes(run.stderr)
     run.check_returncode()
     smoke = [str(binary), *project["smoke_arguments"]]
-    native = subprocess.run(smoke, capture_output=True, timeout=15)
-    if native.returncode or native.stdout.decode() != project["smoke_stdout"]:
+    native = subprocess.run(smoke, stdin=subprocess.DEVNULL, capture_output=True, timeout=15)
+    if native.returncode or native.stdout != project["smoke_stdout"].encode():
         raise ValueError(f"native input smoke failed: {project['id']}")
     record = dict(name=project["id"], url=url, archive_sha256=project["archive_sha256"],
                   build_command=command, build_cwd=str(source),
