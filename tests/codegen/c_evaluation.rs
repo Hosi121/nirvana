@@ -16,6 +16,8 @@ use crate::support::ir::r;
 mod boolean_views;
 #[path = "c_evaluation/load_consumer.rs"]
 mod load_consumer;
+#[path = "c_evaluation/sparse_membership.rs"]
+mod sparse_membership;
 fn b(op: BinaryOp, a: Expr, b: Expr) -> Expr {
     Expr::binary(op, a, b)
 }

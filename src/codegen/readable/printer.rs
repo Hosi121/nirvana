@@ -95,6 +95,26 @@ impl Printer<'_> {
                 precedence: 11,
             };
         }
+        if let Some(view) = idioms::sparse_membership(expr) {
+            // IR shifts use the low six bits. The existing checked shift bound
+            // removes that mask only when the selected C value is in 0..=63.
+            let index = self.expression_at(view.index, point);
+            let index = if self.bounded_shift(view.index) {
+                index.text
+            } else {
+                format!("({} & 63)", index.child(12))
+            };
+            return Render {
+                text: view
+                    .values
+                    .iter()
+                    .map(|value| format!("{index} == {value}"))
+                    .collect::<Vec<_>>()
+                    .join(" || "),
+                precedence: 3,
+                unsigned: false,
+            };
+        }
         if let Some(view) = idioms::recognize(expr) {
             return match view {
                 idioms::View::WordSignedExtended {

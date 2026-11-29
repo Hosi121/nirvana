@@ -234,3 +234,38 @@ pub(super) fn definitions(code: &str) -> String {
     }
     definitions
 }
+
+/// A sparse constant bit test, with a register-only selector. Repeated C
+/// comparisons therefore cannot repeat a memory read or change a first fault.
+pub(super) struct Membership<'a> {
+    pub(super) index: &'a Expr,
+    pub(super) values: Vec<u64>,
+}
+
+pub(super) fn sparse_membership(expression: &Expr) -> Option<Membership<'_>> {
+    let Expr::Binary(B::And, a, z) = expression else {
+        return None;
+    };
+    let shifted = match (&**a, &**z) {
+        (value, Expr::Const(1)) | (Expr::Const(1), value) => value,
+        _ => return None,
+    };
+    let Expr::Binary(B::Shr, bitmap, index) = shifted else {
+        return None;
+    };
+    let Expr::Const(mut bitmap) = **bitmap else {
+        return None;
+    };
+    if !matches!(**index, Expr::Register(_)) || !(2..=3).contains(&bitmap.count_ones()) {
+        return None;
+    }
+    let mut values = Vec::with_capacity(3);
+    while bitmap != 0 {
+        values.push(u64::from(bitmap.trailing_zeros()));
+        bitmap &= bitmap - 1;
+    }
+    Some(Membership { index, values })
+}
+
+#[cfg(test)]
+mod tests;
