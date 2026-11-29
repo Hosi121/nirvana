@@ -402,7 +402,12 @@ fn actual_compiler_loop_recovery_chain_keeps_original_parameter_ids() {
     )
     .unwrap();
     assert!(emission.accepted(), "{:?}", emission.retention());
-    let recovered = emission.candidate().unwrap().recovery();
+    let recovered = emission
+        .candidate()
+        .unwrap()
+        .recovery()
+        .lane_recovery()
+        .unwrap();
     let lowering = emission
         .baseline()
         .load_consumer_lowering

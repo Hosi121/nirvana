@@ -12,6 +12,65 @@ from evaluation.semantics import ProtocolError
 
 
 class LoopRecoveryTests(unittest.TestCase):
+    def guarded(self, directory, value):
+        value.update(schema='nirvana-loop-recovery-evaluation-v3', entry_attempt=None)
+        value['candidate'].update(kind='guarded_regions', proposal_model='source-bound-guarded-region-roll-v1',
+            lanes=4, checked=10, context_model='checked-region-function-context-v1', entry_invariants=None,
+            dense_source_ir='loop-dense-source.ir.txt', dense_candidate_ir='loop-dense-candidate.ir.txt')
+        for name in ['loop-dense-source.ir.txt', 'loop-dense-candidate.ir.txt',
+                     *[f'loop-cut-{n}.smt2' for n in range(10)]]:
+            (directory / name).write_text('metadata fixture: ' + name)
+        return value
+
+    def test_guarded_v3_binds_dense_sources_cut_count_and_retained_artifacts(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory, value, _ = self.fixture(Path(temporary))
+            self.guarded(directory, value)
+            result = self.validate(value, directory)
+            self.assertEqual(self.validate(result, directory, retained=True), result)
+            self.assertEqual(lr.entry_summary([{'loop_recovery': result}]), {'not_attempted': 1})
+            for name in ['loop-dense-source.ir.txt', 'loop-dense-candidate.ir.txt', 'loop-cut-9.smt2']:
+                path = directory / name
+                original = path.read_bytes()
+                path.write_bytes(original + b' altered')
+                with self.subTest(name=name), self.assertRaises(ProtocolError):
+                    self.validate(result, directory, retained=True)
+                path.write_bytes(original)
+
+    def test_guarded_v3_rejects_wrong_model_scope_completion_and_downgraded_records(self):
+        for mutation in ['kind', 'model', 'context', 'lanes', 'boolean_lanes', 'checked', 'method',
+                         'entry', 'completion', 'dense_path', 'downgrade']:
+            with self.subTest(mutation=mutation), tempfile.TemporaryDirectory() as temporary:
+                directory, value, _ = self.fixture(Path(temporary))
+                self.guarded(directory, value)
+                candidate = value['candidate']
+                if mutation == 'kind': candidate['kind'] = []
+                elif mutation == 'model': candidate['proposal_model'] = 'source-bound-rolled-loop-proposal-v1'
+                elif mutation == 'context': candidate['context_model'] = 'checked-rolled-function-context-v1'
+                elif mutation == 'lanes': candidate['lanes'] = 3
+                elif mutation == 'boolean_lanes': candidate['lanes'] = True
+                elif mutation == 'checked': candidate['checked'] -= 1
+                elif mutation == 'method': candidate['proof_method'] = 'exhaustive_partitions'
+                elif mutation == 'entry': value['entry_attempt'] = dict(status='not_applicable', phase=None,
+                    header=None, normalizers=0, before_lanes=4, after_lanes=4, seconds=0.0)
+                elif mutation == 'completion': candidate['completion'] = 'unknown'
+                elif mutation == 'dense_path': candidate['dense_source_ir'] = '../outside'
+                else: value['schema'] = 'nirvana-loop-recovery-evaluation-v2'
+                with self.assertRaises(ProtocolError): self.validate(value, directory)
+
+    def test_existing_inductive_lane_proof_remains_valid_under_explicit_v3_kind(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory, value, _ = self.fixture(Path(temporary))
+            self.inductive(directory, value)
+            value['schema'] = 'nirvana-loop-recovery-evaluation-v3'
+            value['candidate'].update(kind='load_update_store', proposal_model='source-bound-rolled-loop-proposal-v1',
+                lanes=4, dense_source_ir='loop-dense-source.ir.txt', dense_candidate_ir='loop-dense-candidate.ir.txt')
+            for name in ['loop-dense-source.ir.txt', 'loop-dense-candidate.ir.txt']:
+                (directory / name).write_text('metadata fixture: ' + name)
+            result = self.validate(value, directory)
+            self.assertEqual(self.validate(result, directory, retained=True), result)
+            self.assertEqual(lr.entry_summary([{'loop_recovery': result}]), {'used_in_ir': 1})
+
     def test_paired_base_origin_is_explicit_without_relaxing_legacy_entry_records(self):
         base = dict(status='not_applicable', phase=None, header=None, normalizers=0,
                     before_lanes=2, after_lanes=2, seconds=0.0, origin='paired_base')

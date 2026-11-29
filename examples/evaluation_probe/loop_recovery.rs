@@ -3,9 +3,11 @@
 use nirvana::{
     ir::{AccessKind, Program, RunReport, RunStatus},
     readable::loop_recovery::Emission,
-    transform::rolled_loop::EquivalenceProof,
 };
 use std::{fmt::Write, path::Path};
+
+#[path = "loop_recovery/proof.rs"]
+mod proof;
 
 const MAX_RECORD_BYTES: usize = 16 * 1024 * 1024;
 
@@ -120,54 +122,27 @@ impl<'a> Stage<'a> {
             std::fs::write(out.join("loop-baseline.c"), &baseline.code)?;
             std::fs::write(out.join("loop-candidate.c"), &candidate.output().code)?;
             std::fs::write(out.join("loop-endpoints.jsonl"), &self.records)?;
-            let verified = recovery.contextual().verified_region();
-            std::fs::write(
-                out.join("loop-completion.smt2"),
-                verified.completion_query().smt2(),
-            )?;
-            std::fs::write(out.join("loop-comparison.smt2"), verified.query().smt2())?;
-            let (method, checked) = match verified.equivalence_proof() {
-                EquivalenceProof::ExhaustivePartitions { checked } => {
-                    let problem = verified
-                        .proposal()
-                        .verification_problem()
-                        .map_err(std::io::Error::other)?;
-                    let partitions = problem.input_partitions().map_err(std::io::Error::other)?;
-                    let scripts: Box<dyn Iterator<Item = String> + '_> = match &partitions {
-                        Some(parts) => Box::new(parts.smt2()),
-                        None => Box::new(verified.query().partition_smt2()),
-                    };
-                    let mut count = 0;
-                    for (n, script) in scripts.enumerate() {
-                        std::fs::write(out.join(format!("loop-part-{n}.smt2")), script)?;
-                        count += 1;
-                    }
-                    if count != *checked {
-                        return Err(std::io::Error::other("loop proof partition count"));
-                    }
-                    ("exhaustive_partitions", *checked)
-                }
-                EquivalenceProof::CutComposition(certificate) => {
-                    for (n, obligation) in certificate.problem().obligations().iter().enumerate() {
-                        std::fs::write(
-                            out.join(format!("loop-cut-{n}.smt2")),
-                            obligation.query().smt2(),
-                        )?;
-                    }
-                    ("cut_composition", certificate.checked())
-                }
-            };
-            let entry = entry_invariants_json(recovery, out)?;
-            let context = recovery.contextual().evidence();
+            let details = proof::write(recovery, out)?;
+            let proof::Details {
+                kind,
+                model,
+                lanes,
+                group,
+                method,
+                checked,
+                entry,
+                context_model,
+                context,
+            } = details;
             let parameters: Vec<_> = recovery.parameters().iter().map(|r| r.0).collect();
             format!(
-                "{{\"entry_invariants\":{entry},\"source_registers\":{},\"program_registers\":{},\"parameters\":{parameters:?},\"group\":{},\"structured\":{},\"locals\":{},\"completion\":\"unsat\",\"proof_method\":\"{method}\",\"checked\":{checked},\"context_model\":\"{}\",\"outside_instructions\":{},\"original_region_instructions\":{},\"candidate_region_instructions\":{},\"future_reads_checked\":{},\"source_ir\":\"loop-source.ir.txt\",\"program_ir\":\"loop-recovered.ir.txt\",\"baseline_c\":\"loop-baseline.c\",\"candidate_c\":\"loop-candidate.c\",\"states\":\"loop-endpoints.jsonl\"}}",
+                "{{\"kind\":\"{kind}\",\"proposal_model\":\"{model}\",\"lanes\":{lanes},\"dense_source_ir\":\"loop-dense-source.ir.txt\",\"dense_candidate_ir\":\"loop-dense-candidate.ir.txt\",\"entry_invariants\":{entry},\"source_registers\":{},\"program_registers\":{},\"parameters\":{parameters:?},\"group\":{},\"structured\":{},\"locals\":{},\"completion\":\"unsat\",\"proof_method\":\"{method}\",\"checked\":{checked},\"context_model\":\"{}\",\"outside_instructions\":{},\"original_region_instructions\":{},\"candidate_region_instructions\":{},\"future_reads_checked\":{},\"source_ir\":\"loop-source.ir.txt\",\"program_ir\":\"loop-recovered.ir.txt\",\"baseline_c\":\"loop-baseline.c\",\"candidate_c\":\"loop-candidate.c\",\"states\":\"loop-endpoints.jsonl\"}}",
                 recovery.source().register_count(),
                 recovery.program().register_count(),
-                recovery.group(),
+                group,
                 candidate.output().fallback_reason.is_none(),
                 candidate.output().locals.len(),
-                nirvana::transform::rolled_loop::CONTEXT_MODEL_ID,
+                context_model,
                 context.outside_instructions,
                 context.original_region_instructions,
                 context.candidate_region_instructions,
@@ -184,7 +159,7 @@ impl<'a> Stage<'a> {
         };
         let attempt = entry_attempt_json(emission);
         Ok(format!(
-            "{{\"schema\":\"nirvana-loop-recovery-evaluation-v2\",\"model\":\"{}\",\"contract\":\"return-all-ram-first-fault-v1\",\"selected\":{},\"retention\":{retained},\"attempt_seconds\":{},\"entry_attempt\":{attempt},\"baseline\":{{\"structured\":{},\"locals\":{}}},\"candidate\":{candidate},\"endpoint\":{{\"status\":\"{}\",\"cases\":{},\"observations\":{},\"step_limit\":{},\"private_initializers\":[0,{}],\"comparisons\":[\"display_zero\",\"recovered_zero\",\"display_ones\",\"recovered_ones\"],\"witness\":{witness}}}}}",
+            "{{\"schema\":\"nirvana-loop-recovery-evaluation-v3\",\"model\":\"{}\",\"contract\":\"return-all-ram-first-fault-v1\",\"selected\":{},\"retention\":{retained},\"attempt_seconds\":{},\"entry_attempt\":{attempt},\"baseline\":{{\"structured\":{},\"locals\":{}}},\"candidate\":{candidate},\"endpoint\":{{\"status\":\"{}\",\"cases\":{},\"observations\":{},\"step_limit\":{},\"private_initializers\":[0,{}],\"comparisons\":[\"display_zero\",\"recovered_zero\",\"display_ones\",\"recovered_ones\"],\"witness\":{witness}}}}}",
             nirvana::readable::loop_recovery::MODEL_ID,
             emission.accepted(),
             emission.elapsed().as_secs_f64(),

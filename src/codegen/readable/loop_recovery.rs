@@ -34,20 +34,8 @@ impl Retention {
     }
 }
 
-/// A rendered candidate always retains the exact source-bound recovery chain.
-#[derive(Clone, Debug)]
-pub struct Candidate {
-    output: ReadableC,
-    recovery: Box<Recovered>,
-}
-impl Candidate {
-    pub fn output(&self) -> &ReadableC {
-        &self.output
-    }
-    pub fn recovery(&self) -> &Recovered {
-        &self.recovery
-    }
-}
+mod candidate;
+pub use candidate::{Candidate, Recovery, RecoveryError};
 
 /// Keeps baseline stage evidence separate from the selected C's evidence.
 /// A quality-declined candidate can still be inspected without being adopted.
@@ -171,7 +159,10 @@ fn recover(
         return emission;
     }
     let improves = cost(&output) < cost(&emission.baseline);
-    emission.candidate = Some(Candidate { output, recovery });
+    emission.candidate = Some(Candidate {
+        output,
+        recovery: Recovery::Lanes(recovery),
+    });
     if !improves {
         emission.retention = Some(Retention::Quality);
     }
