@@ -217,3 +217,156 @@ fn wrapped_intervals_and_cell_limits_discard_the_whole_optional_view() {
         .extend((0..4_097).map(|i| store(Expr::binary(B::Add, r(7), c(i * 8)), Width::U64, r(1))));
     assert!(StoredRoles::analyze(&one(assignments, r(1)), Reg(7)).is_none());
 }
+
+fn cell(offset: u64) -> Expr {
+    Expr::binary(B::Add, r(7), c(offset))
+}
+
+#[test]
+fn count_constants_and_repeated_spills_keep_anchored_purposes_and_wide_aliases() {
+    let source = Program::new(
+        0,
+        8,
+        vec![
+            IrInstruction {
+                address: 0,
+                size: 1,
+                assignments: vec![],
+                control: Control::Branch {
+                    condition: r(0),
+                    target: 2,
+                },
+            },
+            IrInstruction {
+                address: 1,
+                size: 1,
+                assignments: vec![store(r(7), Width::U64, c(64))],
+                control: Control::Jump(3),
+            },
+            IrInstruction {
+                address: 2,
+                size: 1,
+                assignments: vec![store(
+                    r(7),
+                    Width::U64,
+                    Expr::unary(U::CountLeadingZeros(Width::U64), r(0)),
+                )],
+                control: Control::Jump(3),
+            },
+            IrInstruction {
+                address: 3,
+                size: 1,
+                assignments: vec![
+                    set(1, Expr::load(r(7), Width::U64)),
+                    store(cell(8), Width::U64, r(1)),
+                    store(r(6), Width::U64, c(u64::MAX)),
+                    set(2, Expr::load(cell(8), Width::U64)),
+                    store(cell(16), Width::U64, r(2)),
+                    set(3, Expr::load(cell(16), Width::U64)),
+                ],
+                control: Control::Return(r(3)),
+            },
+        ],
+    )
+    .unwrap();
+    let roles = StoredRoles::analyze(&source, Reg(7)).unwrap();
+    assert_eq!(
+        roles
+            .cells()
+            .iter()
+            .map(|c| (c.location.offset, c.role, c.stores, c.anchor_round))
+            .collect::<Vec<_>>(),
+        [
+            (0, R::LeadingZeros, 2, 0),
+            (8, R::LeadingZeros, 1, 1),
+            (16, R::LeadingZeros, 1, 2)
+        ]
+    );
+    assert_eq!(
+        roles.group_role(&[Reg(1), Reg(2), Reg(3)]),
+        Some(R::LeadingZeros)
+    );
+    assert_eq!(roles.unresolved_writes(), 1);
+    for input in [0, 1, u64::MAX] {
+        let mut registers = [0; 8];
+        registers[0] = input;
+        registers[6] = 4104;
+        registers[7] = 4096;
+        assert_eq!(
+            source
+                .run_with_memory(&registers, 4096, &[0; 24], 8)
+                .unwrap()
+                .status,
+            nirvana::ir::RunStatus::Returned(u64::MAX)
+        );
+    }
+    assert_eq!(
+        nirvana::value_width::ValueWidths::analyze(&source).width(Reg(3)),
+        Width::U64
+    );
+}
+
+#[test]
+fn copy_cycles_and_constant_only_cells_acquire_no_self_supporting_purpose() {
+    let source = one(
+        vec![
+            store(cell(32), Width::U64, count(r(0))),
+            store(cell(0), Width::U64, Expr::load(cell(8), Width::U64)),
+            store(cell(8), Width::U64, Expr::load(cell(0), Width::U64)),
+            store(cell(16), Width::U64, c(0)),
+            store(cell(16), Width::U64, c(64)),
+            set(1, Expr::load(cell(0), Width::U64)),
+            set(2, Expr::load(cell(8), Width::U64)),
+            set(3, Expr::load(cell(16), Width::U64)),
+        ],
+        r(3),
+    );
+    let roles = StoredRoles::analyze(&source, Reg(7)).unwrap();
+    assert_eq!(roles.cells().len(), 1);
+    assert_eq!(roles.cells()[0].location.offset, 32);
+    for r in [Reg(1), Reg(2), Reg(3)] {
+        assert_eq!(roles.role(r), None);
+    }
+}
+
+#[test]
+fn conflicting_or_overlapping_stores_block_downstream_cell_names() {
+    for replacement in [
+        store(cell(0), Width::U64, c(65)),
+        store(cell(0), Width::U64, Expr::binary(B::URem, r(0), c(3))),
+        store(cell(1), Width::U8, c(0)),
+    ] {
+        let source = one(
+            vec![
+                store(cell(0), Width::U64, count(r(0))),
+                replacement,
+                store(cell(8), Width::U64, Expr::load(cell(0), Width::U64)),
+                set(1, Expr::load(cell(8), Width::U64)),
+            ],
+            r(1),
+        );
+        let roles = StoredRoles::analyze(&source, Reg(7)).unwrap();
+        assert!(roles.cells().is_empty());
+        assert_eq!(roles.role(Reg(1)), None);
+    }
+}
+
+#[test]
+fn conflicting_unresolved_store_recipes_do_not_seed_each_other() {
+    let source = one(
+        vec![
+            store(cell(32), Width::U64, count(r(0))),
+            store(cell(0), Width::U64, count(r(0))),
+            store(cell(0), Width::U64, Expr::load(cell(8), Width::U64)),
+            store(cell(8), Width::U64, Expr::binary(B::URem, r(0), c(3))),
+            store(cell(8), Width::U64, Expr::load(cell(0), Width::U64)),
+            set(1, Expr::load(cell(0), Width::U64)),
+            set(2, Expr::load(cell(8), Width::U64)),
+        ],
+        r(2),
+    );
+    let roles = StoredRoles::analyze(&source, Reg(7)).unwrap();
+    assert_eq!(roles.cells().len(), 1);
+    assert_eq!(roles.cells()[0].location.offset, 32);
+    assert_eq!(roles.group_role(&[Reg(1), Reg(2)]), None);
+}

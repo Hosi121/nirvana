@@ -13,6 +13,7 @@ use crate::model::{
     middle_ir::{Binding, Function, Operation, Pure, Region, ResultKind, Statement, ValueId},
 };
 
+mod catalog;
 mod index;
 mod resolve;
 use index::Index;
@@ -25,7 +26,11 @@ const MAX_CELLS: usize = 4_096;
 pub struct CellRole {
     pub location: StackLocation,
     pub role: ValueRole,
+    /// Exact store sites compatible with this naming purpose.
     pub stores: usize,
+    /// Construction round of the naming catalog. Later rounds use only
+    /// earlier purposes; this is independent of runtime memory generations.
+    pub anchor_round: usize,
 }
 
 #[derive(Debug)]
@@ -65,89 +70,10 @@ impl<'a> StoredRoles<'a> {
         let stack = StackAnalysis::try_analyze(source, stack_register)?;
         let mut work = Work(MAX_WORK);
         let index = Index::build(&function, source, &stack, &mut work)?;
-        let mut stores = Vec::new();
-        let mut cells = BTreeMap::<StackLocation, Option<ValueRole>>::new();
-        let mut unresolved_writes = 0;
-        {
-            let mut resolver = Resolver::new(&index, None, &mut work);
-            for block in source.cfg().reachable_blocks() {
-                for instruction in
-                    &source.instructions()[source.cfg().block(block).instructions.clone()]
-                {
-                    for (assignment, value) in instruction.assignments.iter().enumerate() {
-                        resolver.work.spend(1)?;
-                        let Place::Memory { address, width } = &value.destination else {
-                            continue;
-                        };
-                        let site = ssa::Site {
-                            instruction: instruction.address,
-                            assignment: Some(assignment),
-                        };
-                        let root = *index.stores.get(&site)?;
-                        let hint = resolver.resolve(Key::Value(root), 0)?;
-                        let role = match hint {
-                            Hint::Role(role) => Some(role),
-                            _ => None,
-                        };
-                        let Some(offset) =
-                            stack.offset_before(instruction.address, assignment, address)
-                        else {
-                            unresolved_writes += 1;
-                            continue;
-                        };
-                        let location = StackLocation {
-                            offset,
-                            width: *width,
-                        };
-                        end(location)?;
-                        stores.push((location, role));
-                        if let Some(role) = role {
-                            let entry = cells.entry(location).or_insert(Some(role));
-                            if *entry != Some(role) {
-                                *entry = None;
-                            }
-                            if cells.len() > MAX_CELLS {
-                                return None;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        let mut starts = BTreeMap::<i64, Vec<StackLocation>>::new();
-        for &location in cells.keys() {
-            starts.entry(location.offset).or_default().push(location);
-        }
-        let mut store_counts = BTreeMap::<StackLocation, usize>::new();
-        for &(location, role) in &stores {
-            work.spend(1)?;
-            // Scalar cells are at most8bytes wide. Query only possible overlap
-            // starts; reject signed interval wrap rather than infer a purpose.
-            for (_, candidates) in starts.range(location.offset.saturating_sub(7)..end(location)?) {
-                for &candidate in candidates {
-                    work.spend(1)?;
-                    if end(candidate)? <= location.offset {
-                        continue;
-                    }
-                    let value = cells.get_mut(&candidate)?;
-                    if candidate != location || role != *value {
-                        *value = None;
-                    } else if role.is_some() {
-                        *store_counts.entry(candidate).or_default() += 1;
-                    }
-                }
-            }
-        }
-        let cells: Vec<_> = cells
-            .into_iter()
-            .filter_map(|(location, role)| {
-                Some(CellRole {
-                    location,
-                    role: role?,
-                    stores: store_counts.get(&location).copied().unwrap_or(0),
-                })
-            })
-            .collect();
+        let catalog::Catalog {
+            cells,
+            unresolved_writes,
+        } = catalog::Catalog::build(source, &stack, &index, &mut work)?;
         let known: BTreeMap<_, _> = cells
             .iter()
             .map(|cell| (cell.location, cell.role))
