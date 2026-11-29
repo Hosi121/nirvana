@@ -32,7 +32,7 @@ pub fn emit_middle_c_with_options(
     function: &crate::model::middle_ir::Function,
     options: ReadableOptions,
 ) -> Result<ReadableC, ReadableError> {
-    emit_middle(function, EmissionContext::ordinary(options))
+    emit_middle(function, EmissionContext::ordinary(options)).map(super::late_names::finish)
 }
 
 /// Use the ordinary candidate-selection path, retaining only the selected
@@ -42,6 +42,7 @@ pub fn emit_middle_c_with_storage_provenance(
     options: ReadableOptions,
 ) -> Result<ReadableC, ReadableError> {
     emit_middle(function, EmissionContext::with_storage_provenance(options))
+        .map(super::late_names::finish)
 }
 
 fn emit_middle(
@@ -107,7 +108,7 @@ pub fn emit_readable_c_with_options(
     program: &Program,
     options: ReadableOptions,
 ) -> Result<ReadableC, ReadableError> {
-    emit_readable(program, EmissionContext::ordinary(options))
+    emit_readable(program, EmissionContext::ordinary(options)).map(super::late_names::finish)
 }
 
 /// Retain storage provenance without changing normal rendering or ranking.
@@ -117,6 +118,7 @@ pub fn emit_readable_c_with_storage_provenance(
     options: ReadableOptions,
 ) -> Result<ReadableC, ReadableError> {
     emit_readable(program, EmissionContext::with_storage_provenance(options))
+        .map(super::late_names::finish)
 }
 
 fn emit_readable(program: &Program, context: EmissionContext) -> Result<ReadableC, ReadableError> {
@@ -180,7 +182,10 @@ pub fn emit_readable_c_with_checked_reduction_and_options(
 ) -> Result<(ReadableC, Validation), ReadableError> {
     let checked = reduce_checked(program, solver)?;
     Ok((
-        emit_reduced_c(checked.function, EmissionContext::ordinary(options))?,
+        super::late_names::finish(emit_reduced_c(
+            checked.function,
+            EmissionContext::ordinary(options),
+        )?),
         checked.validation,
     ))
 }
@@ -222,6 +227,9 @@ fn emit_reduced_c(
     best
 }
 pub(super) fn render_cost(output: &ReadableC) -> (usize, usize, usize) {
+    if let Some(cost) = output.selection_cost {
+        return cost;
+    }
     (
         output.locals.len(),
         output
@@ -722,7 +730,15 @@ fn emit_prepared_layout(
             .expect("function declaration");
         code.insert_str(start, &bit_helpers);
     }
+    super::late_names::annotate(
+        program,
+        &mut locals,
+        display_nodes.unwrap_or(&[]),
+        stack_roles.as_ref(),
+        options,
+    );
     Ok(ReadableC {
+        selection_cost: None,
         storage_provenance,
         signed_storage_provenance,
         continuations: continuation_evidence,

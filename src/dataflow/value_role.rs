@@ -78,6 +78,15 @@ pub fn infer_names(
     infer_extended(nodes, &slot, true)
 }
 
+/// Canonical uses and their contradictions retain priority over optional
+/// stored-purpose name hints. Exhaustion declines that additional naming pass.
+pub(crate) fn blocked_names(
+    nodes: &[Node],
+    slot: impl Fn(Reg) -> Option<usize>,
+) -> Option<BTreeSet<usize>> {
+    infer_base(nodes, &slot).map(|base| base.blocked)
+}
+
 fn infer_extended(
     nodes: &[Node],
     slot: &impl Fn(Reg) -> Option<usize>,

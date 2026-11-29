@@ -44,6 +44,23 @@ fn check_stack_aliases(compiler: Option<&str>, word: bool) {
         },
     )
     .unwrap();
+    let counts: Vec<_> = output
+        .locals
+        .iter()
+        .filter(|local| local.role == Some(ValueRole::BitCount))
+        .collect();
+    assert_eq!(
+        counts.len(),
+        1,
+        "the saved count purpose should remain visible"
+    );
+    assert!(counts[0].name.starts_with("bit_count"));
+    assert_eq!(
+        counts[0].width,
+        Width::U64,
+        "aliased reloads retain their full width"
+    );
+    assert!(output.code.contains(&counts[0].name));
     const BASE: u64 = 4096;
     const SIZE: usize = 1024;
     const STACK: u64 = BASE + 768;
@@ -124,7 +141,7 @@ fn check_stack_aliases(compiler: Option<&str>, word: bool) {
         assert_eq!(native::run_fields(&binary, &input, 5 + SIZE / 8), expected);
     }
     println!(
-        "{outside_count} aliased machine returns exceed64; {} full-RAM/fault C comparisons; {} named count lifetimes",
+        "{outside_count} aliased machine returns exceed64; {} full-RAM/fault C comparisons; {} named count purposes",
         expected.len() * 2,
         output
             .locals

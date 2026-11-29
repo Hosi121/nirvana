@@ -41,6 +41,111 @@ fn source() -> Program {
 }
 
 #[test]
+fn stored_purpose_names_preserve_candidate_cost_storage_and_wide_reload_types() {
+    let source = Program::new(
+        0,
+        8,
+        vec![crate::ir::IrInstruction {
+            address: 0,
+            size: 1,
+            assignments: vec![
+                Assignment {
+                    destination: Reg(1).into(),
+                    value: Expr::unary(crate::ir::UnaryOp::PopulationCount, Expr::Register(Reg(0))),
+                },
+                Assignment {
+                    destination: Place::Memory {
+                        address: Expr::Register(Reg(7)),
+                        width: Width::U64,
+                    },
+                    value: Expr::Register(Reg(1)),
+                },
+                Assignment {
+                    destination: Reg(3).into(),
+                    value: Expr::load(Expr::Register(Reg(7)), Width::U64),
+                },
+                Assignment {
+                    destination: Place::Memory {
+                        address: Expr::Register(Reg(6)),
+                        width: Width::U64,
+                    },
+                    value: Expr::Register(Reg(3)),
+                },
+                Assignment {
+                    destination: Reg(4).into(),
+                    value: Expr::load(
+                        Expr::binary(BinaryOp::Add, Expr::Register(Reg(6)), Expr::Const(8)),
+                        Width::U64,
+                    ),
+                },
+                Assignment {
+                    destination: Reg(1).into(),
+                    value: Expr::load(Expr::Register(Reg(7)), Width::U64),
+                },
+                Assignment {
+                    destination: Place::Memory {
+                        address: Expr::binary(
+                            BinaryOp::Add,
+                            Expr::Register(Reg(6)),
+                            Expr::Const(8),
+                        ),
+                        width: Width::U64,
+                    },
+                    value: Expr::binary(
+                        BinaryOp::Add,
+                        Expr::Register(Reg(1)),
+                        Expr::Register(Reg(4)),
+                    ),
+                },
+                Assignment {
+                    destination: Reg(1).into(),
+                    value: Expr::load(Expr::Register(Reg(7)), Width::U64),
+                },
+            ],
+            control: Control::Return(Expr::Register(Reg(1))),
+        }],
+    )
+    .unwrap();
+    let options = ReadableOptions {
+        stack_register: Some(Reg(7)),
+        recover_objects: true,
+        coalesce_locals: true,
+        compact_memory: true,
+    };
+    let raw = emit_readable(&source, EmissionContext::with_storage_provenance(options)).unwrap();
+    let before_cost = render_cost(&raw);
+    let before_storage: Vec<_> = raw
+        .locals
+        .iter()
+        .map(|l| (&l.registers, l.width, l.signed_width, l.address_width))
+        .collect();
+    let named = super::super::late_names::finish(raw.clone());
+    assert!(
+        raw.code != named.code,
+        "stored-result name should be visible on the retained wide reload"
+    );
+    assert_eq!(render_cost(&named), before_cost);
+    let after_storage: Vec<_> = named
+        .locals
+        .iter()
+        .map(|l| (&l.registers, l.width, l.signed_width, l.address_width))
+        .collect();
+    assert_eq!(before_storage, after_storage);
+    assert!(
+        named
+            .locals
+            .iter()
+            .any(|l| l.role == Some(crate::value_role::ValueRole::BitCount)
+                && l.width == Width::U64
+                && l.name.starts_with("bit_count"))
+    );
+    assert_eq!(
+        super::super::late_names::finish(named.clone()).code,
+        named.code
+    );
+}
+
+#[test]
 fn capture_budget_omission_preserves_normal_render_and_candidate_choice() {
     let source = source();
     let options = ReadableOptions {

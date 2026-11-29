@@ -28,6 +28,7 @@ pub use continuations::{
 };
 mod gotos;
 mod idioms;
+mod late_names;
 mod locals;
 pub mod loop_recovery;
 mod loops;
@@ -90,6 +91,9 @@ pub use views::{IndexedView, ObjectField, ObjectView, StackView};
 
 #[derive(Clone, Debug)]
 pub struct ReadableC {
+    /// Candidate cost before optional alpha-renaming. Naming is a final
+    /// presentation step and cannot alter later loop-candidate comparisons.
+    pub(crate) selection_cost: Option<(usize, usize, usize)>,
     pub code: String,
     /// Optional evaluation record for the exact unsigned storage analysis used
     /// by the selected render. Its register IDs match `locals`, not necessarily
@@ -197,7 +201,8 @@ pub struct LocalValue {
     /// Uniform observed guest access width. Storage remains an unsigned u64
     /// address; this hint carries no host pointer or object-size assumption.
     pub address_width: Option<Width>,
-    /// A conservative generated storage role, not an original source name.
+    /// Purpose used for naming, including stored-location hints. Numeric
+    /// bounds and representation come from the independent width evidence.
     pub role: Option<ValueRole>,
 }
 
