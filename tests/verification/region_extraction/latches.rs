@@ -1,4 +1,4 @@
-use nirvana::{frontend, ir::Reg, readable, transform::loop_latches, verify::Solver, x86};
+use nirvana::{frontend, ir::Reg, readable, verify::Solver, x86};
 
 #[test]
 #[ignore = "requires pinned GCC O2 NIRVANA_LATCH_OBJECT and NIRVANA_Z3"]
@@ -14,12 +14,19 @@ fn actual_queue_latch_recovery_retains_abi_boundaries_aliases_and_complete_ram()
     let baseline = readable::emit_readable_c_with_storage_provenance(&source, options).unwrap();
     let display = readable::loop_recovery::source(&baseline).unwrap();
     let solver = Solver::new(std::env::var("NIRVANA_Z3").unwrap());
-    let recovered = loop_latches::recover(&display, &baseline.parameters, &solver)
-        .unwrap()
-        .unwrap();
+    let emission = readable::loop_recovery::emit_readable_c(&source, options, &solver).unwrap();
+    assert!(emission.accepted(), "{:?}", emission.retention());
+    let candidate = emission.candidate().unwrap();
+    assert_eq!(candidate.recovery().kind(), "loop_latches");
+    let recovered = candidate.recovery().latch_recovery().unwrap();
     recovered.validate().unwrap();
-    let output =
-        readable::emit_readable_c_with_storage_provenance(recovered.program(), options).unwrap();
+    assert_eq!(recovered.source().instructions(), display.instructions());
+    assert_eq!(
+        recovered.source().register_count(),
+        display.register_count()
+    );
+    let output = emission.selected();
+    assert_eq!(baseline.code, emission.baseline().code);
     assert_eq!(output.parameters, baseline.parameters);
     assert!(output.fallback_reason.is_none());
     assert_eq!(output.code.matches("goto ").count(), 0);

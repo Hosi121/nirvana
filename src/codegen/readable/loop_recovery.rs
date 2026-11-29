@@ -15,6 +15,7 @@ pub enum Retention {
     Provenance(&'static str),
     Recovery(loop_recovery::Reason),
     Guarded(crate::transform::guarded_regions::Error),
+    Latches(crate::transform::loop_latches::Error),
     Rendering(ReadableError),
     Parameters,
     Quality,
@@ -27,6 +28,8 @@ impl Retention {
             Self::Guarded(crate::transform::guarded_regions::Error::Unknown(_)) => "unknown",
             Self::Guarded(crate::transform::guarded_regions::Error::Incomplete(_)) => "incomplete",
             Self::Guarded(_) => "recovery_unavailable",
+            Self::Latches(error) if latch_unknown(error) => "unknown",
+            Self::Latches(_) => "recovery_unavailable",
             Self::Recovery(loop_recovery::Reason::Counterexample(_)) => "counterexample",
             Self::Recovery(loop_recovery::Reason::Incomplete(_)) => "incomplete",
             Self::Recovery(loop_recovery::Reason::NoGroups) => "no_groups",
@@ -40,6 +43,16 @@ impl Retention {
 
 mod candidate;
 pub use candidate::{Candidate, Recovery, RecoveryError};
+
+fn latch_unknown(error: &crate::transform::loop_latches::Error) -> bool {
+    use crate::transform::{loop_latches::Error as L, region_rewrite::Error as R};
+    use crate::verification::block_verify::region::Verdict;
+    match error {
+        L::Unknown(_) | L::Rewrite(R::Unknown(_)) => true,
+        L::Rewrite(R::Unproved(failure)) => matches!(failure.verdict, Verdict::Unknown(_)),
+        _ => false,
+    }
+}
 
 /// Keeps baseline stage evidence separate from the selected C's evidence.
 /// A quality-declined candidate can still be inspected without being adopted.
@@ -160,11 +173,32 @@ fn recover(
             ) {
                 Ok(Some(recovered)) => Recovery::Guarded(Box::new(recovered)),
                 Ok(None) => {
-                    retain(
-                        &mut emission,
-                        Retention::Recovery(loop_recovery::Reason::NoGroups),
-                    );
-                    return emission;
+                    if emission.baseline.fallback_reason.is_none() {
+                        retain(
+                            &mut emission,
+                            Retention::Recovery(loop_recovery::Reason::NoGroups),
+                        );
+                        return emission;
+                    }
+                    match crate::transform::loop_latches::recover_with_deadline(
+                        &source,
+                        &emission.baseline.parameters,
+                        solver,
+                        start + Duration::from_secs(10),
+                    ) {
+                        Ok(Some(recovered)) => Recovery::Latches(Box::new(recovered)),
+                        Ok(None) => {
+                            retain(
+                                &mut emission,
+                                Retention::Recovery(loop_recovery::Reason::NoGroups),
+                            );
+                            return emission;
+                        }
+                        Err(error) => {
+                            retain(&mut emission, Retention::Latches(error));
+                            return emission;
+                        }
+                    }
                 }
                 Err(error) => {
                     retain(&mut emission, Retention::Guarded(error));
@@ -228,6 +262,61 @@ pub fn emit_middle_c(
 mod tests {
     use super::*;
     use crate::model::ir::{Control, Expr, IrInstruction};
+
+    #[test]
+    fn latch_local_failure_keeps_unknown_and_never_claims_a_global_counterexample() {
+        use crate::transform::{loop_latches::Error as L, region_rewrite::Error as R};
+        use crate::verification::{
+            block_verify::region::{
+                Counterexample, Verdict,
+                composition::{Failure, Kind},
+            },
+            verify::UnknownReason,
+        };
+        for error in [
+            L::Unknown(UnknownReason::SolverTimeout),
+            L::Rewrite(R::Unknown(UnknownReason::SolverUnknown)),
+            L::Rewrite(R::Unproved(Box::new(Failure {
+                cut: 1,
+                kind: Kind::Correspondence,
+                checked: 1,
+                total: 2,
+                verdict: Verdict::Unknown(UnknownReason::SolverTimeout),
+            }))),
+        ] {
+            assert_eq!(Retention::Latches(error).kind(), "unknown");
+        }
+        let report = |value| {
+            Program::new(
+                0,
+                0,
+                vec![IrInstruction {
+                    address: 0,
+                    size: 1,
+                    assignments: vec![],
+                    control: Control::Return(Expr::Const(value)),
+                }],
+            )
+            .unwrap()
+            .run_with_memory(&[], 0, &[], 1)
+            .unwrap()
+        };
+        let local = L::Rewrite(R::Unproved(Box::new(Failure {
+            cut: 1,
+            kind: Kind::Correspondence,
+            checked: 1,
+            total: 2,
+            verdict: Verdict::Counterexample(Box::new(Counterexample {
+                before_registers: vec![],
+                after_registers: vec![],
+                memory_base: 0,
+                memory: vec![],
+                before: report(0),
+                after: report(1),
+            })),
+        })));
+        assert_eq!(Retention::Latches(local).kind(), "recovery_unavailable");
+    }
 
     #[test]
     fn no_lane_group_keeps_the_exact_baseline_without_starting_a_solver() {
