@@ -188,6 +188,9 @@ def validate(value, step_limit, directory, requested_cases, original_registers=N
             and len(unseen) == coverage['syntactic_transfers'] - coverage['transfers_observed'],
             'Low IR transfer coverage denominator')
     c = value['selected_c']
+    if 'result_origins' in c:
+        from . import result_origins
+        result_origins.validate(c['result_origins'], directory)
     require(all(type(c[k]) is bool for k in ['input_structure_checked', 'display_structure_checked', 'fallback_goto'])
             and type(c['saved_value_rounds']) is int and c['saved_value_rounds'] >= 0, 'selected C checks')
     if 'parameter_registers' in c:

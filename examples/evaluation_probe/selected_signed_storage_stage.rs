@@ -96,7 +96,7 @@ impl Stage {
     }
 }
 
-fn validate_locals(
+pub(super) fn validate_locals(
     snapshot: &SignedStorageSnapshot,
     output: &ReadableC,
 ) -> Result<(usize, usize, usize), Failure> {

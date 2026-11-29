@@ -354,6 +354,7 @@ def run(args):
               'evaluation': {'runner_sha256': digest(__file__), 'metric_sha256': digest(cg.__file__),
                              'semantics_sha256': digest(semantics.__file__),
                              'stages_sha256': digest(Path(semantics.__file__).with_name('stages.py')),
+                             'result_origins_sha256': digest(Path(semantics.__file__).with_name('result_origins.py')),
                              'semantic_pairs_sha256': digest(Path(semantics.__file__).with_name('semantic_pairs.py')),
                              'load_consumer_pairs_sha256': digest(Path(semantics.__file__).with_name('load_consumer_pairs.py')),
                              'state_record_codec_sha256': digest(Path(semantics.__file__).with_name('state_record_codec.py')),
@@ -442,6 +443,8 @@ def run(args):
     report['summary']['architecture'] = dict(Counter(r.get('stage_checks', {}).get('status', 'not_run') for r in report['rows']))
     report['summary']['architecture_execution'] = stages.execution_summary(report['rows'])
     report['summary']['architecture_analysis'] = analysis_checks.summary(report['rows'])
+    from evaluation import result_origins
+    report['summary']['result_origins'] = result_origins.summary(report['rows'])
     if args.loop_solver:
         report['summary']['loop_recovery'] = loop_recovery.summary(report['rows'])
         report['summary']['loop_entry_invariants'] = loop_recovery.entry_summary(report['rows'])

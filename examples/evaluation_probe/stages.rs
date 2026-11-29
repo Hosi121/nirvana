@@ -19,6 +19,8 @@ mod analysis;
 mod middle;
 #[path = "semantic_records.rs"]
 mod records;
+#[path = "result_origins.rs"]
+mod result_origins;
 #[path = "selected_signed_storage_stage.rs"]
 mod selected_signed_storage;
 #[path = "selected_storage_stage.rs"]
@@ -190,6 +192,8 @@ impl Stages {
         stages.push(self.load_consumer.json(out)?);
         let base_checks = self.analysis.json(out)?;
         let selected_check = self.selected_storage.json(out)?;
+        let result_origins =
+            result_origins::json(output, self.selected_signed_storage.status == "passed", out)?;
         let analysis_checks = format!(
             "{},{},{}]",
             base_checks.strip_suffix(']').expect("analysis JSON array"),
@@ -264,7 +268,7 @@ impl Stages {
             )
         };
         Ok(format!(
-            "{{\"schema\":\"{schema}\",\"contract\":\"{contract}\",\"original_registers\":{}{machine_state},\"status\":\"{status}\",\"prefix_budgets\":{:?},\"execution\":[{}],\"analysis_checks\":{analysis_checks},\"selected_c\":{{\"predicates\":{predicates},\"continuations\":{continuations},\"parameter_registers\":{parameter_registers:?},\"input_structure_checked\":{},\"display_structure_checked\":{},\"saved_value_rounds\":{},\"fallback_goto\":{}}},\"low_coverage\":{{\"steps_started\":{},\"syntactic_steps\":{},\"transfers_observed\":{},\"syntactic_transfers\":{},\"unobserved_transfers\":[{unobserved}]}}}}",
+            "{{\"schema\":\"{schema}\",\"contract\":\"{contract}\",\"original_registers\":{}{machine_state},\"status\":\"{status}\",\"prefix_budgets\":{:?},\"execution\":[{}],\"analysis_checks\":{analysis_checks},\"selected_c\":{{\"predicates\":{predicates},\"continuations\":{continuations},\"parameter_registers\":{parameter_registers:?},\"result_origins\":{result_origins},\"input_structure_checked\":{},\"display_structure_checked\":{},\"saved_value_rounds\":{},\"fallback_goto\":{}}},\"low_coverage\":{{\"steps_started\":{},\"syntactic_steps\":{},\"transfers_observed\":{},\"syntactic_transfers\":{},\"unobserved_transfers\":[{unobserved}]}}}}",
             self.original_registers,
             self.budgets,
             stages.join(","),

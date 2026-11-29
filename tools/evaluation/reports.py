@@ -90,6 +90,10 @@ def index(report):
                 'architecture analysis denominator')
     require(all('prepare_stdout_sha256' in row['semantics'] for row in analysis_stages),
             'analysis checks require retained probe metadata')
+    if 'result_origins' in report['summary']:
+        from . import result_origins
+        require(report['summary']['result_origins'] == result_origins.summary(rows),
+                'result-origin observation denominator')
     binding = report['evaluation'].get('probe_metadata')
     require(binding in [None, 'hashed-probe-json-v1'], 'probe metadata profile')
     if binding is not None:

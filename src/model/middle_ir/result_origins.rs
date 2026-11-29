@@ -66,7 +66,7 @@ pub struct ResultOrigin {
     pub conditional: bool,
 }
 
-/// A complete bounded view of semantic MIR bindings in its actual snapshot.
+/// A complete bounded view of entry-reachable semantic MIR bindings.
 /// MIR can share equal pure syntax within a region; these are binding records,
 /// rather than a count of every original syntactic operator occurrence.
 /// Register copies and later memory loads are separate definitions. This first
