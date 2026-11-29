@@ -350,7 +350,15 @@ fn evaluate<D: Domain>(
             let (c, cp) = evaluate(condition, point, states, cursor, budget)?;
             let (t, tp) = evaluate(taken, point, states, cursor, budget)?;
             let (n, np) = evaluate(not_taken, point, states, cursor, budget)?;
-            (D::select(c, t, n), cp && tp && np)
+            // Purity follows the original lazy evaluation path. This also
+            // lets the checker compose a proved choice inside a predicate or
+            // a discarded operand without treating its dead load as executed.
+            let pure = match c.number().filter(|_| D::uses_identities() && cp) {
+                Some(0) => np,
+                Some(_) => tp,
+                None => cp && tp && np,
+            };
+            (D::select(c, t, n), pure)
         }
     })
 }

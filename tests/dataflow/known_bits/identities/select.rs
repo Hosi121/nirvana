@@ -142,3 +142,36 @@ fn all_phi_predecessors_must_support_the_predicate_before_selecting_an_arm() {
     let unknown = Program::new(0, 8, unknown).unwrap();
     reject(&unknown, &candidate);
 }
+
+#[test]
+fn lazy_purity_composes_through_predicates_and_discarded_pure_operands() {
+    let predicate = Expr::select(c(0), load(6), c(1));
+    let source = program(vec![ins(
+        0,
+        vec![],
+        Control::Return(Expr::select(predicate, load(7), load(6))),
+    )]);
+    let candidate = checked(&source);
+    assert_eq!(
+        candidate.instructions()[0].control,
+        Control::Return(load(7))
+    );
+
+    let never_loaded = Expr::select(c(0), load(6), c(5));
+    let source = program(vec![ins(
+        0,
+        vec![],
+        Control::Return(b(B::Mul, never_loaded, c(0))),
+    )]);
+    let candidate = checked(&source);
+    assert_eq!(candidate.instructions()[0].control, Control::Return(c(0)));
+
+    let condition = b(B::Eq, b(B::And, load(7), c(0)), c(0));
+    let effectful = Expr::select(condition, c(5), c(6));
+    let source = program(vec![ins(
+        0,
+        vec![],
+        Control::Return(b(B::Mul, effectful, c(0))),
+    )]);
+    reject(&source, &with_return(&source, c(0)));
+}

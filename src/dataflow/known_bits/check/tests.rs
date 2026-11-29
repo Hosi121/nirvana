@@ -332,13 +332,24 @@ fn source_binding_dimensions_and_purity_remain_the_shared_structural_boundary() 
         source.run_with_memory(&[0, 0], 4096, &[0; 8], 1),
         wrong.run_with_memory(&[0, 0], 4096, &[0; 8], 1)
     );
-    // The shared matcher also retains its conservative rule for syntactic
-    // loads in lazy arms, including this never-executed arm.
+    // Lazy evaluation omits the unselected arm. The pure, constant predicate
+    // permits its removal while evaluated loads remain protected above.
     let source = returning(Expr::select(c(0), Expr::load(c(u64::MAX), Width::U8), c(7)));
     let graph = SsaFunction::build(&source).unwrap();
     let values = vec![KnownBits::UNKNOWN; graph.values.len()];
-    assert!(known_bits::validate(&source, &graph, &values, &returning(c(7))).is_err());
+    let folded = returning(c(7));
+    known_bits::validate(&source, &graph, &values, &folded).unwrap();
+    for limit in [0, 1, 2] {
+        assert_eq!(
+            source.run_with_memory(&[0, 0], 4096, &[0; 8], limit),
+            folded.run_with_memory(&[0, 0], 4096, &[0; 8], limit)
+        );
+    }
     known_bits::validate(&source, &graph, &values, &source).unwrap();
+    let live = returning(Expr::select(c(1), Expr::load(c(u64::MAX), Width::U8), c(7)));
+    let graph = SsaFunction::build(&live).unwrap();
+    let values = vec![KnownBits::UNKNOWN; graph.values.len()];
+    assert!(known_bits::validate(&live, &graph, &values, &folded).is_err());
 }
 
 #[test]
