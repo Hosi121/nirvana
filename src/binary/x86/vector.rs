@@ -101,7 +101,7 @@ enum Operation {
     Unpack { bits: u8, high: bool },
     MoveScalar { store: bool, width: Width },
     MoveLowQuadword { store: bool },
-    MoveHigh,
+    MoveHalf { high: bool },
     ShiftImmediate,
     ShuffleDwords,
 }
@@ -203,9 +203,10 @@ impl Decoder<'_> {
                     Width::U32
                 },
             }),
-            // Observed in the non-PIE O2 HTTP fixture. The register form of
-            // 0F16 is MOVLHPS and is intentionally not accepted as MOVHPS.
-            (None, 0x16) => Ok(Operation::MoveHigh),
+            // Register forms are MOVHLPS/MOVLHPS; memory forms are MOVLPS/MOVHPS.
+            (None, opcode @ (0x12 | 0x16)) => Ok(Operation::MoveHalf {
+                high: opcode == 0x16,
+            }),
             _ => Err(self.error("unsupported vector opcode or mandatory prefix")),
         }
     }
@@ -279,7 +280,7 @@ fn address_expr(address: Addressing, next: u64) -> Expr {
 /// This does not change `decode_at` or `decode_reference_at`. Supported forms
 /// are PXOR/XORPS, MOVAPS/UPS/DQA/DQU (register or m128), PUNPCKL/H{BW,WD,DQ,QDQ} (register
 /// or m128), MOVD/MOVQ between GPR/m32/m64 and XMM, MOVQ between XMM/m64 and XMM,
-/// and MOVHPS from m64. Register
+/// MOVLPS/MOVHPS from m64, and register MOVHLPS/MOVLHPS. Register
 /// PADDQ, PSHUFD and immediate PSRLQ/PSRLDQ use explicit 64-bit lane values.
 /// Shifts saturate at the vector/lane width. Legacy XOR/unpack
 /// memory operands, MOVAPS, and MOVDQA require 16-byte alignment. Other SIMD,
@@ -299,9 +300,6 @@ pub fn decode_vector_at(bytes: &[u8], address: u64) -> Result<VectorInstruction,
     ) && !matches!(source, Source::Register(_))
     {
         return Err(decoder.error("vector operation requires a register operand"));
-    }
-    if matches!(operation, Operation::MoveHigh) && !matches!(source, Source::Memory(_)) {
-        return Err(decoder.error("MOVLHPS register form is unsupported"));
     }
     let immediate = if matches!(
         operation,
@@ -455,7 +453,7 @@ pub fn decode_vector_at(bytes: &[u8], address: u64) -> Result<VectorInstruction,
         Source::Memory(memory) => {
             let (width, alignment) = match operation {
                 Operation::Move { alignment, .. } => (16, alignment),
-                Operation::MoveHigh | Operation::MoveLowQuadword { .. } => (8, 1),
+                Operation::MoveHalf { .. } | Operation::MoveLowQuadword { .. } => (8, 1),
                 Operation::MoveScalar { width, .. } => (width.bytes() as u32, 1),
                 _ => (16, 16),
             };
@@ -495,7 +493,15 @@ pub fn decode_vector_at(bytes: &[u8], address: u64) -> Result<VectorInstruction,
             if high { source_high } else { source_low },
             bits,
         ),
-        Operation::MoveHigh => (r(lane(register, false)), source_low),
+        Operation::MoveHalf { high: true } => (r(lane(register, false)), source_low),
+        Operation::MoveHalf { high: false } => (
+            if matches!(source, Source::Register(_)) {
+                source_high
+            } else {
+                source_low
+            },
+            r(lane(register, true)),
+        ),
         Operation::AddQuadwords => (
             add(r(lane(register, false)), source_low),
             add(r(lane(register, true)), source_high),

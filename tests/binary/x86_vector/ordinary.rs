@@ -29,6 +29,7 @@ fn ordinary_vectors_keep_one_step_full_spans_and_atomic_faults() {
         &[0x66, 0x0f, 0x6a, 0x07],
         &[0x66, 0x0f, 0x6d, 0x07],
         &[0x0f, 0x16, 0x07],
+        &[0x0f, 0x12, 0x07],
     ];
     for &bytes in forms {
         let decoded = x86::decode_vector_at(bytes, BASE).unwrap();

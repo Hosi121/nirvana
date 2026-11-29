@@ -85,6 +85,8 @@ fn all_register_codes_and_aliases_use_only_reserved_vector_registers() {
         (None, 0x11),
         (None, 0x28),
         (None, 0x29),
+        (None, 0x12),
+        (None, 0x16),
         (Some(0x66), 0x6f),
         (Some(0x66), 0x7f),
         (Some(0xf3), 0x6f),
@@ -126,6 +128,8 @@ fn all_register_codes_and_aliases_use_only_reserved_vector_registers() {
                 let source_low = 32 + source as usize * 2;
                 let mut expected = registers;
                 match opcode {
+                    0x12 => expected[destination_low] = registers[source_low + 1],
+                    0x16 => expected[destination_low + 1] = registers[source_low],
                     0xd6 => {
                         expected[source_low] = registers[destination_low];
                         expected[source_low + 1] = 0;
@@ -441,18 +445,19 @@ fn legacy_decoders_remain_opt_out_and_unsupported_forms_fail_closed() {
         &[0x66, 0x0f, 0x6e, 0xc0],
         &[0x66, 0x48, 0x0f, 0x6e, 0x00],
         &[0x66, 0x0f, 0xd6, 0x00],
+        &[0x0f, 0x12, 0xc0],
+        &[0x0f, 0x16, 0xc0],
     ] {
         assert!(x86::decode_at(bytes, 0).is_err());
         assert!(x86::decode_reference_at(bytes, 0).is_err());
         assert!(x86::decode_vector_at(bytes, 0).is_ok());
     }
     for bytes in [
-        &[0x0f, 0x16, 0xc0][..],   // MOVLHPS is not MOVHPS.
-        &[0x66, 0x0f, 0x10, 0xc0], // MOVUPD.
-        &[0x66, 0x0f, 0x28, 0xc0], // MOVAPD.
-        &[0xf3, 0x0f, 0x10, 0xc0], // MOVSS.
-        &[0xf2, 0x0f, 0x10, 0xc0], // MOVSD.
-        &[0x0f, 0x6f, 0xc0],       // MMX.
+        &[0x66, 0x0f, 0x10, 0xc0][..], // MOVUPD.
+        &[0x66, 0x0f, 0x28, 0xc0],     // MOVAPD.
+        &[0xf3, 0x0f, 0x10, 0xc0],     // MOVSS.
+        &[0xf2, 0x0f, 0x10, 0xc0],     // MOVSD.
+        &[0x0f, 0x6f, 0xc0],           // MMX.
         &[0xf3, 0x0f, 0xef, 0xc0],
         &[0x66, 0x0f, 0x57, 0xc0],
         &[0xc5, 0xf8, 0x57, 0xc0],
@@ -552,7 +557,7 @@ fn native_oracle(
         } else {
             let width = if case.mnemonic == "movd" {
                 "dword"
-            } else if matches!(case.mnemonic, "movhps" | "movq") {
+            } else if matches!(case.mnemonic, "movlps" | "movhps" | "movq") {
                 "qword"
             } else {
                 "xmmword"
@@ -680,6 +685,8 @@ fn assembler_encoded_forms_match_native_sse_results_memory_and_preserved_flags()
         "punpckhdq",
         "punpckhqdq",
         "movq",
+        "movhlps",
+        "movlhps",
     ] {
         for destination in [0, 7, 8, 15] {
             for source in [0, 7, 8, 15] {
@@ -692,6 +699,9 @@ fn assembler_encoded_forms_match_native_sse_results_memory_and_preserved_flags()
                     immediate: None,
                 });
             }
+        }
+        if matches!(mnemonic, "movhlps" | "movlhps") {
+            continue;
         }
         for destination in 0..16 {
             cases.push(OracleCase {
@@ -737,6 +747,14 @@ fn assembler_encoded_forms_match_native_sse_results_memory_and_preserved_flags()
         }
         cases.push(OracleCase {
             mnemonic: "movhps",
+            destination,
+            source: None,
+            store: false,
+            gpr: None,
+            immediate: None,
+        });
+        cases.push(OracleCase {
+            mnemonic: "movlps",
             destination,
             source: None,
             store: false,

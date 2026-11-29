@@ -346,6 +346,12 @@ main:
     movq %rsi,%xmm1
     punpcklqdq %xmm1,%xmm0
     movups %xmm0,(%rdx)
+    movd (%rdi),%xmm2
+    movq %xmm0,%xmm3
+    movhlps %xmm0,%xmm3
+    punpckldq %xmm2,%xmm3
+    movd %xmm3,%esi
+    movq %xmm3,16(%rdx)
     ret
 .size main,.-main
 "#,
@@ -372,6 +378,9 @@ main:
     assert_eq!(report.state.registers[32..36], [low, high, high, 0]);
     assert_eq!(&report.state.memory[32..40], &low.to_le_bytes());
     assert_eq!(&report.state.memory[40..48], &high.to_le_bytes());
+    let packed = (high & 0xffff_ffff) | ((low & 0xffff_ffff) << 32);
+    assert_eq!(report.state.registers[6], high & 0xffff_ffff);
+    assert_eq!(&report.state.memory[48..56], &packed.to_le_bytes());
     let code = nirvana::module_emit::emit_c(&module).unwrap();
     let code = harness(
         &code,
