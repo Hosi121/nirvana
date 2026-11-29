@@ -1,0 +1,90 @@
+"""Denominators and failure categories for the large-program development audit."""
+import sys
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from audit_large_elf import checkpoint, failure_kind, function_catalog, sha256, summarize, verify_checkpoint
+from check_large_elf_leaves import vectors, wrapper
+
+
+class LargeElfAuditTests(unittest.TestCase):
+    def test_catalog_deduplicates_aliases_and_preserves_cold_regions(self):
+        text = """
+ 1: 0000000000001000 16 FUNC GLOBAL DEFAULT 1 alpha
+ 2: 0000000000001000 16 FUNC GLOBAL DEFAULT 1 alias
+ 3: 0000000000002000 8 FUNC LOCAL DEFAULT 1 alpha.cold
+ 4: 0000000000000000 0 FUNC GLOBAL DEFAULT UND printf
+ 5: 0000000000003000 16 OBJECT GLOBAL DEFAULT 2 table
+ 6: 0000000000004000 0 FUNC GLOBAL DEFAULT 1 unsized
+"""
+        catalog = function_catalog(text)
+        self.assertEqual(len(catalog), 2)
+        self.assertEqual(catalog[0]["names"], ["alias", "alpha"])
+        self.assertEqual(catalog[1]["symbol"], "alpha.cold")
+
+    def test_partial_and_unattempted_rows_remain_in_denominator(self):
+        passed = dict(status="passed", stderr="")
+        failed = dict(status="failed", stderr="compiler rejected C")
+        rows = [{}, {"ir": dict(status="timeout", stderr="")},
+                {"ir": passed, "readable_c": passed, "compile_O0": passed, "compile_O2": failed},
+                {"ir": passed, "readable_c": dict(status="budget_exhausted", stderr="deadline")}]
+        counts, failures = summarize(rows)
+        self.assertEqual(counts["total"], 4)
+        self.assertEqual(counts["attempted"], 3)
+        self.assertEqual(counts["not_attempted"], 1)
+        self.assertEqual(counts["ir_passed"], 2)
+        self.assertEqual(counts["readable_c_passed"], 1)
+        self.assertEqual(counts["compile_O0_passed"], 1)
+        self.assertEqual(counts.get("compile_O2_passed", 0), 0)
+        self.assertEqual(sum(failures.values()) + counts["not_attempted"], 4)
+
+    def test_catalog_limit_and_call_boundary_are_distinct(self):
+        self.assertEqual(failure_kind(dict(status="failed", stderr="module function catalog exceeds 512 entries")), "resource_limit")
+        self.assertEqual(failure_kind(dict(status="failed", stderr="call requires external effect model")), "call_boundary")
+        self.assertEqual(failure_kind(dict(status="timeout", stderr="")), "timeout")
+        self.assertEqual(failure_kind(dict(status="failed", stderr="x86 decode at 0x1000: unsupported opcode e8")), "direct_call_boundary")
+        self.assertEqual(failure_kind(dict(status="failed", stderr="indirect call/jump or unsupported FF group")), "indirect_control_boundary")
+
+    def test_leaf_wrapper_preserves_sysv_argument_order_and_checks_extra_registers(self):
+        source = "/* input: input machine register 6 */\n/* count: input machine register 7 */\nuint64_t nirvana_readable(uint64_t input, uint64_t count) { return input + count; }"
+        self.assertIn("nirvana_readable(a[1], a[0])", wrapper(source))
+        self.assertIn("^ UINT64_C(1)", wrapper(source, corrupt=True))
+        with self.assertRaisesRegex(ValueError, "extra register"):
+            wrapper(source.replace("register 6", "register 4"))
+
+    def test_leaf_inputs_are_reproducible_and_include_every_varint_length(self):
+        cases = list(vectors("varint", 90))
+        self.assertEqual(cases, list(vectors("varint", 90)))
+        for index, (memory, _) in enumerate(cases[:9]):
+            length = index + 1
+            self.assertEqual(memory[16:16 + length - 1], bytes([0x80] * (length - 1)))
+            self.assertLess(memory[16 + length - 1], 128)
+        self.assertEqual(len(list(vectors("shift", 2048))), 2048)
+
+    def test_checkpoint_replays_counts_and_rejects_changed_observations(self):
+        passed = dict(status="passed", stderr="", stdout_bytes=10, stdout_sha256="test")
+        rows = [dict(symbol="f", address=4096, size=16, ir=passed, readable_c=passed,
+                     compile_O0=passed, compile_O2=passed),
+                dict(symbol="g", address=4112, size=8)]
+        report = dict(cases=[dict(binary_name="input", function_bytes=24, functions=rows)])
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            checkpoint(report, root)
+            verified = verify_checkpoint(root / "checkpoint.json")
+            self.assertEqual(verified["cases"][0]["counts"]["total"], 2)
+            table = root / "observations.tsv"
+            table.write_text(table.read_text().replace("\tpassed\t", "\tfailed\t", 1))
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                verify_checkpoint(root / "checkpoint.json")
+            saved = json.loads((root / "checkpoint.json").read_text())
+            saved["observations_sha256"] = sha256(table.read_bytes())
+            (root / "checkpoint.json").write_text(json.dumps(saved))
+            with self.assertRaisesRegex(ValueError, "stage counts"):
+                verify_checkpoint(root / "checkpoint.json")
+
+
+if __name__ == "__main__":
+    unittest.main()
