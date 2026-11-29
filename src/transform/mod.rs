@@ -34,3 +34,5 @@ pub mod simplify;
 pub mod word_signed_division;
 
 pub(crate) mod region_frame;
+
+pub mod guarded_regions;

@@ -17,7 +17,7 @@ impl std::fmt::Display for Error {
 }
 impl std::error::Error for Error {}
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Evidence {
     pub original_region_instructions: usize,
     pub candidate_region_instructions: usize,
