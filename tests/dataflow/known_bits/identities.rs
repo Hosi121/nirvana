@@ -1,5 +1,8 @@
 use super::*;
 
+#[path = "identities/select.rs"]
+mod select;
+
 fn checked(source: &Program) -> Program {
     let plan = BitPlan::analyze(source).unwrap();
     let (candidate, evidence) = plan.propose(source).expect("partial-bit identity");

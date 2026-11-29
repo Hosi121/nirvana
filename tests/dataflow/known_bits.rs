@@ -310,7 +310,7 @@ fn masked_loop_invariants_are_closed_but_entry_values_remain_arbitrary() {
 }
 
 #[test]
-fn load_bounds_keep_reads_lazy_arms_stores_and_fault_order_at_original_sites() {
+fn load_bounds_keep_selected_reads_stores_and_fault_order_at_original_sites() {
     let store = |address, value| Assignment {
         destination: Place::Memory {
             address,
@@ -342,7 +342,10 @@ fn load_bounds_keep_reads_lazy_arms_stores_and_fault_order_at_original_sites() {
         candidate.instructions()[0].assignments[0],
         source.instructions()[0].assignments[0]
     );
-    assert!(format!("{:?}", candidate.instructions()).contains("18446744073709551615"));
+    assert_eq!(
+        candidate.instructions()[0].assignments[3].value,
+        Expr::load(b(B::Add, r(7), c(8)), Width::U64)
+    );
     compare(&source, &candidate);
     let mut changed = candidate.instructions().to_vec();
     changed[0].assignments.remove(0);

@@ -405,7 +405,14 @@ fn rewrite<D: Domain>(
             let (c, cv, cp) = rewrite(condition, point, values, cursor, budget)?;
             let (t, tv, tp) = rewrite(taken, point, values, cursor, budget)?;
             let (n, nv, np) = rewrite(not_taken, point, values, cursor, budget)?;
-            (Expr::select(c, t, n), D::select(cv, tv, nv), cp && tp && np)
+            // A pure predicate proved constant by the original SSA facts
+            // selects one lazy arm. Unselected loads never execute; retained
+            // effects still make the chosen subtree impure.
+            match cv.number().filter(|_| D::uses_identities() && cp) {
+                Some(0) => (n, nv, np),
+                Some(_) => (t, tv, tp),
+                None => (Expr::select(c, t, n), D::select(cv, tv, nv), cp && tp && np),
+            }
         }
     };
     Ok((
@@ -554,6 +561,16 @@ fn check_expr<D: Domain>(
         identities::consume_reads(source, point, states, cursor, budget)?;
         return Ok(0);
     }
+    // A selected constant arm can be valid even if the unselected arm
+    // contains a load. Check this source-bound lazy identity before requiring
+    // purity of the whole Select for ordinary constant replacement.
+    if D::uses_identities()
+        && matches!(source, Expr::Select { .. })
+        && let Some(replacements) =
+            identities::check(source, candidate, point, states, cursor, budget)?
+    {
+        return Ok(replacements);
+    }
     if let Expr::Const(n) = candidate {
         let (value, pure) = evaluate(source, point, states, cursor, budget)?;
         if !pure || value.number() != Some(*n) {
@@ -562,6 +579,7 @@ fn check_expr<D: Domain>(
         return Ok(usize::from(source != candidate));
     }
     if D::uses_identities()
+        && !matches!(source, Expr::Select { .. })
         && let Some(replacements) =
             identities::check(source, candidate, point, states, cursor, budget)?
     {

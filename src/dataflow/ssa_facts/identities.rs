@@ -71,6 +71,27 @@ pub(super) fn check<D: Domain>(
                 alternatives.push((&**right, middle, end, end));
             }
         }
+        Expr::Select {
+            condition,
+            taken,
+            not_taken,
+        } => {
+            let mut after_condition = start;
+            let (predicate, pure) =
+                evaluate(condition, point, states, &mut after_condition, budget)?;
+            let Some(predicate) = predicate.number().filter(|_| pure) else {
+                return Ok(None);
+            };
+            let mut after_taken = after_condition;
+            consume_reads(taken, point, states, &mut after_taken, budget)?;
+            let mut end = after_taken;
+            consume_reads(not_taken, point, states, &mut end, budget)?;
+            alternatives.push(if predicate == 0 {
+                (&**not_taken, after_taken, end, end)
+            } else {
+                (&**taken, after_condition, after_taken, end)
+            });
+        }
         _ => return Ok(None),
     }
     for (kept, first, last, end) in alternatives {
