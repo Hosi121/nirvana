@@ -1,0 +1,1632 @@
+{
+  "schema": "nirvana-first-use-declarations-m4-v1",
+  "milestones": [
+    "M4",
+    "M0"
+  ],
+  "goal": "Place declarations at the first standalone root assignment after control, keeping expressions, evaluation sites, scopes, storage and candidate ranking stable.",
+  "candidate_revision": "a654934ff18d1497254ccd91ff1f5b7d64949ec0",
+  "candidate_binary": {
+    "version": "nirvana 0.1.0 git=a654934ff18d1497254ccd91ff1f5b7d64949ec0 source_dirty=false",
+    "sha256": "deb1744677de9882d69a84f640da4a5be2954281f709485704de9b3c139da1d3"
+  },
+  "baselines": {
+    "previous106_profiles": {
+      "version": "nirvana 0.1.0 git=bae6967d1e4358a2e40645a2ec23a982d15e50da source_dirty=false",
+      "sha256": "80bb3b316f0a86ca1196e31a8238f74fc40bdfda6e8154ca5c754e1ec710e312"
+    },
+    "graph8_profiles": {
+      "version": "nirvana 0.1.0 git=42204eac8695288a52a9c51ab5a72dad418b7a7a source_dirty=false",
+      "sha256": "f5a8134a34528f712b4e5d9e7f99e16dcc797eeb4dd7830698e926c15fbbfb19"
+    }
+  },
+  "contract": {
+    "placement": "A bare fixed-scalar declaration becomes the type prefix of its first assignment in the same function body. The assignment position and right-hand expression are unchanged.",
+    "guards": "Every preceding mention, nested assignment, self-reference, top-level comma, immediate label, ambiguous outside capture, unsupported preprocessing and goto layout preserves the existing declaration.",
+    "selection": "This final presentation pass retains the original candidate cost before changing text; typed storage snapshots, selected IR and result origins remain identical.",
+    "observations": "Same native/IR/checked C return, complete RAM and first-fault profiles; existing machine-prefix comparisons retain their separate state, PC, trace and budget contracts."
+  },
+  "result": {
+    "input_profiles": 114,
+    "emissions": 158,
+    "generated": 153,
+    "unsupported": 5,
+    "identities": {
+      "development_profiles": 142,
+      "development_identical_objects": 142,
+      "development_generated": 137,
+      "development_identical_c": 114,
+      "development_identical_selected_ir": 137,
+      "development_changed_c": 23,
+      "holdout_profiles": 16,
+      "holdout_identical_objects": 16,
+      "holdout_generated": 16,
+      "holdout_identical_c": 8,
+      "holdout_changed_c": 8,
+      "holdout_identical_selected_ir": 16
+    },
+    "quality": {
+      "development": {
+        "before": {
+          "expression_nodes": 32892,
+          "condition_expression_nodes": 1978,
+          "locals": 733,
+          "gotos": 169,
+          "c_bytes": 703094,
+          "bare_declarations": 308
+        },
+        "after": {
+          "expression_nodes": 32808,
+          "condition_expression_nodes": 1978,
+          "locals": 733,
+          "gotos": 169,
+          "c_bytes": 702454,
+          "bare_declarations": 266
+        }
+      },
+      "holdout": {
+        "before": {
+          "expression_nodes": 4032,
+          "condition_expression_nodes": 884,
+          "locals": 106,
+          "gotos": 44,
+          "c_bytes": 86572,
+          "bare_declarations": 62
+        },
+        "after": {
+          "expression_nodes": 4016,
+          "condition_expression_nodes": 884,
+          "locals": 106,
+          "gotos": 44,
+          "c_bytes": 86476,
+          "bare_declarations": 54
+        }
+      }
+    },
+    "native_ir_c": {
+      "native": 7241,
+      "generated_O0": 21723,
+      "generated_O2": 21723,
+      "stage_comparisons": 966674
+    },
+    "architecture": {
+      "passed": 142,
+      "not_run": 5,
+      "inconclusive": 11
+    },
+    "regressions": 0,
+    "metric_interpretation": "Lower AST expression counts reflect replacing an assignment statement and bare declaration with an initialized declaration. They do not establish algebraic simplification or recovery of additional source variables.",
+    "remaining": "Root-only first-use placement; loop-carried and nested-scope declarations retain their existing plan. Original unsupported profiles and inconclusive stage budgets remain in the denominator."
+  },
+  "validation": {
+    "full_rust": {
+      "revision": "a654934ff18d1497254ccd91ff1f5b7d64949ec0",
+      "command": [
+        "python3",
+        "tools/dev.py",
+        "cargo",
+        "test",
+        "--all-targets",
+        "--locked",
+        "--no-fail-fast",
+        "--",
+        "--nocapture"
+      ],
+      "returncode": 0,
+      "seconds": 451.4217598460091,
+      "log_sha256": "afd9229c7b0c603e31f3146a6828e7970811c71fb29a8ed6540e891b2778e59b",
+      "targets": 26,
+      "passed": 1812,
+      "failed": 0,
+      "ignored": 103,
+      "raw_failed_tests": [],
+      "target_summaries": [
+        "test result: ok. 365 passed; 0 failed; 30 ignored; 0 measured; 0 filtered out; finished in 1.52s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 199 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 26.08s",
+        "test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.28s",
+        "test result: ok. 155 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 59.24s",
+        "test result: ok. 112 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s",
+        "test result: ok. 417 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 1.74s",
+        "test result: ok. 37 passed; 0 failed; 7 ignored; 0 measured; 0 filtered out; finished in 134.47s",
+        "test result: ok. 146 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 17.56s",
+        "test result: ok. 58 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 186.02s",
+        "test result: ok. 281 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 7.09s",
+        "test result: ok. 12 passed; 0 failed; 57 ignored; 0 measured; 0 filtered out; finished in 0.34s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 23 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.02s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+      ]
+    },
+    "focused": {
+      "parser_cases": 5,
+      "ranking_and_snapshot_identity": "One native pipeline test retains the same captured storage Arc and pre-presentation candidate score.",
+      "native_scope": "Eight declaration-backend tests, including27 new inputs under four storage/view policies and O0/O2 checked C, compare complete16-byte RAM and exact first faults."
+    },
+    "clippy": {
+      "status": "passed",
+      "log_sha256": "9521a8b81f0f7a30da22e26399e835d5ea7faec15794167e2a0febcf3ddb6ef3"
+    },
+    "format": {
+      "status": "passed",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "evaluation": {
+    "python_source_revision": "e673d4d",
+    "python_tree": "197ff18f72beebb03a0170646c9102aafef40573",
+    "rust_observer_tree": "21249265b24ab721c6dc910421f7b4a7484b5788",
+    "budgets": "The preceding106 input profiles keep4096 guest steps; the eight graph profiles keep8192. All original compiler flags, input vectors, sanitizer modes and solver budgets are paired unchanged.",
+    "sealed_holdout": "Only aggregate outcomes, identities and automated quality gates were inspected."
+  },
+  "development_examples": [
+    {
+      "id": "bst-lookup-gcc-O0",
+      "before": {
+        "expression_nodes": 1000,
+        "condition_expression_nodes": 32,
+        "locals": 15,
+        "gotos": 0,
+        "c_bytes": 9228,
+        "bare_declarations": 14
+      },
+      "after": {
+        "expression_nodes": 996,
+        "condition_expression_nodes": 32,
+        "locals": 15,
+        "gotos": 0,
+        "c_bytes": 9202,
+        "bare_declarations": 12
+      }
+    },
+    {
+      "id": "leading-zeros-gcc-O0",
+      "before": {
+        "expression_nodes": 214,
+        "condition_expression_nodes": 3,
+        "locals": 4,
+        "gotos": 0,
+        "c_bytes": 5188,
+        "bare_declarations": 3
+      },
+      "after": {
+        "expression_nodes": 212,
+        "condition_expression_nodes": 3,
+        "locals": 4,
+        "gotos": 0,
+        "c_bytes": 5169,
+        "bare_declarations": 2
+      }
+    },
+    {
+      "id": "leading-zeros-clang18-O0",
+      "before": {
+        "expression_nodes": 230,
+        "condition_expression_nodes": 3,
+        "locals": 5,
+        "gotos": 0,
+        "c_bytes": 5356,
+        "bare_declarations": 4
+      },
+      "after": {
+        "expression_nodes": 224,
+        "condition_expression_nodes": 3,
+        "locals": 5,
+        "gotos": 0,
+        "c_bytes": 5305,
+        "bare_declarations": 1
+      }
+    },
+    {
+      "id": "leading-zeros-word-gcc-O0",
+      "before": {
+        "expression_nodes": 218,
+        "condition_expression_nodes": 5,
+        "locals": 4,
+        "gotos": 0,
+        "c_bytes": 5236,
+        "bare_declarations": 3
+      },
+      "after": {
+        "expression_nodes": 216,
+        "condition_expression_nodes": 5,
+        "locals": 4,
+        "gotos": 0,
+        "c_bytes": 5217,
+        "bare_declarations": 2
+      }
+    },
+    {
+      "id": "leading-zeros-word-clang18-O0",
+      "before": {
+        "expression_nodes": 234,
+        "condition_expression_nodes": 5,
+        "locals": 5,
+        "gotos": 0,
+        "c_bytes": 5404,
+        "bare_declarations": 4
+      },
+      "after": {
+        "expression_nodes": 228,
+        "condition_expression_nodes": 5,
+        "locals": 5,
+        "gotos": 0,
+        "c_bytes": 5353,
+        "bare_declarations": 1
+      }
+    },
+    {
+      "id": "trailing-zeros-gcc-O0",
+      "before": {
+        "expression_nodes": 214,
+        "condition_expression_nodes": 3,
+        "locals": 4,
+        "gotos": 0,
+        "c_bytes": 5153,
+        "bare_declarations": 3
+      },
+      "after": {
+        "expression_nodes": 212,
+        "condition_expression_nodes": 3,
+        "locals": 4,
+        "gotos": 0,
+        "c_bytes": 5133,
+        "bare_declarations": 2
+      }
+    },
+    {
+      "id": "trailing-zeros-clang18-O0",
+      "before": {
+        "expression_nodes": 230,
+        "condition_expression_nodes": 3,
+        "locals": 5,
+        "gotos": 0,
+        "c_bytes": 5325,
+        "bare_declarations": 4
+      },
+      "after": {
+        "expression_nodes": 224,
+        "condition_expression_nodes": 3,
+        "locals": 5,
+        "gotos": 0,
+        "c_bytes": 5272,
+        "bare_declarations": 1
+      }
+    },
+    {
+      "id": "trailing-zeros-word-gcc-O0",
+      "before": {
+        "expression_nodes": 218,
+        "condition_expression_nodes": 5,
+        "locals": 4,
+        "gotos": 0,
+        "c_bytes": 5201,
+        "bare_declarations": 3
+      },
+      "after": {
+        "expression_nodes": 216,
+        "condition_expression_nodes": 5,
+        "locals": 4,
+        "gotos": 0,
+        "c_bytes": 5181,
+        "bare_declarations": 2
+      }
+    },
+    {
+      "id": "trailing-zeros-word-clang18-O0",
+      "before": {
+        "expression_nodes": 234,
+        "condition_expression_nodes": 5,
+        "locals": 5,
+        "gotos": 0,
+        "c_bytes": 5373,
+        "bare_declarations": 4
+      },
+      "after": {
+        "expression_nodes": 228,
+        "condition_expression_nodes": 5,
+        "locals": 5,
+        "gotos": 0,
+        "c_bytes": 5320,
+        "bare_declarations": 1
+      }
+    },
+    {
+      "id": "shared-return-clang18-O2",
+      "before": {
+        "expression_nodes": 66,
+        "condition_expression_nodes": 8,
+        "locals": 2,
+        "gotos": 0,
+        "c_bytes": 3830,
+        "bare_declarations": 1
+      },
+      "after": {
+        "expression_nodes": 64,
+        "condition_expression_nodes": 8,
+        "locals": 2,
+        "gotos": 0,
+        "c_bytes": 3818,
+        "bare_declarations": 0
+      }
+    },
+    {
+      "id": "shared-return-clang18-O3",
+      "before": {
+        "expression_nodes": 66,
+        "condition_expression_nodes": 8,
+        "locals": 2,
+        "gotos": 0,
+        "c_bytes": 3830,
+        "bare_declarations": 1
+      },
+      "after": {
+        "expression_nodes": 64,
+        "condition_expression_nodes": 8,
+        "locals": 2,
+        "gotos": 0,
+        "c_bytes": 3818,
+        "bare_declarations": 0
+      }
+    },
+    {
+      "id": "shared-return-clang18-O2",
+      "before": {
+        "expression_nodes": 66,
+        "condition_expression_nodes": 8,
+        "locals": 2,
+        "gotos": 0,
+        "c_bytes": 3830,
+        "bare_declarations": 1
+      },
+      "after": {
+        "expression_nodes": 64,
+        "condition_expression_nodes": 8,
+        "locals": 2,
+        "gotos": 0,
+        "c_bytes": 3818,
+        "bare_declarations": 0
+      }
+    },
+    {
+      "id": "shared-return-clang18-O3",
+      "before": {
+        "expression_nodes": 66,
+        "condition_expression_nodes": 8,
+        "locals": 2,
+        "gotos": 0,
+        "c_bytes": 3830,
+        "bare_declarations": 1
+      },
+      "after": {
+        "expression_nodes": 64,
+        "condition_expression_nodes": 8,
+        "locals": 2,
+        "gotos": 0,
+        "c_bytes": 3818,
+        "bare_declarations": 0
+      }
+    },
+    {
+      "id": "bfs-clang18-O0",
+      "before": {
+        "expression_nodes": 1003,
+        "condition_expression_nodes": 33,
+        "locals": 16,
+        "gotos": 0,
+        "c_bytes": 9659,
+        "bare_declarations": 13
+      },
+      "after": {
+        "expression_nodes": 1001,
+        "condition_expression_nodes": 33,
+        "locals": 16,
+        "gotos": 0,
+        "c_bytes": 9646,
+        "bare_declarations": 12
+      }
+    },
+    {
+      "id": "dfs-clang18-O0",
+      "before": {
+        "expression_nodes": 1023,
+        "condition_expression_nodes": 35,
+        "locals": 16,
+        "gotos": 0,
+        "c_bytes": 9838,
+        "bare_declarations": 12
+      },
+      "after": {
+        "expression_nodes": 1019,
+        "condition_expression_nodes": 35,
+        "locals": 16,
+        "gotos": 0,
+        "c_bytes": 9811,
+        "bare_declarations": 10
+      }
+    },
+    {
+      "id": "bfs-clang18-O0",
+      "before": {
+        "expression_nodes": 1003,
+        "condition_expression_nodes": 33,
+        "locals": 16,
+        "gotos": 0,
+        "c_bytes": 9659,
+        "bare_declarations": 13
+      },
+      "after": {
+        "expression_nodes": 1001,
+        "condition_expression_nodes": 33,
+        "locals": 16,
+        "gotos": 0,
+        "c_bytes": 9646,
+        "bare_declarations": 12
+      }
+    },
+    {
+      "id": "dfs-clang18-O0",
+      "before": {
+        "expression_nodes": 1023,
+        "condition_expression_nodes": 35,
+        "locals": 16,
+        "gotos": 0,
+        "c_bytes": 9838,
+        "bare_declarations": 12
+      },
+      "after": {
+        "expression_nodes": 1019,
+        "condition_expression_nodes": 35,
+        "locals": 16,
+        "gotos": 0,
+        "c_bytes": 9811,
+        "bare_declarations": 10
+      }
+    },
+    {
+      "id": "bfs-gcc-O0",
+      "before": {
+        "expression_nodes": 1003,
+        "condition_expression_nodes": 33,
+        "locals": 16,
+        "gotos": 0,
+        "c_bytes": 9655,
+        "bare_declarations": 13
+      },
+      "after": {
+        "expression_nodes": 1001,
+        "condition_expression_nodes": 33,
+        "locals": 16,
+        "gotos": 0,
+        "c_bytes": 9642,
+        "bare_declarations": 12
+      }
+    },
+    {
+      "id": "dfs-gcc-O0",
+      "before": {
+        "expression_nodes": 1035,
+        "condition_expression_nodes": 35,
+        "locals": 15,
+        "gotos": 0,
+        "c_bytes": 9753,
+        "bare_declarations": 12
+      },
+      "after": {
+        "expression_nodes": 1031,
+        "condition_expression_nodes": 35,
+        "locals": 15,
+        "gotos": 0,
+        "c_bytes": 9726,
+        "bare_declarations": 10
+      }
+    },
+    {
+      "id": "bfs-gcc-O0",
+      "before": {
+        "expression_nodes": 1003,
+        "condition_expression_nodes": 33,
+        "locals": 16,
+        "gotos": 0,
+        "c_bytes": 9655,
+        "bare_declarations": 13
+      },
+      "after": {
+        "expression_nodes": 1001,
+        "condition_expression_nodes": 33,
+        "locals": 16,
+        "gotos": 0,
+        "c_bytes": 9642,
+        "bare_declarations": 12
+      }
+    },
+    {
+      "id": "dfs-gcc-O0",
+      "before": {
+        "expression_nodes": 1035,
+        "condition_expression_nodes": 35,
+        "locals": 15,
+        "gotos": 0,
+        "c_bytes": 9753,
+        "bare_declarations": 12
+      },
+      "after": {
+        "expression_nodes": 1031,
+        "condition_expression_nodes": 35,
+        "locals": 15,
+        "gotos": 0,
+        "c_bytes": 9726,
+        "bare_declarations": 10
+      }
+    },
+    {
+      "id": "dfs-gcc-O2",
+      "before": {
+        "expression_nodes": 433,
+        "condition_expression_nodes": 31,
+        "locals": 15,
+        "gotos": 0,
+        "c_bytes": 6766,
+        "bare_declarations": 8
+      },
+      "after": {
+        "expression_nodes": 425,
+        "condition_expression_nodes": 31,
+        "locals": 15,
+        "gotos": 0,
+        "c_bytes": 6706,
+        "bare_declarations": 4
+      }
+    },
+    {
+      "id": "dfs-gcc-O2",
+      "before": {
+        "expression_nodes": 433,
+        "condition_expression_nodes": 31,
+        "locals": 15,
+        "gotos": 0,
+        "c_bytes": 6766,
+        "bare_declarations": 8
+      },
+      "after": {
+        "expression_nodes": 425,
+        "condition_expression_nodes": 31,
+        "locals": 15,
+        "gotos": 0,
+        "c_bytes": 6706,
+        "bare_declarations": 4
+      }
+    }
+  ],
+  "comparisons": [
+    {
+      "baseline_group": "select-after-clang18-O0",
+      "candidate_group": "declarations-after-clang18-O0",
+      "reports": {
+        "before_sha256": "ae7e2c7c05e321743398c5c404088f93a776b672d7547cf1fbb348a265ace951",
+        "after_sha256": "77135b2ee701afaf4f1442c5ddb0a3d92e8239a9b8375e7d4b15d76bd6b6486b"
+      },
+      "identities": {
+        "development_profiles": 7,
+        "development_identical_objects": 7,
+        "development_generated": 6,
+        "development_identical_c": 6,
+        "development_changed_c": 0,
+        "development_identical_selected_ir": 6
+      },
+      "quality": {
+        "development": {
+          "before": {
+            "expression_nodes": 1679,
+            "condition_expression_nodes": 0,
+            "locals": 36,
+            "gotos": 0,
+            "c_bytes": 33052,
+            "bare_declarations": 0
+          },
+          "after": {
+            "expression_nodes": 1679,
+            "condition_expression_nodes": 0,
+            "locals": 36,
+            "gotos": 0,
+            "c_bytes": 33052,
+            "bare_declarations": 0
+          }
+        }
+      },
+      "quality_regressions": {
+        "locals": 0,
+        "expression_nodes": 0,
+        "condition_expression_nodes": 0,
+        "gotos": 0
+      }
+    },
+    {
+      "baseline_group": "select-after-clang18-O2",
+      "candidate_group": "declarations-after-clang18-O2",
+      "reports": {
+        "before_sha256": "b9046cef4a31e0e850bc0b6f518ea40f59f325fb8219a947d6ffeb5da248aea7",
+        "after_sha256": "62cb06d2b526ea32f395bb5544b5bad381b70e9823a52f063e3a9806e8daf6ad"
+      },
+      "identities": {
+        "development_profiles": 7,
+        "development_identical_objects": 7,
+        "development_generated": 7,
+        "development_identical_c": 7,
+        "development_changed_c": 0,
+        "development_identical_selected_ir": 7
+      },
+      "quality": {
+        "development": {
+          "before": {
+            "expression_nodes": 555,
+            "condition_expression_nodes": 0,
+            "locals": 20,
+            "gotos": 0,
+            "c_bytes": 28687,
+            "bare_declarations": 0
+          },
+          "after": {
+            "expression_nodes": 555,
+            "condition_expression_nodes": 0,
+            "locals": 20,
+            "gotos": 0,
+            "c_bytes": 28687,
+            "bare_declarations": 0
+          }
+        }
+      },
+      "quality_regressions": {
+        "locals": 0,
+        "expression_nodes": 0,
+        "condition_expression_nodes": 0,
+        "gotos": 0
+      }
+    },
+    {
+      "baseline_group": "select-after-default-bits",
+      "candidate_group": "declarations-after-default-bits",
+      "reports": {
+        "before_sha256": "73dbf4b3cd6d96760de2e2252a153f1b5c6ab881ec520bc3c3f8eb6063c6bf61",
+        "after_sha256": "70bda04f6a70f2a0108758a34caefeae9f5499b3b18e5c39e3d42e8feffe27b2"
+      },
+      "identities": {
+        "development_profiles": 6,
+        "development_identical_objects": 6,
+        "development_generated": 6,
+        "development_identical_c": 6,
+        "development_changed_c": 0,
+        "development_identical_selected_ir": 6
+      },
+      "quality": {
+        "development": {
+          "before": {
+            "expression_nodes": 1045,
+            "condition_expression_nodes": 0,
+            "locals": 27,
+            "gotos": 0,
+            "c_bytes": 26985,
+            "bare_declarations": 0
+          },
+          "after": {
+            "expression_nodes": 1045,
+            "condition_expression_nodes": 0,
+            "locals": 27,
+            "gotos": 0,
+            "c_bytes": 26985,
+            "bare_declarations": 0
+          }
+        }
+      },
+      "quality_regressions": {
+        "locals": 0,
+        "expression_nodes": 0,
+        "condition_expression_nodes": 0,
+        "gotos": 0
+      }
+    },
+    {
+      "baseline_group": "select-after-default-nested",
+      "candidate_group": "declarations-after-default-nested",
+      "reports": {
+        "before_sha256": "e25a832a77c4b438c5b60a8f49ff73ce018a351b43f4d1988ea7f5e7130536b1",
+        "after_sha256": "45e17e666f15319df6f83682dd8f0363c9ce60e42962bce95298183ec57d6e37"
+      },
+      "identities": {
+        "development_profiles": 2,
+        "development_identical_objects": 2,
+        "development_generated": 2,
+        "development_identical_c": 2,
+        "development_changed_c": 0,
+        "development_identical_selected_ir": 2
+      },
+      "quality": {
+        "development": {
+          "before": {
+            "expression_nodes": 666,
+            "condition_expression_nodes": 82,
+            "locals": 16,
+            "gotos": 18,
+            "c_bytes": 12024,
+            "bare_declarations": 10
+          },
+          "after": {
+            "expression_nodes": 666,
+            "condition_expression_nodes": 82,
+            "locals": 16,
+            "gotos": 18,
+            "c_bytes": 12024,
+            "bare_declarations": 10
+          }
+        }
+      },
+      "quality_regressions": {
+        "locals": 0,
+        "expression_nodes": 0,
+        "condition_expression_nodes": 0,
+        "gotos": 0
+      }
+    },
+    {
+      "baseline_group": "select-after-default-pair",
+      "candidate_group": "declarations-after-default-pair",
+      "reports": {
+        "before_sha256": "3a5d6b858620927a6a596b418bfe0ffa1b8e28f2f011131fd9c214d840d2571e",
+        "after_sha256": "e4f539a37e6e3313141a39c9339b19f7412b300cc925d6a11cfe1cc6793dbf27"
+      },
+      "identities": {
+        "development_profiles": 2,
+        "development_identical_objects": 2,
+        "development_generated": 2,
+        "development_identical_c": 2,
+        "development_changed_c": 0,
+        "development_identical_selected_ir": 2
+      },
+      "quality": {
+        "development": {
+          "before": {
+            "expression_nodes": 551,
+            "condition_expression_nodes": 56,
+            "locals": 17,
+            "gotos": 1,
+            "c_bytes": 11824,
+            "bare_declarations": 6
+          },
+          "after": {
+            "expression_nodes": 551,
+            "condition_expression_nodes": 56,
+            "locals": 17,
+            "gotos": 1,
+            "c_bytes": 11824,
+            "bare_declarations": 6
+          }
+        }
+      },
+      "quality_regressions": {
+        "locals": 0,
+        "expression_nodes": 0,
+        "condition_expression_nodes": 0,
+        "gotos": 0
+      }
+    },
+    {
+      "baseline_group": "select-after-default-population",
+      "candidate_group": "declarations-after-default-population",
+      "reports": {
+        "before_sha256": "d5bc817a80a03870a3bbe88c8fe86c3d21b548d2a6b1b7067d10b57dab390527",
+        "after_sha256": "1f06529bd83f318f02de91593a95303f9d5cfbf97ad7f9267fd55df0cf566201"
+      },
+      "identities": {
+        "development_profiles": 8,
+        "development_identical_objects": 8,
+        "development_generated": 8,
+        "development_identical_c": 8,
+        "development_changed_c": 0,
+        "development_identical_selected_ir": 8
+      },
+      "quality": {
+        "development": {
+          "before": {
+            "expression_nodes": 876,
+            "condition_expression_nodes": 0,
+            "locals": 20,
+            "gotos": 0,
+            "c_bytes": 34816,
+            "bare_declarations": 0
+          },
+          "after": {
+            "expression_nodes": 876,
+            "condition_expression_nodes": 0,
+            "locals": 20,
+            "gotos": 0,
+            "c_bytes": 34816,
+            "bare_declarations": 0
+          }
+        }
+      },
+      "quality_regressions": {
+        "locals": 0,
+        "expression_nodes": 0,
+        "condition_expression_nodes": 0,
+        "gotos": 0
+      }
+    },
+    {
+      "baseline_group": "select-after-default-software",
+      "candidate_group": "declarations-after-default-software",
+      "reports": {
+        "before_sha256": "84de9349bd8252e38e2d9b11becdc3bb3273a13df7a4fa5bd5beff31d4f618cd",
+        "after_sha256": "09b4b6e692a15105b36ddabc6505bb875ff4aa7efc479c39681875e23eff3cc1"
+      },
+      "identities": {
+        "development_profiles": 8,
+        "development_identical_objects": 8,
+        "development_generated": 4,
+        "development_identical_c": 4,
+        "development_changed_c": 0,
+        "development_identical_selected_ir": 4
+      },
+      "quality": {
+        "development": {
+          "before": {
+            "expression_nodes": 434,
+            "condition_expression_nodes": 0,
+            "locals": 13,
+            "gotos": 0,
+            "c_bytes": 17488,
+            "bare_declarations": 0
+          },
+          "after": {
+            "expression_nodes": 434,
+            "condition_expression_nodes": 0,
+            "locals": 13,
+            "gotos": 0,
+            "c_bytes": 17488,
+            "bare_declarations": 0
+          }
+        }
+      },
+      "quality_regressions": {
+        "locals": 0,
+        "expression_nodes": 0,
+        "condition_expression_nodes": 0,
+        "gotos": 0
+      }
+    },
+    {
+      "baseline_group": "select-after-default-sse",
+      "candidate_group": "declarations-after-default-sse",
+      "reports": {
+        "before_sha256": "7096a182bf3abca25c633dd215bc08caf95fb05599c29cd52fdbc4bd698bdd82",
+        "after_sha256": "a8dac88b4721fa0efc93e6511d3bbe470187a7aad39e75823bcfe1891c4d04af"
+      },
+      "identities": {
+        "development_profiles": 4,
+        "development_identical_objects": 4,
+        "development_generated": 4,
+        "development_identical_c": 3,
+        "development_changed_c": 1,
+        "development_identical_selected_ir": 4
+      },
+      "quality": {
+        "development": {
+          "before": {
+            "expression_nodes": 1745,
+            "condition_expression_nodes": 42,
+            "locals": 31,
+            "gotos": 0,
+            "c_bytes": 24972,
+            "bare_declarations": 14
+          },
+          "after": {
+            "expression_nodes": 1741,
+            "condition_expression_nodes": 42,
+            "locals": 31,
+            "gotos": 0,
+            "c_bytes": 24946,
+            "bare_declarations": 12
+          }
+        }
+      },
+      "quality_regressions": {
+        "locals": 0,
+        "expression_nodes": 0,
+        "condition_expression_nodes": 0,
+        "gotos": 0
+      }
+    },
+    {
+      "baseline_group": "select-after-default-zero",
+      "candidate_group": "declarations-after-default-zero",
+      "reports": {
+        "before_sha256": "4f14fe51c025b5239698d8df3a5f45aa8b10ed641a57b88924d067e84a5b8fb6",
+        "after_sha256": "e5da07b1fd8dfde7bb26347d046f8c991d3640e6f4d4ee613985e67753db3e95"
+      },
+      "identities": {
+        "development_profiles": 16,
+        "development_identical_objects": 16,
+        "development_generated": 16,
+        "development_identical_c": 8,
+        "development_changed_c": 8,
+        "development_identical_selected_ir": 16
+      },
+      "quality": {
+        "development": {
+          "before": {
+            "expression_nodes": 2296,
+            "condition_expression_nodes": 40,
+            "locals": 52,
+            "gotos": 0,
+            "c_bytes": 74724,
+            "bare_declarations": 28
+          },
+          "after": {
+            "expression_nodes": 2264,
+            "condition_expression_nodes": 40,
+            "locals": 52,
+            "gotos": 0,
+            "c_bytes": 74438,
+            "bare_declarations": 12
+          }
+        }
+      },
+      "quality_regressions": {
+        "locals": 0,
+        "expression_nodes": 0,
+        "condition_expression_nodes": 0,
+        "gotos": 0
+      }
+    },
+    {
+      "baseline_group": "select-after-default32",
+      "candidate_group": "declarations-after-default32",
+      "reports": {
+        "before_sha256": "bd4801586679345de296ba9e2e9ea6eccca0b869b05b4a9fdb52967fece18450",
+        "after_sha256": "a2847e6c5b796cef575d913245b8d1f4c0db0e0daa5f3bd2a78ce01f8f2b9983"
+      },
+      "identities": {
+        "development_profiles": 24,
+        "development_identical_objects": 24,
+        "development_generated": 24,
+        "development_identical_c": 22,
+        "development_changed_c": 2,
+        "development_identical_selected_ir": 24,
+        "holdout_profiles": 8,
+        "holdout_identical_objects": 8,
+        "holdout_generated": 8,
+        "holdout_identical_c": 4,
+        "holdout_changed_c": 4,
+        "holdout_identical_selected_ir": 8
+      },
+      "quality": {
+        "development": {
+          "before": {
+            "expression_nodes": 3272,
+            "condition_expression_nodes": 375,
+            "locals": 79,
+            "gotos": 72,
+            "c_bytes": 102752,
+            "bare_declarations": 47
+          },
+          "after": {
+            "expression_nodes": 3268,
+            "condition_expression_nodes": 375,
+            "locals": 79,
+            "gotos": 72,
+            "c_bytes": 102728,
+            "bare_declarations": 45
+          }
+        },
+        "holdout": {
+          "before": {
+            "expression_nodes": 2016,
+            "condition_expression_nodes": 442,
+            "locals": 53,
+            "gotos": 22,
+            "c_bytes": 43286,
+            "bare_declarations": 31
+          },
+          "after": {
+            "expression_nodes": 2008,
+            "condition_expression_nodes": 442,
+            "locals": 53,
+            "gotos": 22,
+            "c_bytes": 43238,
+            "bare_declarations": 27
+          }
+        }
+      },
+      "quality_regressions": {
+        "locals": 0,
+        "expression_nodes": 0,
+        "condition_expression_nodes": 0,
+        "gotos": 0
+      }
+    },
+    {
+      "baseline_group": "select-after-gcc-O0",
+      "candidate_group": "declarations-after-gcc-O0",
+      "reports": {
+        "before_sha256": "01e1bba09b10ee8e067d7ff8e181d2b4775e1d96c342da70ff3d27966be3c719",
+        "after_sha256": "037ac33433dbe225c7ea8e2564d10051ec802541a27c94df9cd4905cdaf726f8"
+      },
+      "identities": {
+        "development_profiles": 7,
+        "development_identical_objects": 7,
+        "development_generated": 7,
+        "development_identical_c": 7,
+        "development_changed_c": 0,
+        "development_identical_selected_ir": 7
+      },
+      "quality": {
+        "development": {
+          "before": {
+            "expression_nodes": 2092,
+            "condition_expression_nodes": 0,
+            "locals": 41,
+            "gotos": 0,
+            "c_bytes": 38935,
+            "bare_declarations": 0
+          },
+          "after": {
+            "expression_nodes": 2092,
+            "condition_expression_nodes": 0,
+            "locals": 41,
+            "gotos": 0,
+            "c_bytes": 38935,
+            "bare_declarations": 0
+          }
+        }
+      },
+      "quality_regressions": {
+        "locals": 0,
+        "expression_nodes": 0,
+        "condition_expression_nodes": 0,
+        "gotos": 0
+      }
+    },
+    {
+      "baseline_group": "select-after-gcc-O2",
+      "candidate_group": "declarations-after-gcc-O2",
+      "reports": {
+        "before_sha256": "ac715440a35734772a39191a6b14a5ef48245b28d2e0d5be7512a02785965210",
+        "after_sha256": "e0f6f5e5fc3dcb8ce30f614c91431ac0c71e02d9744d3020e2288f8aac963559"
+      },
+      "identities": {
+        "development_profiles": 7,
+        "development_identical_objects": 7,
+        "development_generated": 7,
+        "development_identical_c": 7,
+        "development_changed_c": 0,
+        "development_identical_selected_ir": 7
+      },
+      "quality": {
+        "development": {
+          "before": {
+            "expression_nodes": 544,
+            "condition_expression_nodes": 0,
+            "locals": 20,
+            "gotos": 0,
+            "c_bytes": 28629,
+            "bare_declarations": 0
+          },
+          "after": {
+            "expression_nodes": 544,
+            "condition_expression_nodes": 0,
+            "locals": 20,
+            "gotos": 0,
+            "c_bytes": 28629,
+            "bare_declarations": 0
+          }
+        }
+      },
+      "quality_regressions": {
+        "locals": 0,
+        "expression_nodes": 0,
+        "condition_expression_nodes": 0,
+        "gotos": 0
+      }
+    },
+    {
+      "baseline_group": "select-after-selected-nested",
+      "candidate_group": "declarations-after-selected-nested",
+      "reports": {
+        "before_sha256": "d81002253f383d3b7445c281ab805cc4b357fce890be197132786c9061927be6",
+        "after_sha256": "705297a1b80d904a49d3b3d80b0b2de25425a7ef62012130b25c71c73081317b"
+      },
+      "identities": {
+        "development_profiles": 2,
+        "development_identical_objects": 2,
+        "development_generated": 2,
+        "development_identical_c": 2,
+        "development_changed_c": 0,
+        "development_identical_selected_ir": 2
+      },
+      "quality": {
+        "development": {
+          "before": {
+            "expression_nodes": 487,
+            "condition_expression_nodes": 45,
+            "locals": 16,
+            "gotos": 4,
+            "c_bytes": 11213,
+            "bare_declarations": 5
+          },
+          "after": {
+            "expression_nodes": 487,
+            "condition_expression_nodes": 45,
+            "locals": 16,
+            "gotos": 4,
+            "c_bytes": 11213,
+            "bare_declarations": 5
+          }
+        }
+      },
+      "quality_regressions": {
+        "locals": 0,
+        "expression_nodes": 0,
+        "condition_expression_nodes": 0,
+        "gotos": 0
+      }
+    },
+    {
+      "baseline_group": "select-after-selected-pair",
+      "candidate_group": "declarations-after-selected-pair",
+      "reports": {
+        "before_sha256": "7f29c2e674e8a53ac04316830bdff18f975368925c55abb9fe222ca0912753a5",
+        "after_sha256": "cfd291382e16775d817351a3a7915c49b8253c7558615f78c5f35682bb19bdca"
+      },
+      "identities": {
+        "development_profiles": 2,
+        "development_identical_objects": 2,
+        "development_generated": 2,
+        "development_identical_c": 2,
+        "development_changed_c": 0,
+        "development_identical_selected_ir": 2
+      },
+      "quality": {
+        "development": {
+          "before": {
+            "expression_nodes": 466,
+            "condition_expression_nodes": 45,
+            "locals": 18,
+            "gotos": 2,
+            "c_bytes": 11191,
+            "bare_declarations": 7
+          },
+          "after": {
+            "expression_nodes": 466,
+            "condition_expression_nodes": 45,
+            "locals": 18,
+            "gotos": 2,
+            "c_bytes": 11191,
+            "bare_declarations": 7
+          }
+        }
+      },
+      "quality_regressions": {
+        "locals": 0,
+        "expression_nodes": 0,
+        "condition_expression_nodes": 0,
+        "gotos": 0
+      }
+    },
+    {
+      "baseline_group": "select-after-selected32",
+      "candidate_group": "declarations-after-selected32",
+      "reports": {
+        "before_sha256": "383b1500862997c2afc701cd2b08ce692a499fbf35cbc46473ef0899748199c0",
+        "after_sha256": "bdcfa256ee9bd6cac4773588883b7d00ea396ece07dce5c61e2d72bd9dbb023b"
+      },
+      "identities": {
+        "development_profiles": 24,
+        "development_identical_objects": 24,
+        "development_generated": 24,
+        "development_identical_c": 22,
+        "development_changed_c": 2,
+        "development_identical_selected_ir": 24,
+        "holdout_profiles": 8,
+        "holdout_identical_objects": 8,
+        "holdout_generated": 8,
+        "holdout_identical_c": 4,
+        "holdout_changed_c": 4,
+        "holdout_identical_selected_ir": 8
+      },
+      "quality": {
+        "development": {
+          "before": {
+            "expression_nodes": 3272,
+            "condition_expression_nodes": 375,
+            "locals": 79,
+            "gotos": 72,
+            "c_bytes": 102752,
+            "bare_declarations": 47
+          },
+          "after": {
+            "expression_nodes": 3268,
+            "condition_expression_nodes": 375,
+            "locals": 79,
+            "gotos": 72,
+            "c_bytes": 102728,
+            "bare_declarations": 45
+          }
+        },
+        "holdout": {
+          "before": {
+            "expression_nodes": 2016,
+            "condition_expression_nodes": 442,
+            "locals": 53,
+            "gotos": 22,
+            "c_bytes": 43286,
+            "bare_declarations": 31
+          },
+          "after": {
+            "expression_nodes": 2008,
+            "condition_expression_nodes": 442,
+            "locals": 53,
+            "gotos": 22,
+            "c_bytes": 43238,
+            "bare_declarations": 27
+          }
+        }
+      },
+      "quality_regressions": {
+        "locals": 0,
+        "expression_nodes": 0,
+        "condition_expression_nodes": 0,
+        "gotos": 0
+      }
+    },
+    {
+      "baseline_group": "graph-before-clang18-O0-default",
+      "candidate_group": "graph-declarations-after-clang18-O0-default",
+      "reports": {
+        "before_sha256": "3bf2b4f8ca3c29f6764b1e088b44f8bc9ddf090bb535ba61930eee91ce763c6f",
+        "after_sha256": "fd7e9a04bec6bdc31e9483b2e1e286e1a6c863116fa9de240d5c7d7a11826c2a"
+      },
+      "identities": {
+        "development_profiles": 2,
+        "development_identical_objects": 2,
+        "development_generated": 2,
+        "development_identical_c": 0,
+        "development_changed_c": 2,
+        "development_identical_selected_ir": 2
+      },
+      "quality": {
+        "development": {
+          "before": {
+            "expression_nodes": 2026,
+            "condition_expression_nodes": 68,
+            "locals": 32,
+            "gotos": 0,
+            "c_bytes": 19497,
+            "bare_declarations": 25
+          },
+          "after": {
+            "expression_nodes": 2020,
+            "condition_expression_nodes": 68,
+            "locals": 32,
+            "gotos": 0,
+            "c_bytes": 19457,
+            "bare_declarations": 22
+          }
+        }
+      },
+      "quality_regressions": {
+        "locals": 0,
+        "expression_nodes": 0,
+        "condition_expression_nodes": 0,
+        "gotos": 0
+      }
+    },
+    {
+      "baseline_group": "graph-before-clang18-O0-selected",
+      "candidate_group": "graph-declarations-after-clang18-O0-selected",
+      "reports": {
+        "before_sha256": "d55d2ed928a56cb4f7a901ae238524c1740c5ec71cf7c10aa2deb5fd52bd6ad5",
+        "after_sha256": "591acbe7a30d6be240901e5223e9290ffe53502e39ac8c52db86a0ec6f0c3b0a"
+      },
+      "identities": {
+        "development_profiles": 2,
+        "development_identical_objects": 2,
+        "development_generated": 2,
+        "development_identical_c": 0,
+        "development_changed_c": 2,
+        "development_identical_selected_ir": 2
+      },
+      "quality": {
+        "development": {
+          "before": {
+            "expression_nodes": 2026,
+            "condition_expression_nodes": 68,
+            "locals": 32,
+            "gotos": 0,
+            "c_bytes": 19497,
+            "bare_declarations": 25
+          },
+          "after": {
+            "expression_nodes": 2020,
+            "condition_expression_nodes": 68,
+            "locals": 32,
+            "gotos": 0,
+            "c_bytes": 19457,
+            "bare_declarations": 22
+          }
+        }
+      },
+      "quality_regressions": {
+        "locals": 0,
+        "expression_nodes": 0,
+        "condition_expression_nodes": 0,
+        "gotos": 0
+      }
+    },
+    {
+      "baseline_group": "graph-before-clang18-O2-default",
+      "candidate_group": "graph-declarations-after-clang18-O2-default",
+      "reports": {
+        "before_sha256": "3505bad8951e4d1c23c78d615173b04d9a9a7904ac260a80fd0d230cae02b379",
+        "after_sha256": "4f5fbf316e66fd6b9b7975104f4378e5ce7114fba48e12a1c07fbc3ce5280712"
+      },
+      "identities": {
+        "development_profiles": 2,
+        "development_identical_objects": 2,
+        "development_generated": 2,
+        "development_identical_c": 2,
+        "development_changed_c": 0,
+        "development_identical_selected_ir": 2
+      },
+      "quality": {
+        "development": {
+          "before": {
+            "expression_nodes": 1518,
+            "condition_expression_nodes": 261,
+            "locals": 29,
+            "gotos": 0,
+            "c_bytes": 18563,
+            "bare_declarations": 8
+          },
+          "after": {
+            "expression_nodes": 1518,
+            "condition_expression_nodes": 261,
+            "locals": 29,
+            "gotos": 0,
+            "c_bytes": 18563,
+            "bare_declarations": 8
+          }
+        }
+      },
+      "quality_regressions": {
+        "locals": 0,
+        "expression_nodes": 0,
+        "condition_expression_nodes": 0,
+        "gotos": 0
+      }
+    },
+    {
+      "baseline_group": "graph-before-clang18-O2-selected",
+      "candidate_group": "graph-declarations-after-clang18-O2-selected",
+      "reports": {
+        "before_sha256": "a1e2a8edb50da3bbca5fc646e562f73e9870efae8e86adf029db4651bbccb676",
+        "after_sha256": "2f6ae0fb87dd9ee99e9f08ed1ad1bfa45a97d35867e540739f05ed9c324118c6"
+      },
+      "identities": {
+        "development_profiles": 2,
+        "development_identical_objects": 2,
+        "development_generated": 2,
+        "development_identical_c": 2,
+        "development_changed_c": 0,
+        "development_identical_selected_ir": 2
+      },
+      "quality": {
+        "development": {
+          "before": {
+            "expression_nodes": 1518,
+            "condition_expression_nodes": 261,
+            "locals": 29,
+            "gotos": 0,
+            "c_bytes": 18563,
+            "bare_declarations": 8
+          },
+          "after": {
+            "expression_nodes": 1518,
+            "condition_expression_nodes": 261,
+            "locals": 29,
+            "gotos": 0,
+            "c_bytes": 18563,
+            "bare_declarations": 8
+          }
+        }
+      },
+      "quality_regressions": {
+        "locals": 0,
+        "expression_nodes": 0,
+        "condition_expression_nodes": 0,
+        "gotos": 0
+      }
+    },
+    {
+      "baseline_group": "graph-before-gcc-O0-default",
+      "candidate_group": "graph-declarations-after-gcc-O0-default",
+      "reports": {
+        "before_sha256": "0c7d08b91e3b4c216eed1e4e1ee75d72c7732c78454f62a0d58ff5aaee244579",
+        "after_sha256": "fd6902416dcef5153135b5642000894dcb8fed3e0a41963170cffb5ec5210aa7"
+      },
+      "identities": {
+        "development_profiles": 2,
+        "development_identical_objects": 2,
+        "development_generated": 2,
+        "development_identical_c": 0,
+        "development_changed_c": 2,
+        "development_identical_selected_ir": 2
+      },
+      "quality": {
+        "development": {
+          "before": {
+            "expression_nodes": 2038,
+            "condition_expression_nodes": 68,
+            "locals": 31,
+            "gotos": 0,
+            "c_bytes": 19408,
+            "bare_declarations": 25
+          },
+          "after": {
+            "expression_nodes": 2032,
+            "condition_expression_nodes": 68,
+            "locals": 31,
+            "gotos": 0,
+            "c_bytes": 19368,
+            "bare_declarations": 22
+          }
+        }
+      },
+      "quality_regressions": {
+        "locals": 0,
+        "expression_nodes": 0,
+        "condition_expression_nodes": 0,
+        "gotos": 0
+      }
+    },
+    {
+      "baseline_group": "graph-before-gcc-O0-selected",
+      "candidate_group": "graph-declarations-after-gcc-O0-selected",
+      "reports": {
+        "before_sha256": "db9b7f1330919d7ed2b92ec2ba8e4b0af3602ed26c7f4e6edcd506a1395a8eb1",
+        "after_sha256": "734079147a72ad754c78cd92fdf42d7be0d2932d7c9e1eee8bd1ac23fe782de6"
+      },
+      "identities": {
+        "development_profiles": 2,
+        "development_identical_objects": 2,
+        "development_generated": 2,
+        "development_identical_c": 0,
+        "development_changed_c": 2,
+        "development_identical_selected_ir": 2
+      },
+      "quality": {
+        "development": {
+          "before": {
+            "expression_nodes": 2038,
+            "condition_expression_nodes": 68,
+            "locals": 31,
+            "gotos": 0,
+            "c_bytes": 19408,
+            "bare_declarations": 25
+          },
+          "after": {
+            "expression_nodes": 2032,
+            "condition_expression_nodes": 68,
+            "locals": 31,
+            "gotos": 0,
+            "c_bytes": 19368,
+            "bare_declarations": 22
+          }
+        }
+      },
+      "quality_regressions": {
+        "locals": 0,
+        "expression_nodes": 0,
+        "condition_expression_nodes": 0,
+        "gotos": 0
+      }
+    },
+    {
+      "baseline_group": "graph-before-gcc-O2-default",
+      "candidate_group": "graph-declarations-after-gcc-O2-default",
+      "reports": {
+        "before_sha256": "b860efc2873dd021e0d911fd0c66f8f6ec5972774d6322602fa0accbbde6dad3",
+        "after_sha256": "2da825944b28db27bf166d4508f2b4abf8de08f2a260c39f38869a6bf3dbb6f6"
+      },
+      "identities": {
+        "development_profiles": 2,
+        "development_identical_objects": 2,
+        "development_generated": 2,
+        "development_identical_c": 1,
+        "development_changed_c": 1,
+        "development_identical_selected_ir": 2
+      },
+      "quality": {
+        "development": {
+          "before": {
+            "expression_nodes": 874,
+            "condition_expression_nodes": 62,
+            "locals": 32,
+            "gotos": 0,
+            "c_bytes": 14057,
+            "bare_declarations": 14
+          },
+          "after": {
+            "expression_nodes": 866,
+            "condition_expression_nodes": 62,
+            "locals": 32,
+            "gotos": 0,
+            "c_bytes": 13997,
+            "bare_declarations": 10
+          }
+        }
+      },
+      "quality_regressions": {
+        "locals": 0,
+        "expression_nodes": 0,
+        "condition_expression_nodes": 0,
+        "gotos": 0
+      }
+    },
+    {
+      "baseline_group": "graph-before-gcc-O2-selected",
+      "candidate_group": "graph-declarations-after-gcc-O2-selected",
+      "reports": {
+        "before_sha256": "0555a330c7d0de427176df4ba48706d5c72bdad95fe00e3a8ae82b0b9a96c2e2",
+        "after_sha256": "0a82eb8fcaaeb83e4e107a8d7f6ac397c1be9c02fbe6d214abd6f3c5e8959465"
+      },
+      "identities": {
+        "development_profiles": 2,
+        "development_identical_objects": 2,
+        "development_generated": 2,
+        "development_identical_c": 1,
+        "development_changed_c": 1,
+        "development_identical_selected_ir": 2
+      },
+      "quality": {
+        "development": {
+          "before": {
+            "expression_nodes": 874,
+            "condition_expression_nodes": 62,
+            "locals": 32,
+            "gotos": 0,
+            "c_bytes": 14057,
+            "bare_declarations": 14
+          },
+          "after": {
+            "expression_nodes": 866,
+            "condition_expression_nodes": 62,
+            "locals": 32,
+            "gotos": 0,
+            "c_bytes": 13997,
+            "bare_declarations": 10
+          }
+        }
+      },
+      "quality_regressions": {
+        "locals": 0,
+        "expression_nodes": 0,
+        "condition_expression_nodes": 0,
+        "gotos": 0
+      }
+    }
+  ],
+  "local_evidence": {
+    "path": "target/checkpoints/late-declarations-v1",
+    "retention": "All23 completed groups have SHA-256-verified cold archives; changed development before/after C remains in review."
+  }
+}
