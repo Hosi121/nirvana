@@ -1,0 +1,893 @@
+{
+  "schema": "nirvana-loop-latch-sharing-m2-v1",
+  "milestone": "M2, evaluated under M0",
+  "goal": "Recover shared induction updates and termination tests from compiler-duplicated loop latches.",
+  "baseline": {
+    "path": "tools/corpora/boolean-presentation-v1.m3-m4.json",
+    "sha256": "5db98f88cf42d39daa4c6820b0236a4c989e749b70aae911dcf28cf519c90cf3"
+  },
+  "candidate": {
+    "version": "nirvana 0.1.0 git=709b3fe25e6705e6b88660e5a16093e739097ff4 source_dirty=false",
+    "sha256": "f6779067924e4e35bf70f48bb272f47bb09ffb78bf9d2a0f80a4cf4c706cd8f4"
+  },
+  "observer_source_revision": "709b3fe25e6705e6b88660e5a16093e739097ff4",
+  "scope": {
+    "unique_source_compiler_profiles": 124,
+    "paired_observations": 182,
+    "generated": 177,
+    "unsupported": 5,
+    "contract": "Same native/IR/checked C inputs, ABI, full RAM, first fault, compiler flags and original guest-step budgets; original machine IR trace/budget/resumption paths retain their contracts.",
+    "selection": "Opt-in --recover-loops; after lane and guarded proposals are absent, attempt latch sharing only when the original whole-function AST failed.",
+    "quality_gate": "Every changed output must select a verified loop_latches candidate, strictly improve the recorded source-distance interval, remove residual gotos, and add at most one local and256 C bytes. Unaffected output C, selected IR, storage and origins remain byte-identical.",
+    "holdout": "Automatic gates and aggregate reporting only; individual sealed sources/results were excluded from implementation decisions."
+  },
+  "observer_rebaseline": {
+    "kind": "observer_rebaseline_only",
+    "before": {
+      "version": "nirvana 0.1.0 git=883cc31ba5170f74d574767dbab7a44717e57f58 source_dirty=false",
+      "sha256": "be0ab186f981daaf5ca42f084f3e067f81f5e22fa63bf4d98f93476de5495a30"
+    },
+    "after": {
+      "version": "nirvana 0.1.0 git=34f9b2bf2425e0e46dcdb709e134d5753ed11f7c source_dirty=false",
+      "sha256": "3839b96faefa9fdd6934dc49ff3a7ee8a0881c2517c2a22ff3b8ab037fae95a3"
+    },
+    "schema": "nirvana-loop-recovery-evaluation-v4",
+    "reason": "An acyclic single-iteration replacement has a different completion claim from unfolding a newly introduced loop. Old lane/guarded completion remains unsat; latch completion is acyclic.",
+    "identities": {
+      "development_profiles": 166,
+      "development_identical_objects": 166,
+      "development_generated": 161,
+      "development_identical_c": 161,
+      "development_changed_c": 0,
+      "development_identical_selected_ir": 161,
+      "development_identical_control_graph": 161,
+      "development_identical_storage_and_origins": 161,
+      "holdout_profiles": 16,
+      "holdout_identical_objects": 16,
+      "holdout_generated": 16,
+      "holdout_identical_c": 16,
+      "holdout_changed_c": 0,
+      "holdout_identical_selected_ir": 16,
+      "holdout_identical_control_graph": 16,
+      "holdout_identical_storage_and_origins": 16
+    },
+    "reports": [
+      {
+        "baseline_group": "presentation-after-clang18-O0",
+        "candidate_group": "latch-before-clang18-O0",
+        "reports": {
+          "before_sha256": "7e68a8023364a4e9bcbca87953c4214740ef82c551a2439dbccf35c75db1342e",
+          "after_sha256": "f2469283c737c7bc87e82b524ba8fb7a6f1ddd9edcfc262fabaa657ffd8dcda7"
+        }
+      },
+      {
+        "baseline_group": "presentation-after-clang18-O2",
+        "candidate_group": "latch-before-clang18-O2",
+        "reports": {
+          "before_sha256": "c4ec0a3ef304ea16465968b584dbfddccfa8654de40bfd5466a671be91fd9fce",
+          "after_sha256": "065f34638b49c1e9e09daa5dc674b1fc42af69a728a344c77d420f7bc5328637"
+        }
+      },
+      {
+        "baseline_group": "presentation-after-default-bits",
+        "candidate_group": "latch-before-default-bits",
+        "reports": {
+          "before_sha256": "1fd291187bfc00853da6de20b3bb7b65ed8fb2119322716561e34b2134f88438",
+          "after_sha256": "6323b1a87756fb843432ee8fe1efed5bc24c92cf5ec054e8a95b78c9511b317e"
+        }
+      },
+      {
+        "baseline_group": "presentation-after-default-nested",
+        "candidate_group": "latch-before-default-nested",
+        "reports": {
+          "before_sha256": "99c5926f29fc1d3163c27418fc1ecae44e700862ee47be3e0d108c057b932390",
+          "after_sha256": "d56d777693ec2d3b76e76fc9ab84d7a7bb537acbf7f92fb8f8bb587b531ce0b2"
+        }
+      },
+      {
+        "baseline_group": "presentation-after-default-pair",
+        "candidate_group": "latch-before-default-pair",
+        "reports": {
+          "before_sha256": "1c64a01ec690d26e23d5c01ee66c20dceaa8da7baa91ff9ebc040fd057158199",
+          "after_sha256": "daa7f004f24f82aab8fd8c203796a0e19a3f74987540e5803dd95217a8d761d3"
+        }
+      },
+      {
+        "baseline_group": "presentation-after-default-population",
+        "candidate_group": "latch-before-default-population",
+        "reports": {
+          "before_sha256": "2baeb52192f92fdc9cc6fb71e84a53046d3721e875795d6f227d7ace9b3caa65",
+          "after_sha256": "3caffe40dc7477160a5984fadd530c107788762a50b860100d0b418bab81db96"
+        }
+      },
+      {
+        "baseline_group": "presentation-after-default-software",
+        "candidate_group": "latch-before-default-software",
+        "reports": {
+          "before_sha256": "f095d71ecc42c150c0082935434586b72b362fd5eb43db1d5cde8d155fb8c933",
+          "after_sha256": "96e6e36c791eff8ea28b13e8f3d91bf526de4ea6ea6bf5e98f460d7a4812b4d4"
+        }
+      },
+      {
+        "baseline_group": "presentation-after-default-sse",
+        "candidate_group": "latch-before-default-sse",
+        "reports": {
+          "before_sha256": "3662ea67d655792964f75fe4c5033457a64b0c38b330b7a5ef597dd88146e6d7",
+          "after_sha256": "1ec0d26c072946538d72f9503eb51a398151a367792970d6b77fad76bef9fc0b"
+        }
+      },
+      {
+        "baseline_group": "presentation-after-default-zero",
+        "candidate_group": "latch-before-default-zero",
+        "reports": {
+          "before_sha256": "999fe1e4f9c56a64b76026e2578e6a1bb6f9cc24e159469421625e93dd77086f",
+          "after_sha256": "ea2d7f4892dbd333e1331172629c74c63b425a13d09f1f1dc6ba3012ef1d4cfe"
+        }
+      },
+      {
+        "baseline_group": "presentation-after-default32",
+        "candidate_group": "latch-before-default32",
+        "reports": {
+          "before_sha256": "4971b810f19f61e6afad39f6a8daf878fedd12bda6a010bf8283c0e0fa62e8f8",
+          "after_sha256": "81f5b76836e1eef94542e672a0f2b4a3c8fea4109c53c6b46868a009cd32b2fc"
+        }
+      },
+      {
+        "baseline_group": "presentation-after-gcc-O0",
+        "candidate_group": "latch-before-gcc-O0",
+        "reports": {
+          "before_sha256": "7e18d662461829db1b37a2e117a04481635d4fbd621eb883a2eb712b507657ff",
+          "after_sha256": "056f3f38f9347849279bf7bd5be51cb70f0266e026b343b90d4961b3bb358781"
+        }
+      },
+      {
+        "baseline_group": "presentation-after-gcc-O2",
+        "candidate_group": "latch-before-gcc-O2",
+        "reports": {
+          "before_sha256": "80c1d4762759ecde3e73ba461c3d2d3d1ce8cd3780da9f03cd7f5bb44e871839",
+          "after_sha256": "8d5e70bd164413e00cbcb68f34dc734c11ee4f79960551877c9fe01cdaf24c01"
+        }
+      },
+      {
+        "baseline_group": "presentation-after-graph-clang18-O0-default",
+        "candidate_group": "latch-before-graph-clang18-O0-default",
+        "reports": {
+          "before_sha256": "54d63c46033fc257bb9fbad4c2d88fdbde27b1e66b116a2282a24153c687ef8c",
+          "after_sha256": "22526e6106abf7049e60a337df51d274b517125df9fe9ca49d43c20be18bcca4"
+        }
+      },
+      {
+        "baseline_group": "presentation-after-graph-clang18-O0-selected",
+        "candidate_group": "latch-before-graph-clang18-O0-selected",
+        "reports": {
+          "before_sha256": "db626351b76813c133162539f88fb4438b5f1e2c52f20378710223aa2ecf69dc",
+          "after_sha256": "514955ace0db2e0b2abe43990c4f07a56aa32a551f42c61945381b4c8c4b4b14"
+        }
+      },
+      {
+        "baseline_group": "presentation-after-graph-clang18-O2-default",
+        "candidate_group": "latch-before-graph-clang18-O2-default",
+        "reports": {
+          "before_sha256": "6baf3d59c062dd1b63204ccfe8f1d9411c6b5d1fd54fb77ae662edcff069222b",
+          "after_sha256": "278b44ac15c4899211559addd7c4d9c70063468d84f2d38c6928cafab74e2449"
+        }
+      },
+      {
+        "baseline_group": "presentation-after-graph-clang18-O2-selected",
+        "candidate_group": "latch-before-graph-clang18-O2-selected",
+        "reports": {
+          "before_sha256": "b4a66b8f86856a4da3136c080765fac3de8a294c42009341622b6ff1e449f199",
+          "after_sha256": "ac3ffb586b0305595554b3044f2c1f93ed0d3607223901365cdc9a324b692c03"
+        }
+      },
+      {
+        "baseline_group": "presentation-after-graph-gcc-O0-default",
+        "candidate_group": "latch-before-graph-gcc-O0-default",
+        "reports": {
+          "before_sha256": "447be7b918c72a1e0fa74250770f3a81e50c3712f1247916514f576ee3c57a0a",
+          "after_sha256": "dbcfef74d9c633708d181469ccc661b5d24926fdc37e41f2d4ffe73ef7b014ec"
+        }
+      },
+      {
+        "baseline_group": "presentation-after-graph-gcc-O0-selected",
+        "candidate_group": "latch-before-graph-gcc-O0-selected",
+        "reports": {
+          "before_sha256": "4e9128eead2559636cc003c2752caff44c1d73ef18c07c62716293a583104478",
+          "after_sha256": "49ae9438afdb18483e301bbc9b6c252ce1ab80b33a09a6ff5fab4487758e74f4"
+        }
+      },
+      {
+        "baseline_group": "presentation-after-graph-gcc-O2-default",
+        "candidate_group": "latch-before-graph-gcc-O2-default",
+        "reports": {
+          "before_sha256": "c5b5f85f9ede8e90b7c88a92aefe75e822fdfdb43cc1499d4bb1a7a2270066cb",
+          "after_sha256": "7fd1804425472f000ec051dabb25ff661ebf2b60a77ead739e1de69b1eda8dc0"
+        }
+      },
+      {
+        "baseline_group": "presentation-after-graph-gcc-O2-selected",
+        "candidate_group": "latch-before-graph-gcc-O2-selected",
+        "reports": {
+          "before_sha256": "0be5057ac439ad7eeeb26195be36acc513e1549b99969c875c2d5e81b4e7b503",
+          "after_sha256": "9fa3561997118a729feb819cefd72dad513743f2e3da2f3fc1a0f24d1784cc56"
+        }
+      },
+      {
+        "baseline_group": "presentation-after-record-clang18-O0-default",
+        "candidate_group": "latch-before-record-clang18-O0-default",
+        "reports": {
+          "before_sha256": "82f9205de3e8a5e1f9c6d4b8d7cab968a3d5a82b37401959d65ff2156cce34b4",
+          "after_sha256": "920b0fce4bf8f322dc0c63cb32983b2d8a83645d8424a3db5ba6f390070561db"
+        }
+      },
+      {
+        "baseline_group": "presentation-after-record-clang18-O0-selected",
+        "candidate_group": "latch-before-record-clang18-O0-selected",
+        "reports": {
+          "before_sha256": "7bbcb1e676a079dca3df4f73444eb02ae9a7e4721cc1fa76aa9b8a325416fd21",
+          "after_sha256": "6a57ef5c0290233ce2cbae6706daeb7237acc0ebbd77ec98faec7d54904703d1"
+        }
+      },
+      {
+        "baseline_group": "presentation-after-record-clang18-O2-default",
+        "candidate_group": "latch-before-record-clang18-O2-default",
+        "reports": {
+          "before_sha256": "bafc34748833060be52786d7c775f7b472a6dc59c0d3d346efabb3d6530bcabd",
+          "after_sha256": "0389173406844492985fcbfe575ac900d01b86d097be91a7966f8bc68343e12a"
+        }
+      },
+      {
+        "baseline_group": "presentation-after-record-clang18-O2-selected",
+        "candidate_group": "latch-before-record-clang18-O2-selected",
+        "reports": {
+          "before_sha256": "fb2d6aeb21e041f2f773e086fe8a3b0510e25b977513afa99f474267c797b1ff",
+          "after_sha256": "1ea9c2512610fae84c75918dfffb1ece67113f74a94b0eb0cfcb72d5e7d23401"
+        }
+      },
+      {
+        "baseline_group": "presentation-after-record-gcc-O0-default",
+        "candidate_group": "latch-before-record-gcc-O0-default",
+        "reports": {
+          "before_sha256": "9378215c71e69f50c2258b5f5cfe107772733dd6eca0da6fffab47a0a5ec416e",
+          "after_sha256": "d208eb490638ac5889902e7e25b27bc420e9b2d3f236c84c500258c47c72d073"
+        }
+      },
+      {
+        "baseline_group": "presentation-after-record-gcc-O0-selected",
+        "candidate_group": "latch-before-record-gcc-O0-selected",
+        "reports": {
+          "before_sha256": "aa72ac57a4d24064508bdd1e144018894c26fbff32c48a9dfdbfe30f09f0d878",
+          "after_sha256": "373d080e868dc76a81443d01762ae8439648aeda461ebfa42e134c50f76d5038"
+        }
+      },
+      {
+        "baseline_group": "presentation-after-record-gcc-O2-default",
+        "candidate_group": "latch-before-record-gcc-O2-default",
+        "reports": {
+          "before_sha256": "5b3df2a1efa7af93ee0a501df3c7f3ad9bbc63462854d9c1c17c0675e03b153b",
+          "after_sha256": "6fdcfd33e5a40ac5b7f6723d1d72f58806f8e756541e8a3c6fd2f916effb7b2b"
+        }
+      },
+      {
+        "baseline_group": "presentation-after-record-gcc-O2-selected",
+        "candidate_group": "latch-before-record-gcc-O2-selected",
+        "reports": {
+          "before_sha256": "06964963a3e20931f6d40f8666469cf13f461ec163c46414cc0e4d7a9ded8c9b",
+          "after_sha256": "77c047e6aa716dd8c9e1675e4f8c40474a67e0d02906b66cb62cc2a56ae0a803"
+        }
+      },
+      {
+        "baseline_group": "presentation-after-selected-nested",
+        "candidate_group": "latch-before-selected-nested",
+        "reports": {
+          "before_sha256": "dbcd4b9a1ed2e4ffab49906756c3831273ed628538e9a2031f13bf0b78fe5f67",
+          "after_sha256": "791e453b3663cddea8294f477ecd5b66106544976c16322bd06245476898a5e8"
+        }
+      },
+      {
+        "baseline_group": "presentation-after-selected-pair",
+        "candidate_group": "latch-before-selected-pair",
+        "reports": {
+          "before_sha256": "443f69b884ddb8f298bcc2b3c4b36493c99094712aabf667b9f0324163c5e443",
+          "after_sha256": "ff7c572883ba85b575c99614eaf23946ea1643a31199a2348c340a4af5b43560"
+        }
+      },
+      {
+        "baseline_group": "presentation-after-selected32",
+        "candidate_group": "latch-before-selected32",
+        "reports": {
+          "before_sha256": "444ad8dc96e5acc89eb81ddad86dd498c01874b06c3af72ec72341f8b573a008",
+          "after_sha256": "34ce198c5c877f90c5ae0adfba52235edd18f6724237b603f03fb8622ca9919c"
+        }
+      }
+    ]
+  },
+  "models": {
+    "proposal": "source-bound-loop-latch-sharing-v1",
+    "replacement": "source-bound-dag-replacement-v1",
+    "context": "checked-region-function-context-v1",
+    "composition": "checked-dag-cut-composition-v1"
+  },
+  "limits": {
+    "source_instructions": 1024,
+    "region_instructions": 128,
+    "query_registers": 128,
+    "dense_function_registers": 124,
+    "cuts": 16,
+    "syntax_proposals": 8,
+    "cli_shared_candidate_deadline_seconds": 10
+  },
+  "result": {
+    "identities": {
+      "development_profiles": 166,
+      "development_identical_objects": 166,
+      "development_generated": 161,
+      "development_identical_c": 160,
+      "development_changed_c": 1,
+      "development_identical_selected_ir": 160,
+      "development_identical_control_graph": 160,
+      "holdout_profiles": 16,
+      "holdout_identical_objects": 16,
+      "holdout_generated": 16,
+      "holdout_identical_c": 16,
+      "holdout_changed_c": 0,
+      "holdout_identical_selected_ir": 16,
+      "holdout_identical_control_graph": 16
+    },
+    "counts": {
+      "native": 10577,
+      "generated_O0": 31731,
+      "generated_O2": 31731,
+      "stage_comparisons": 1360648
+    },
+    "architecture": {
+      "passed": 146,
+      "not_run": 5,
+      "inconclusive": 31
+    },
+    "quality": {
+      "development": {
+        "before": {
+          "expression_nodes": 52783,
+          "condition_expression_nodes": 2428,
+          "locals": 1106,
+          "gotos": 245,
+          "c_bytes": 917141,
+          "bare_declarations": 525
+        },
+        "after": {
+          "expression_nodes": 52759,
+          "condition_expression_nodes": 2426,
+          "locals": 1107,
+          "gotos": 238,
+          "c_bytes": 917325,
+          "bare_declarations": 515
+        }
+      },
+      "holdout": {
+        "before": {
+          "expression_nodes": 4016,
+          "condition_expression_nodes": 884,
+          "locals": 106,
+          "gotos": 44,
+          "c_bytes": 86476,
+          "bare_declarations": 54
+        },
+        "after": {
+          "expression_nodes": 4016,
+          "condition_expression_nodes": 884,
+          "locals": 106,
+          "gotos": 44,
+          "c_bytes": 86476,
+          "bare_declarations": 54
+        }
+      }
+    },
+    "regressions": 0,
+    "development_examples": [
+      {
+        "id": "ring-queue-gcc-O2",
+        "before": {
+          "expression_nodes": 412,
+          "condition_expression_nodes": 24,
+          "locals": 12,
+          "gotos": 7,
+          "c_bytes": 6623,
+          "distance_lower": 8,
+          "distance_upper": 8,
+          "bare_declarations": 12
+        },
+        "after": {
+          "expression_nodes": 388,
+          "condition_expression_nodes": 22,
+          "locals": 13,
+          "gotos": 0,
+          "c_bytes": 6807,
+          "distance_lower": 7,
+          "distance_upper": 7,
+          "bare_declarations": 2
+        },
+        "proof": {
+          "kind": "loop_latches",
+          "proposal_model": "source-bound-loop-latch-sharing-v1",
+          "lanes": null,
+          "dense_source_ir": "loop-dense-source.ir.txt",
+          "dense_candidate_ir": "loop-dense-candidate.ir.txt",
+          "entry_invariants": null,
+          "source_registers": 545,
+          "program_registers": 559,
+          "parameters": [
+            3,
+            4,
+            5,
+            7,
+            12,
+            13,
+            14
+          ],
+          "group": 0,
+          "structured": true,
+          "locals": 13,
+          "completion": "acyclic",
+          "region": {
+            "model": "source-bound-dag-replacement-v1",
+            "paths": 2,
+            "cuts": 8,
+            "registers": 22,
+            "instructions_before": 52,
+            "instructions_after": 50,
+            "header": 113,
+            "canonical": 104,
+            "other": 151,
+            "join": 168,
+            "counter": 15,
+            "delta": 1,
+            "source_ir": "loop-region-source.ir.txt",
+            "program_ir": "loop-region-candidate.ir.txt"
+          },
+          "proof_method": "cut_composition",
+          "checked": 8,
+          "context_model": "checked-region-function-context-v1",
+          "outside_instructions": 41,
+          "original_region_instructions": 43,
+          "candidate_region_instructions": 42,
+          "future_reads_checked": 22,
+          "source_ir": "loop-source.ir.txt",
+          "program_ir": "loop-recovered.ir.txt",
+          "baseline_c": "loop-baseline.c",
+          "candidate_c": "loop-candidate.c",
+          "states": "loop-endpoints.jsonl",
+          "artifact_sha256": {
+            "loop-source.ir.txt": "c5996a762b15c946cdc4b75b7848cb47e3f0457becc38fa5b4ddb441e483a2e3",
+            "loop-recovered.ir.txt": "e6f736e2728df0efeaa5d6158ea7ac31f2e39b36561546b38ddf7f20e8fd6d98",
+            "loop-baseline.c": "01dab8c209ce30a9765c7e2d18939580eaf39ed4c7fe5f0d3ee1fab2de7c0068",
+            "loop-candidate.c": "28c477dfa9b8765769500f5073c86f14ef65de1c5f556bafcd0aacea9f4ef44f",
+            "loop-endpoints.jsonl": "ce7a7a2bb76ced82c1292865b93a33177005da585df11200b579107ebb171f46",
+            "loop-dense-source.ir.txt": "f845e27c29505a868b8e2fac6d100ee5b71ba8124fd2bccfa77dba25cc3a09c6",
+            "loop-dense-candidate.ir.txt": "7507937e6cfef3ac667ee16212de39e8ce303a963ce013d14a308fed993673fe",
+            "loop-comparison.smt2": "5d9efd0640cea95929c052a30f1c9f573dd6a98032c2ae16493eec4f45f653a2",
+            "loop-region-source.ir.txt": "07d7ba04b85db3bbe37f03a336ee2840a5a2c79a6d9d81b8c46295bf9d69df23",
+            "loop-region-candidate.ir.txt": "f6ddd852ec0802aaee538a77e1b9e5120912f42a56a0697b4415f653f66027fd",
+            "loop-cut-0.smt2": "b24189080895e0390e0523543b02dfa80b574b22d3dba19620be0b1c4d496ae7",
+            "loop-cut-1.smt2": "d19e4f92d27895a05d2ea56a15e2aa4bab842416afc4461b697cfe72b4a04e01",
+            "loop-cut-2.smt2": "3787b999892fa1326f7fd16b10d50ff416bb9bf7d8c4a98f615046b0452a29e3",
+            "loop-cut-3.smt2": "669580de3719b634c6a08203a51716daefdcbc1d956b1110fb65575a3c2a813d",
+            "loop-cut-4.smt2": "904fa02ddc2c73ac321fc248ab1fd879b12968e2855083c7f06e677ce50594c5",
+            "loop-cut-5.smt2": "0a8630c8dc4f641aaf21fe80bb9b49309a753625307c85f09d491d9dbf2145a1",
+            "loop-cut-6.smt2": "c017cfc183b644c0228a88a1c7ddd9d9c4071093f3e2f6193a4afc5fa3192257",
+            "loop-cut-7.smt2": "078c3b16900531c8a534109b0a37c4f8fe634ae0a9d832033bae3c437a11c77a"
+          }
+        }
+      }
+    ]
+  },
+  "validation": {
+    "rust_all_targets": {
+      "revision": "709b3fe25e6705e6b88660e5a16093e739097ff4",
+      "command": [
+        "python3",
+        "tools/dev.py",
+        "cargo",
+        "test",
+        "--all-targets",
+        "--locked",
+        "--no-fail-fast",
+        "--",
+        "--nocapture"
+      ],
+      "returncode": 0,
+      "seconds": 580.8721126290038,
+      "log_sha256": "9abb47d4d4e7b5b0a05f9d5d39df556196d592210cb71afbe458f8d8c915ff9d",
+      "targets": 26,
+      "passed": 1827,
+      "failed": 0,
+      "ignored": 108,
+      "raw_failed_tests": []
+    },
+    "python_with_pinned_tools": {
+      "command": [
+        "python3",
+        "tools/dev.py",
+        "run",
+        "--",
+        "python3",
+        ".git/nirvana-latch-python-pinned.py",
+        "{out}"
+      ],
+      "discovery": [
+        "python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tools/tests",
+        "-v"
+      ],
+      "requested": 281,
+      "seconds": 47.201,
+      "skipped": 0,
+      "failed": 0,
+      "passed": 281,
+      "log_sha256": "d010892fd9ff433481a92f2d5701148f01e57d2ecc0ef30811aa4822395bbd6c",
+      "tools": {
+        "clang": {
+          "path": "target/toolchains/bin/clang-18",
+          "sha256": "5c0565fd5c8eab01c32d164480ddee4f39994f574eee220adbef9abdc68ff9b7"
+        },
+        "z3": {
+          "path": "target/toolchains/z3-toolchain/bin/z3",
+          "sha256": "9e45828cf9255fd83cc5ad1090ef7ddccf199233c35e9c3af2d26766c9be7799"
+        },
+        "module_probe": {
+          "path": "target/debug/examples/evaluation_probe",
+          "sha256": "42539c2775ab968052ae26396f36d8ad455840ad476f7ff498d6cd6754fde382"
+        },
+        "frame_helper": {
+          "path": "target/debug/examples/inspect_stack_frame",
+          "sha256": "38324fa246e2f199ca03441358f54ddea19ac04893680cd4c0a4c71a7fe4e97f"
+        },
+        "witness_probe": {
+          "path": "target/debug/examples/evaluation_witnesses",
+          "sha256": "c139c04443a207a723c887bc0c46ff10670d825d43ca125d83ea9bed2f238e8c"
+        }
+      }
+    },
+    "focused_logs": {
+      "library": {
+        "path": "target/latch-wired-lib.log",
+        "sha256": "b9891e89c593a32f1ddac33e077a9328d830deefe99edb767dae1986fabf579e"
+      },
+      "actual_cli_endpoints": {
+        "path": "target/latch-wired-actual.log",
+        "sha256": "876e49967d9983c85fa88fdbd17f023951860245a364a3862470e9a6f8b63d9b"
+      },
+      "clippy_all_targets": {
+        "path": "target/latch-wired-clippy.log",
+        "sha256": "295e5cb979c684ca88f3fc0472798b7fdbc97c1ce23f86af81e1f1c6a99bb55b"
+      },
+      "smt_positive_negative": {
+        "path": "target/latch-final-smt.log",
+        "sha256": "3c7786b29a2a6e5b91ce53a857257f4078d28542e7c8c6ba469a61c2524479be"
+      }
+    },
+    "actual_machine_ir_endpoint": {
+      "cases": 1390,
+      "vectors": 139,
+      "pointer_positions": [
+        4096,
+        4224,
+        4480,
+        4095,
+        4607
+      ],
+      "private_initializers": [
+        0,
+        18446744073709551615
+      ],
+      "ram_bytes": 512,
+      "guest_steps": 16384,
+      "observations": [
+        "return or first fault",
+        "complete guest RAM"
+      ],
+      "command": "NIRVANA_LATCH_OBJECT=target/checkpoints/record-algorithms-v1/audit-ring-gcc-O2.o NIRVANA_Z3=target/toolchains/z3-toolchain/bin/z3 python3 tools/dev.py cargo test --test verification actual_queue_latch -- --ignored --nocapture",
+      "source": "Pinned original GCC O2 object, through automatic CLI selection and the checked expanded original ABI namespace."
+    },
+    "negative_control": "A wrong checksum update yields a replayed region counterexample. Faulting/dependent updates, foreign match metadata and changed outside code are rejected. Local proof failures retain their local scope."
+  },
+  "findings": [
+    {
+      "claim_id": "DAG-REPLACEMENT-001",
+      "source_of_truth": [
+        "docs/equivalence.md",
+        "src/transform/region_rewrite.rs",
+        "src/transform/region_frame.rs"
+      ],
+      "spec_delta": "none; retain the return/all-RAM/first-fault and continuation-live-value contract",
+      "code_delta": "Seal a source-bound DAG replacement after all cut obligations and the single-entry/outside/continuation frame validate.",
+      "model_delta": "Cut one existing iteration at the feedback header and common exit. Both extracted regions are DAGs, with every query register including the synthetic return capture shared at each cut.",
+      "drift_class": "coverage-gap",
+      "domain_wording": "A loop iteration can be replaced while preserving every observable next iteration or exit state and the untouched function context.",
+      "current_machine_result": {
+        "checked_obligations": 8,
+        "frame": {
+          "outside_instructions": 41,
+          "original_region_instructions": 43,
+          "candidate_region_instructions": 42,
+          "future_reads_checked": 22
+        }
+      },
+      "domain_question": null,
+      "lock_update": "Source-binding and frame negative controls, SMT counterexample replay, exact original ABI mapping, full-RAM/fault endpoint cases and fixed paired M0 gates.",
+      "epistemic_status": "machine-confirmed under the declared IR/SMT models and concrete profiles; trusts the IR encoder, solver and checked lowering contracts"
+    },
+    {
+      "claim_id": "EVAL-LATCH-KIND-001",
+      "source_of_truth": [
+        "docs/evaluation.md",
+        "examples/evaluation_probe/loop_recovery/proof.rs",
+        "tools/evaluation/loop_recovery.py"
+      ],
+      "spec_delta": "none; unchanged endpoint contract",
+      "code_delta": "Use v4 loop_latches metadata with paths=2, lanes=null and completion=acyclic; preserve the old unsat completion semantics.",
+      "model_delta": "Expose an existing-loop DAG replacement separately from finite unfolding of a newly introduced loop.",
+      "drift_class": "coverage-gap",
+      "domain_wording": "The report states the proof that was actually performed, and its concrete replay remains separate from SMT certificate acceptance.",
+      "current_machine_result": "Observer-only rebaseline preserves177 C/IR/storage outputs; ordinary strict comparison under v4 retains all semantic and architecture gates.",
+      "domain_question": null,
+      "lock_update": "Malformed/downgraded proof-kind controls, artifact hash mutation, endpoint replay and strict same-observer comparisons.",
+      "epistemic_status": "machine-confirmed protocol/artifact/concrete replay checks; Python does not reconstruct the SMT proof"
+    }
+  ],
+  "groups": [
+    {
+      "baseline_group": "latch-before-clang18-O0",
+      "candidate_group": "latch-after-clang18-O0",
+      "reports": {
+        "before_sha256": "f2469283c737c7bc87e82b524ba8fb7a6f1ddd9edcfc262fabaa657ffd8dcda7",
+        "after_sha256": "b6ee6198960b4f96a2d70d9881f930ec8b5dcd6f965e5764e64548cf63ed92cf"
+      }
+    },
+    {
+      "baseline_group": "latch-before-clang18-O2",
+      "candidate_group": "latch-after-clang18-O2",
+      "reports": {
+        "before_sha256": "065f34638b49c1e9e09daa5dc674b1fc42af69a728a344c77d420f7bc5328637",
+        "after_sha256": "856bb2a2ec549b3d708dcad6249cecfbedd9b311acc6d76916da922d713f920a"
+      }
+    },
+    {
+      "baseline_group": "latch-before-default-bits",
+      "candidate_group": "latch-after-default-bits",
+      "reports": {
+        "before_sha256": "6323b1a87756fb843432ee8fe1efed5bc24c92cf5ec054e8a95b78c9511b317e",
+        "after_sha256": "635d7aa779f3f9141e3e6e1fcc9f73c2ae866e63aa70b6fc8a1445e14ce7f5e8"
+      }
+    },
+    {
+      "baseline_group": "latch-before-default-nested",
+      "candidate_group": "latch-after-default-nested",
+      "reports": {
+        "before_sha256": "d56d777693ec2d3b76e76fc9ab84d7a7bb537acbf7f92fb8f8bb587b531ce0b2",
+        "after_sha256": "8454eb29a83ad85f0528ce1b733b296b5e2151ada495aba7a8412bbada7a2995"
+      }
+    },
+    {
+      "baseline_group": "latch-before-default-pair",
+      "candidate_group": "latch-after-default-pair",
+      "reports": {
+        "before_sha256": "daa7f004f24f82aab8fd8c203796a0e19a3f74987540e5803dd95217a8d761d3",
+        "after_sha256": "1e2fc33cbbcdd2236f81541bf9a2eadbfe43994d87bf5a254c0b96179aca1ec0"
+      }
+    },
+    {
+      "baseline_group": "latch-before-default-population",
+      "candidate_group": "latch-after-default-population",
+      "reports": {
+        "before_sha256": "3caffe40dc7477160a5984fadd530c107788762a50b860100d0b418bab81db96",
+        "after_sha256": "bc10d05b7a066f3e336d2db600e73cc8304be3cfc6b46b0ea28d017822655bf7"
+      }
+    },
+    {
+      "baseline_group": "latch-before-default-software",
+      "candidate_group": "latch-after-default-software",
+      "reports": {
+        "before_sha256": "96e6e36c791eff8ea28b13e8f3d91bf526de4ea6ea6bf5e98f460d7a4812b4d4",
+        "after_sha256": "581d3198fe66c7831f034f107820a8cedf64d4b80afedce5605bb8e9c6250916"
+      }
+    },
+    {
+      "baseline_group": "latch-before-default-sse",
+      "candidate_group": "latch-after-default-sse",
+      "reports": {
+        "before_sha256": "1ec0d26c072946538d72f9503eb51a398151a367792970d6b77fad76bef9fc0b",
+        "after_sha256": "dbae995923286343a9257c79f3effbe3cf0871c3c9c07c9274e9ef4962d7b730"
+      }
+    },
+    {
+      "baseline_group": "latch-before-default-zero",
+      "candidate_group": "latch-after-default-zero",
+      "reports": {
+        "before_sha256": "ea2d7f4892dbd333e1331172629c74c63b425a13d09f1f1dc6ba3012ef1d4cfe",
+        "after_sha256": "6e2908b0ffb93ffd04d392b9b3e25def263001f3e236aa4ec3a47aa5993dc428"
+      }
+    },
+    {
+      "baseline_group": "latch-before-default32",
+      "candidate_group": "latch-after-default32",
+      "reports": {
+        "before_sha256": "81f5b76836e1eef94542e672a0f2b4a3c8fea4109c53c6b46868a009cd32b2fc",
+        "after_sha256": "a9e73955baad4061d4a48d1ecc9761362294dc253922261844ad6f2f9aa0356b"
+      }
+    },
+    {
+      "baseline_group": "latch-before-gcc-O0",
+      "candidate_group": "latch-after-gcc-O0",
+      "reports": {
+        "before_sha256": "056f3f38f9347849279bf7bd5be51cb70f0266e026b343b90d4961b3bb358781",
+        "after_sha256": "5191b506f03c37b6f15e30927567a7ffb702197b989c6a56a4bc7cf912aa1452"
+      }
+    },
+    {
+      "baseline_group": "latch-before-gcc-O2",
+      "candidate_group": "latch-after-gcc-O2",
+      "reports": {
+        "before_sha256": "8d5e70bd164413e00cbcb68f34dc734c11ee4f79960551877c9fe01cdaf24c01",
+        "after_sha256": "6913b8d62223d060535d2895c0cf2d06aae66afc9a4301085e83f8efe3f0d36a"
+      }
+    },
+    {
+      "baseline_group": "latch-before-graph-clang18-O0-default",
+      "candidate_group": "latch-after-graph-clang18-O0-default",
+      "reports": {
+        "before_sha256": "22526e6106abf7049e60a337df51d274b517125df9fe9ca49d43c20be18bcca4",
+        "after_sha256": "20ec2f4152c3752b41c4d641e0b04d46e5f72216cb8159d977eb54d0371610e0"
+      }
+    },
+    {
+      "baseline_group": "latch-before-graph-clang18-O0-selected",
+      "candidate_group": "latch-after-graph-clang18-O0-selected",
+      "reports": {
+        "before_sha256": "514955ace0db2e0b2abe43990c4f07a56aa32a551f42c61945381b4c8c4b4b14",
+        "after_sha256": "ef1bd32ce9a4d989811922c45cda72ddffae01fad2434f30d382887a4afd239e"
+      }
+    },
+    {
+      "baseline_group": "latch-before-graph-clang18-O2-default",
+      "candidate_group": "latch-after-graph-clang18-O2-default",
+      "reports": {
+        "before_sha256": "278b44ac15c4899211559addd7c4d9c70063468d84f2d38c6928cafab74e2449",
+        "after_sha256": "b36af7c7f38b737836da50294ecc3a832c0e1488b31ab6ecd0b43a405688f6d0"
+      }
+    },
+    {
+      "baseline_group": "latch-before-graph-clang18-O2-selected",
+      "candidate_group": "latch-after-graph-clang18-O2-selected",
+      "reports": {
+        "before_sha256": "ac3ffb586b0305595554b3044f2c1f93ed0d3607223901365cdc9a324b692c03",
+        "after_sha256": "1fcf64208bd1d43a8cf31b935c215c02d224963d05c09602ceeadea979d20354"
+      }
+    },
+    {
+      "baseline_group": "latch-before-graph-gcc-O0-default",
+      "candidate_group": "latch-after-graph-gcc-O0-default",
+      "reports": {
+        "before_sha256": "dbcfef74d9c633708d181469ccc661b5d24926fdc37e41f2d4ffe73ef7b014ec",
+        "after_sha256": "aaea9167f4db0ecc2ceeb5e2926f9f70989b9d4949ff4380577299b5410937fc"
+      }
+    },
+    {
+      "baseline_group": "latch-before-graph-gcc-O0-selected",
+      "candidate_group": "latch-after-graph-gcc-O0-selected",
+      "reports": {
+        "before_sha256": "49ae9438afdb18483e301bbc9b6c252ce1ab80b33a09a6ff5fab4487758e74f4",
+        "after_sha256": "28fd19637d0cb8d8265ae716dd7927de9509f40e676526f0511ccffaf3ff590a"
+      }
+    },
+    {
+      "baseline_group": "latch-before-graph-gcc-O2-default",
+      "candidate_group": "latch-after-graph-gcc-O2-default",
+      "reports": {
+        "before_sha256": "7fd1804425472f000ec051dabb25ff661ebf2b60a77ead739e1de69b1eda8dc0",
+        "after_sha256": "6621d6a24f7d2e031fb77f254204b0f4660fbc9de832103f6346feaf810c1a2a"
+      }
+    },
+    {
+      "baseline_group": "latch-before-graph-gcc-O2-selected",
+      "candidate_group": "latch-after-graph-gcc-O2-selected",
+      "reports": {
+        "before_sha256": "9fa3561997118a729feb819cefd72dad513743f2e3da2f3fc1a0f24d1784cc56",
+        "after_sha256": "8764d257e80184d1d48e343d123c8240b963bf073557616f41994f9450630a31"
+      }
+    },
+    {
+      "baseline_group": "latch-before-record-clang18-O0-default",
+      "candidate_group": "latch-after-record-clang18-O0-default",
+      "reports": {
+        "before_sha256": "920b0fce4bf8f322dc0c63cb32983b2d8a83645d8424a3db5ba6f390070561db",
+        "after_sha256": "193f366b89781ee1003a20a78e1e630f7f6650ecbecf79b9d80aba6d4ff31fb5"
+      }
+    },
+    {
+      "baseline_group": "latch-before-record-clang18-O0-selected",
+      "candidate_group": "latch-after-record-clang18-O0-selected",
+      "reports": {
+        "before_sha256": "6a57ef5c0290233ce2cbae6706daeb7237acc0ebbd77ec98faec7d54904703d1",
+        "after_sha256": "c75202a0e7154a0bd927251e69ec9b412a4a6c6b706428558e16314798adff99"
+      }
+    },
+    {
+      "baseline_group": "latch-before-record-clang18-O2-default",
+      "candidate_group": "latch-after-record-clang18-O2-default",
+      "reports": {
+        "before_sha256": "0389173406844492985fcbfe575ac900d01b86d097be91a7966f8bc68343e12a",
+        "after_sha256": "5b4b1fbb84452d5dbb47cc3a62bea3e6362e59b88a08f96e6d9ad4c17b301467"
+      }
+    },
+    {
+      "baseline_group": "latch-before-record-clang18-O2-selected",
+      "candidate_group": "latch-after-record-clang18-O2-selected",
+      "reports": {
+        "before_sha256": "1ea9c2512610fae84c75918dfffb1ece67113f74a94b0eb0cfcb72d5e7d23401",
+        "after_sha256": "cb1225141eac29444baed70a6d104cccd608e0cf92cc851d485480767115847a"
+      }
+    },
+    {
+      "baseline_group": "latch-before-record-gcc-O0-default",
+      "candidate_group": "latch-after-record-gcc-O0-default",
+      "reports": {
+        "before_sha256": "d208eb490638ac5889902e7e25b27bc420e9b2d3f236c84c500258c47c72d073",
+        "after_sha256": "9ada4f8de162ed683c8ec385dd99678187e7bc6912f4b93918ca33a17a58fbc3"
+      }
+    },
+    {
+      "baseline_group": "latch-before-record-gcc-O0-selected",
+      "candidate_group": "latch-after-record-gcc-O0-selected",
+      "reports": {
+        "before_sha256": "373d080e868dc76a81443d01762ae8439648aeda461ebfa42e134c50f76d5038",
+        "after_sha256": "5ff5e47e87fddbe589e019c3106463da7b483d9d683d5cd540d9439d926b7aed"
+      }
+    },
+    {
+      "baseline_group": "latch-before-record-gcc-O2-default",
+      "candidate_group": "latch-after-record-gcc-O2-default",
+      "reports": {
+        "before_sha256": "6fdcfd33e5a40ac5b7f6723d1d72f58806f8e756541e8a3c6fd2f916effb7b2b",
+        "after_sha256": "8a69b42d6f2be07276e2e65dc1e91faf747bba374ade2ad5021c972048c3eeb4"
+      }
+    },
+    {
+      "baseline_group": "latch-before-record-gcc-O2-selected",
+      "candidate_group": "latch-after-record-gcc-O2-selected",
+      "reports": {
+        "before_sha256": "77c047e6aa716dd8c9e1675e4f8c40474a67e0d02906b66cb62cc2a56ae0a803",
+        "after_sha256": "f36fb49f3bee27d6b5d8685f6fe3e55932618d234071213627d6e3f0835b29ae"
+      }
+    },
+    {
+      "baseline_group": "latch-before-selected-nested",
+      "candidate_group": "latch-after-selected-nested",
+      "reports": {
+        "before_sha256": "791e453b3663cddea8294f477ecd5b66106544976c16322bd06245476898a5e8",
+        "after_sha256": "56f42bf7af67042f7b5ae455c9fb875affc0964463f7b94100f030035be31108"
+      }
+    },
+    {
+      "baseline_group": "latch-before-selected-pair",
+      "candidate_group": "latch-after-selected-pair",
+      "reports": {
+        "before_sha256": "ff7c572883ba85b575c99614eaf23946ea1643a31199a2348c340a4af5b43560",
+        "after_sha256": "d8048c2eacd257b0893d7674acb18d3c8e46339a984c51ab2c52011d546843be"
+      }
+    },
+    {
+      "baseline_group": "latch-before-selected32",
+      "candidate_group": "latch-after-selected32",
+      "reports": {
+        "before_sha256": "34ce198c5c877f90c5ae0adfba52235edd18f6724237b603f03fb8622ca9919c",
+        "after_sha256": "5fa5529d24591957081b8e063f4f91b8b2410839b8cb34cb6d89ed92d51bdfef"
+      }
+    }
+  ],
+  "remaining": "Clang O2 ring-queue retains its16 gotos. The GCC source distance remains above zero, and the new structured candidate adds one local and some C text. Source variable/type identity and all-input generated-C equivalence remain separate recovery claims."
+}
