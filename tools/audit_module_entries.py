@@ -26,6 +26,16 @@ def main():
                   nirvana_version=subprocess.check_output([nirvana, "--version"], text=True).strip(),
                   compiler=subprocess.check_output(["gcc", "--version"], text=True).splitlines()[0],
                   limits=dict(stage_seconds=30, address_space_bytes=1 << 30, output_file_bytes=16 << 20), cases=[])
+
+    def verify_identity():
+        # Cargo integration tests may relink the CLI too. Never combine rows
+        # from different generators under a single recorded binary identity.
+        if sha256(nirvana.read_bytes()) != report["nirvana_sha256"]:
+            report["invalidated"] = "Nirvana binary changed during evaluation"
+            (output / "report.json").write_text(json.dumps(report, indent=2) + "\n")
+            raise ValueError(report["invalidated"] + "; rerun after build jobs finish")
+
+    verify_identity()
     for project in manifest["projects"]:
         binary = options.inputs.resolve() / project["id"] / project["binary"]
         if sha256(binary.read_bytes()) != project["sha256"]:
@@ -33,8 +43,10 @@ def main():
         for symbol in project["entries"]:
             case = dict(binary=project["binary"], binary_sha256=project["sha256"], symbol=symbol, outputs={})
             for mode in ["module-ir", "module-locals-c"]:
+                verify_identity()
                 stem = output / (project["id"] + "-" + symbol + "-" + mode)
                 result = command([nirvana, binary, "--symbol", symbol, "--emit", mode], stem, 30)
+                verify_identity()
                 case["outputs"][mode] = result
                 if mode == "module-locals-c" and result["status"] == "passed":
                     case["compiles"] = []
@@ -45,6 +57,7 @@ def main():
                                            output / (project["id"] + "-" + symbol + "-" + optimization), 30)
                         case["compiles"].append(dict(optimization=optimization, **compiled))
                         obj.unlink(missing_ok=True)
+            verify_identity()
             report["cases"].append(case)
             (output / "report.json").write_text(json.dumps(report, indent=2) + "\n")
             print(project["id"], symbol, {mode: result["status"] for mode, result in case["outputs"].items()}, flush=True)

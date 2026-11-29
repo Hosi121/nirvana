@@ -4,13 +4,53 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from audit_large_elf import checkpoint, failure_kind, function_catalog, sha256, summarize, verify_checkpoint
 from check_large_elf_leaves import vectors, wrapper
+import audit_module_entries
 
 
 class LargeElfAuditTests(unittest.TestCase):
+    def test_module_probe_invalidates_rows_if_cargo_replaces_the_generator(self):
+        for changed in [False, True]:
+            with self.subTest(changed=changed), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                binary = root / "input" / "program"
+                binary.parent.mkdir()
+                binary.write_bytes(b"pinned ELF fixture")
+                nirvana = root / "nirvana"
+                nirvana.write_bytes(b"original generator")
+                manifest = root / "manifest.json"
+                manifest.write_text(json.dumps(dict(projects=[dict(
+                    id="input", binary="program", sha256=sha256(binary.read_bytes()), entries=["entry"])])))
+                output = root / "output"
+
+                def execute(*args):
+                    if changed:
+                        nirvana.write_bytes(b"generator relinked by cargo test")
+                    return dict(status="passed", stderr="")
+
+                argv = ["audit_module_entries.py", "--inputs", str(root), "--output", str(output),
+                        "--nirvana", str(nirvana), "--manifest", str(manifest)]
+                with mock.patch.object(sys, "argv", argv), \
+                        mock.patch.object(audit_module_entries.subprocess, "check_output", return_value="test"), \
+                        mock.patch.object(audit_module_entries, "command", side_effect=execute), \
+                        mock.patch("builtins.print"):
+                    if changed:
+                        with self.assertRaisesRegex(ValueError, "binary changed during evaluation"):
+                            audit_module_entries.main()
+                    else:
+                        audit_module_entries.main()
+                saved = json.loads((output / "report.json").read_text())
+                if changed:
+                    self.assertIn("invalidated", saved)
+                    self.assertEqual(saved["cases"], [])
+                else:
+                    self.assertNotIn("invalidated", saved)
+                    self.assertEqual(len(saved["cases"][0]["compiles"]), 2)
+
     def test_catalog_deduplicates_aliases_and_preserves_cold_regions(self):
         text = """
  1: 0000000000001000 16 FUNC GLOBAL DEFAULT 1 alpha
