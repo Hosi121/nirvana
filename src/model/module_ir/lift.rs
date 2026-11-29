@@ -9,6 +9,9 @@ use crate::model::ir::{Assignment, BinaryOp, Control, Expr, IrInstruction, Place
 use std::collections::{BTreeMap, BTreeSet};
 
 const MAX_FUNCTIONS: usize = 512;
+// Bound eager optional bodies by code volume as well as function count. A
+// compact symbol table can still describe tens of thousands of instructions.
+const MAX_OPTIONAL_CODE_BYTES: u64 = 32 * 1024;
 const MAX_INSTRUCTIONS: usize = 65_536;
 const MAX_NODES: usize = 1_048_576;
 const MAX_TABLE_CONTEXT_SEARCHES: usize = 64;
@@ -49,6 +52,11 @@ fn lift_binary(mut binary: BinaryImage) -> Result<Module, ModuleError> {
     }
     let imports = imports(&binary)?;
     let catalog: BTreeMap<_, _> = binary.functions.iter().map(|f| (f.address, f)).collect();
+    let closure_only = catalog.len() > MAX_FUNCTIONS
+        || catalog
+            .values()
+            .fold(0_u64, |total, f| total.saturating_add(f.size))
+            > MAX_OPTIONAL_CODE_BYTES;
     let mut built = BTreeMap::new();
     let mut rejected = BTreeMap::new();
     let mut nodes = MAX_NODES;
@@ -80,7 +88,7 @@ fn lift_binary(mut binary: BinaryImage) -> Result<Module, ModuleError> {
         built.insert(address, body);
     }
     // Small catalogs retain additional bodies for dynamic dispatch/resumption.
-    // A catalog beyond the body bound selects the root's direct closure only;
+    // A catalog beyond the body/count byte bounds selects the direct closure;
     // a layout-dependent prefix would add arbitrary code and inflate output.
     // An unavailable optional target stays explicit in both diagnostics and
     // runtime dispatch; its absence never closes an indirect branch.
@@ -88,7 +96,7 @@ fn lift_binary(mut binary: BinaryImage) -> Result<Module, ModuleError> {
         if built.contains_key(&function.address) {
             continue;
         }
-        let candidate = if catalog.len() > MAX_FUNCTIONS {
+        let candidate = if closure_only {
             Err(error(
                 "module body deferred outside selected direct call closure",
             ))

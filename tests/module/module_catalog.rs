@@ -5,14 +5,14 @@ use nirvana::linked_elf::{self, LinkedOptions};
 use nirvana::module_ir::{self, Status};
 use std::fmt::Write as _;
 
-fn build(scratch: &native::Scratch, filler: &str, late: &str) -> Vec<u8> {
+fn build(scratch: &native::Scratch, count: usize, filler: &str, late: &str) -> Vec<u8> {
     let mut source = String::from(
         ".text\n.globl fixture\n.type fixture,@function\nfixture:\n\
          mov (%rdi),%rax\ntest %rax,%rax\njnz indirect\ncall late\njmp finish\n\
          indirect:\ncall *8(%rdi)\nfinish:\nadd $1,%rax\nmov %rax,16(%rdi)\nret\n\
          .size fixture,.-fixture\n",
     );
-    for index in 0..600 {
+    for index in 0..count {
         writeln!(source, ".globl noise_{index}\n.type noise_{index},@function\nnoise_{index}:\n{filler}\n.size noise_{index},.-noise_{index}").unwrap();
     }
     writeln!(source, ".globl late\n.type late,@function\nlate:\n{late}\n.size late,.-late\n.section .note.GNU-stack,\"\",@progbits").unwrap();
@@ -25,8 +25,18 @@ fn build(scratch: &native::Scratch, filler: &str, late: &str) -> Vec<u8> {
 
 #[test]
 fn large_catalog_preserves_late_required_calls_and_open_dynamic_targets() {
+    check_selected_closure(600, "ret");
+}
+
+#[test]
+fn large_code_volume_selects_required_calls_with_a_small_symbol_catalog() {
+    check_selected_closure(100, ".rept 400\nnop\n.endr\nret");
+}
+
+fn check_selected_closure(count: usize, filler: &str) {
     let scratch = native::Scratch::new();
-    let bytes = build(&scratch, "ret", "mov $41,%eax\nret");
+    let bytes = build(&scratch, count, filler, "mov $41,%eax\nret");
+    let last = format!("noise_{}", count - 1);
     let options = LinkedOptions {
         load_bias: 0,
         ..Default::default()
@@ -38,7 +48,7 @@ fn large_catalog_preserves_late_required_calls_and_open_dynamic_targets() {
         module
             .rejected_functions
             .iter()
-            .any(|(name, reason)| name == "noise_599"
+            .any(|(name, reason)| name == &last
                 && reason.contains("deferred outside selected direct call closure"))
     );
     let late = linked_elf::load(&bytes, "late", options)
@@ -46,7 +56,7 @@ fn large_catalog_preserves_late_required_calls_and_open_dynamic_targets() {
         .image
         .function
         .address;
-    let unavailable = linked_elf::load(&bytes, "noise_599", options)
+    let unavailable = linked_elf::load(&bytes, &last, options)
         .unwrap()
         .image
         .function
@@ -98,7 +108,7 @@ fn large_catalog_preserves_late_required_calls_and_open_dynamic_targets() {
 #[test]
 fn large_catalog_reports_unsupported_required_code_before_optional_candidates() {
     let scratch = native::Scratch::new();
-    let bytes = build(&scratch, "ret", "hlt");
+    let bytes = build(&scratch, 600, "ret", "hlt");
     let error = module_ir::lift_elf(
         &bytes,
         "fixture",
