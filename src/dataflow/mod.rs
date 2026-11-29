@@ -27,6 +27,7 @@ pub mod stack;
 pub mod stack_cells;
 pub mod stack_role;
 pub mod stack_values;
+pub mod stored_roles;
 pub mod type_infer;
 mod unsigned_caps;
 pub mod value_graph;

@@ -60,6 +60,8 @@ mod stack_cells;
 mod stack_role;
 #[path = "dataflow/stack_values.rs"]
 mod stack_values;
+#[path = "dataflow/stored_roles.rs"]
+mod stored_roles;
 #[path = "dataflow/type_infer.rs"]
 mod type_infer;
 #[path = "dataflow/value_graph.rs"]

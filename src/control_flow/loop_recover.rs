@@ -216,7 +216,12 @@ impl Roles {
                 ValueRole::Counter => &mut counter,
                 ValueRole::Accumulator => &mut accumulator,
                 ValueRole::Limit => &mut limit,
-                ValueRole::Address | ValueRole::Quotient | ValueRole::BitCount => continue,
+                ValueRole::Address
+                | ValueRole::Quotient
+                | ValueRole::BitCount
+                | ValueRole::LeadingZeros
+                | ValueRole::TrailingZeros
+                | ValueRole::Remainder => continue,
             };
             if target.replace(reg).is_some() {
                 return None;

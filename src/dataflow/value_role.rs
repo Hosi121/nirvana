@@ -23,6 +23,9 @@ pub enum ValueRole {
     Address,
     Quotient,
     BitCount,
+    LeadingZeros,
+    TrailingZeros,
+    Remainder,
 }
 
 impl ValueRole {
@@ -34,6 +37,9 @@ impl ValueRole {
             Self::Address => "address",
             Self::Quotient => "quotient",
             Self::BitCount => "bit_count",
+            Self::LeadingZeros => "leading_zeros",
+            Self::TrailingZeros => "trailing_zeros",
+            Self::Remainder => "remainder",
         }
     }
 }
