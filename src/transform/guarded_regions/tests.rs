@@ -233,3 +233,45 @@ fn source_bound_guarded_regions_have_real_proofs_and_replayed_negative_controls(
     bad.program = Program::new(0, bad.program.register_count(), code).unwrap();
     assert!(matches!(bad.verify(&solver), Err(Error::Incomplete(_))));
 }
+
+#[test]
+#[ignore = "requires NIRVANA_Z3; checks sparse ABI restoration and fresh initializers"]
+fn mapped_guarded_recovery_keeps_original_input_ids_and_private_storage_independence() {
+    use crate::model::ir::renaming::{self, Unmapped};
+    let mapping: std::collections::BTreeMap<_, _> = [73, 402, 3, 11, 701]
+        .into_iter()
+        .enumerate()
+        .map(|(n, id)| (n, Reg(id)))
+        .collect();
+    let source = renaming::relabel(&fixture(100), 740, &mapping, Unmapped::Reject).unwrap();
+    let parameters: Vec<_> = (0..5).map(|n| mapping[&n]).collect();
+    let recovered = recover(&source, &parameters, &solver()).unwrap().unwrap();
+    recovered.validate().unwrap();
+    assert_eq!(recovered.parameters(), parameters);
+    assert!(recovered.extend_input(&[], 0).is_err());
+    assert_eq!(recovered.source().instructions(), source.instructions());
+    for bound in [0, 2, 3, 6, 7, u64::MAX] {
+        for visited in [0, 4, 0xff] {
+            for pointer in [99, 100, 101, 139, u64::MAX] {
+                let mut input = vec![0x5a5a_0123_4567_89ab; 740];
+                for (n, value) in [bound, visited, pointer, 0, 0xaabb_ccdd]
+                    .into_iter()
+                    .enumerate()
+                {
+                    input[mapping[&n].0] = value;
+                }
+                let ram = vec![37; 48];
+                let expected = source.run_with_memory(&input, 100, &ram, 500).unwrap();
+                for poison in [0, u64::MAX] {
+                    let extended = recovered.extend_input(&input, poison).unwrap();
+                    let actual = recovered
+                        .program()
+                        .run_with_memory(&extended, 100, &ram, 500)
+                        .unwrap();
+                    assert_eq!(actual.status, expected.status);
+                    assert_eq!(actual.state.memory, expected.state.memory);
+                }
+            }
+        }
+    }
+}

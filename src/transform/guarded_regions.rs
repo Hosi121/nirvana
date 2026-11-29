@@ -5,10 +5,12 @@ use crate::model::ir::{Program, Reg};
 use crate::verification::block_verify::region::{self, extraction};
 use crate::verification::verify::UnknownReason;
 
+mod mapped;
 mod parameters;
 mod propose;
 mod verify;
 pub use super::region_frame::{Error as FrameError, Evidence as FrameEvidence};
+pub use mapped::{Recovered, recover, recover_with_deadline};
 pub use verify::{VerificationProblem, Verified};
 
 pub const MODEL_ID: &str = "source-bound-guarded-region-roll-v1";
@@ -27,6 +29,7 @@ pub enum Error {
     Incomplete(Box<extraction::repeat::Exhaustion>),
     Unproved(Box<region::composition::Failure>),
     Frame(FrameError),
+    Preparation(super::loop_recovery::Error),
 }
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
