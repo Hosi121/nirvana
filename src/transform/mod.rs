@@ -32,3 +32,5 @@ pub mod signed_division_expr;
 pub mod signed_expr;
 pub mod simplify;
 pub mod word_signed_division;
+
+pub(crate) mod region_frame;
