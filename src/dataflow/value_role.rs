@@ -113,13 +113,37 @@ struct BaseRoles {
     blocked: BTreeSet<usize>,
 }
 
+/// Additional display-only counters from compound controlling guards. The
+/// allocation/name inference APIs retain their original canonical evidence.
+pub(crate) fn compound_counters(
+    nodes: &[Node],
+    slot: impl Fn(Reg) -> Option<usize>,
+) -> Option<BTreeSet<usize>> {
+    Some(
+        infer_base_mode(nodes, &slot, true)?
+            .roles
+            .into_iter()
+            .filter_map(|(slot, role)| (role == ValueRole::Counter).then_some(slot))
+            .collect(),
+    )
+}
+
 fn infer_base(nodes: &[Node], slot: &impl Fn(Reg) -> Option<usize>) -> Option<BaseRoles> {
+    infer_base_mode(nodes, slot, false)
+}
+
+fn infer_base_mode(
+    nodes: &[Node],
+    slot: &impl Fn(Reg) -> Option<usize>,
+    compound_guards: bool,
+) -> Option<BaseRoles> {
     let mut remaining = MAX_NODES;
     validate_nodes(nodes, 0, &mut remaining)?;
     let mut analysis = Analysis {
         slot,
         roles: BTreeMap::new(),
         work: MAX_WORK,
+        compound_guards,
     };
     analysis.visit(nodes)?;
     let blocked = analysis.roles.keys().copied().collect();
@@ -253,6 +277,7 @@ struct Analysis<'a, F> {
     slot: &'a F,
     roles: BTreeMap<usize, Option<ValueRole>>,
     work: usize,
+    compound_guards: bool,
 }
 
 impl<F: Fn(Reg) -> Option<usize>> Analysis<'_, F> {
@@ -857,6 +882,18 @@ impl<F: Fn(Reg) -> Option<usize>> Analysis<'_, F> {
         Some(found)
     }
 
+    fn predicate_shape(&mut self, expr: &Expr) -> Option<bool> {
+        spend(&mut self.work, 1)?;
+        Some(match expr {
+            Expr::Const(value) => *value <= 1,
+            Expr::Binary(BinaryOp::Eq | BinaryOp::Ne | BinaryOp::Ult | BinaryOp::Ule, ..) => true,
+            Expr::Binary(BinaryOp::And | BinaryOp::Or, left, right) => {
+                self.predicate_shape(left)? && self.predicate_shape(right)?
+            }
+            _ => false,
+        })
+    }
+
     fn predicate(
         &mut self,
         expr: &Expr,
@@ -878,6 +915,15 @@ impl<F: Fn(Reg) -> Option<usize>> Analysis<'_, F> {
             {
                 self.predicate(value, writes, definitions, counters, visited, depth + 1)?;
             }
+            return Some(());
+        }
+        if self.compound_guards
+            && let Expr::Binary(BinaryOp::And | BinaryOp::Or, left, right) = expr
+            && self.predicate_shape(left)?
+            && self.predicate_shape(right)?
+        {
+            self.predicate(left, writes, definitions, counters, visited, depth + 1)?;
+            self.predicate(right, writes, definitions, counters, visited, depth + 1)?;
             return Some(());
         }
         if let Expr::Binary(
@@ -928,3 +974,6 @@ impl<F: Fn(Reg) -> Option<usize>> Analysis<'_, F> {
         Some(())
     }
 }
+
+#[cfg(test)]
+mod compound_tests;

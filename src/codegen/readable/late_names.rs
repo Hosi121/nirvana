@@ -12,6 +12,27 @@ pub(super) fn annotate(
     stack_roles: Option<&crate::dataflow::stack_role::StackRoles>,
     options: ReadableOptions,
 ) {
+    // Refine the role annotation after allocation. Names remain unchanged
+    // until finish(), so candidate selection uses its original render score.
+    if locals
+        .iter()
+        .any(|local| local.role == Some(ValueRole::Accumulator))
+    {
+        let groups: BTreeMap<_, _> = locals
+            .iter()
+            .enumerate()
+            .flat_map(|(index, local)| local.registers.iter().map(move |reg| (reg.0, index)))
+            .collect();
+        if let Some(counters) =
+            crate::dataflow::value_role::compound_counters(nodes, |reg| groups.get(&reg.0).copied())
+        {
+            for (index, local) in locals.iter_mut().enumerate() {
+                if local.role == Some(ValueRole::Accumulator) && counters.contains(&index) {
+                    local.role = Some(ValueRole::Counter);
+                }
+            }
+        }
+    }
     if !options.compact_memory || locals.iter().all(|local| local.role.is_some()) {
         return;
     }
@@ -50,10 +71,22 @@ pub(super) fn annotate(
 }
 
 fn anonymous(name: &str) -> bool {
-    name == "value"
+    numbered(name, "value")
+}
+
+fn numbered(name: &str, stem: &str) -> bool {
+    name == stem
         || name
-            .strip_prefix("value")
+            .strip_prefix(stem)
             .is_some_and(|suffix| !suffix.is_empty() && suffix.bytes().all(|c| c.is_ascii_digit()))
+}
+
+fn clear_hint(local: &mut LocalValue, old: &str) {
+    local.role = if numbered(old, "accumulator") {
+        Some(ValueRole::Accumulator)
+    } else {
+        None
+    };
 }
 
 pub(super) fn finish(mut output: ReadableC) -> ReadableC {
@@ -62,7 +95,9 @@ pub(super) fn finish(mut output: ReadableC) -> ReadableC {
         .iter()
         .enumerate()
         .filter_map(|(index, local)| {
-            if !anonymous(&local.name) {
+            if !anonymous(&local.name)
+                && !(local.role == Some(ValueRole::Counter) && numbered(&local.name, "accumulator"))
+            {
                 return None;
             }
             Some((index, local.name.clone(), local.role?.stem()))
@@ -78,8 +113,8 @@ pub(super) fn finish(mut output: ReadableC) -> ReadableC {
         .collect();
     let renamed = c_identifiers::rename(&output.code, &names);
     let Some((code, names)) = renamed else {
-        for (index, _, _) in proposed {
-            output.locals[index].role = None;
+        for (index, old, _) in proposed {
+            clear_hint(&mut output.locals[index], &old);
         }
         return output;
     };
@@ -87,7 +122,7 @@ pub(super) fn finish(mut output: ReadableC) -> ReadableC {
         if let Some(name) = names.get(&old) {
             output.locals[index].name = name.clone();
         } else {
-            output.locals[index].role = None;
+            clear_hint(&mut output.locals[index], &old);
         }
     }
     if code != output.code {

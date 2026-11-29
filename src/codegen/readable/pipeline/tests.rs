@@ -317,3 +317,104 @@ fn fallback_render_retains_its_actual_prepared_storage_snapshot() {
         );
     }
 }
+
+#[test]
+fn compound_counter_display_names_preserve_raw_ranking_and_storage_snapshot() {
+    use crate::ir::IrInstruction;
+    let r = |n| Expr::Register(Reg(n));
+    let b = |op, a, z| Expr::binary(op, a, z);
+    let set = |n, value| Assignment {
+        destination: Reg(n).into(),
+        value,
+    };
+    let ins = |address, assignments, control| IrInstruction {
+        address,
+        size: 1,
+        assignments,
+        control,
+    };
+    let source = Program::new(
+        0,
+        3,
+        vec![
+            ins(0, vec![set(2, Expr::Const(0))], Control::Next),
+            ins(
+                1,
+                vec![],
+                Control::Branch {
+                    condition: b(
+                        BinaryOp::Or,
+                        b(BinaryOp::Eq, r(2), Expr::Const(8)),
+                        b(BinaryOp::Eq, r(0), r(2)),
+                    ),
+                    target: 3,
+                },
+            ),
+            ins(
+                2,
+                vec![
+                    Assignment {
+                        destination: Place::Memory {
+                            address: b(BinaryOp::Add, r(1), r(2)),
+                            width: Width::U8,
+                        },
+                        value: r(2),
+                    },
+                    set(2, b(BinaryOp::Add, r(2), Expr::Const(1))),
+                ],
+                Control::Jump(1),
+            ),
+            ins(3, vec![], Control::Return(r(2))),
+        ],
+    )
+    .unwrap();
+    for compact_memory in [false, true] {
+        let raw = emit_readable(
+            &source,
+            EmissionContext::with_storage_provenance(ReadableOptions {
+                stack_register: None,
+                compact_memory,
+                ..ReadableOptions::default()
+            }),
+        )
+        .unwrap();
+        assert!(
+            raw.locals
+                .iter()
+                .any(|local| local.role == Some(ValueRole::Counter))
+        );
+        if compact_memory {
+            assert!(
+                raw.locals
+                    .iter()
+                    .any(|local| local.role == Some(ValueRole::Counter)
+                        && local.name.starts_with("accumulator")),
+                "{:?}",
+                raw.locals
+            );
+        }
+        let raw_cost = render_cost(&raw);
+        let presented = finish(raw.clone());
+        assert_eq!(render_cost(&presented), raw_cost);
+        assert_eq!(presented.parameters, raw.parameters);
+        assert_eq!(presented.locals.len(), raw.locals.len());
+        for (old, new) in raw.locals.iter().zip(&presented.locals) {
+            assert_eq!(old.registers, new.registers);
+            assert_eq!(old.width, new.width);
+            assert_eq!(old.signed_width, new.signed_width);
+            assert_eq!(old.address_width, new.address_width);
+            assert_eq!(old.role, new.role);
+            if old.role == Some(ValueRole::Counter) && old.name.starts_with("accumulator") {
+                assert!(new.name.starts_with("counter"));
+                assert!(presented.code.contains(&new.name));
+            }
+        }
+        assert_eq!(finish(presented.clone()).code, presented.code);
+        match (&raw.storage_provenance, &presented.storage_provenance) {
+            (StorageProvenance::Captured(a), StorageProvenance::Captured(b)) => {
+                assert!(Arc::ptr_eq(a, b))
+            }
+            _ => panic!("identical selected storage snapshot required"),
+        }
+    }
+}
