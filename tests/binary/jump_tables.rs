@@ -212,6 +212,10 @@ fn opaque_scalar_operations_invalidate_only_their_ir_write_effects() {
         (vec![0x48, 0x0f, 0x44, 0xc3], Some(2)), // CMOVZ RAX,RBX preserves flags.
         (vec![0x48, 0x87, 0xc8], Some(2)), // XCHG RAX,RCX preserves RBX.
         (vec![0x0f, 0x94, 0x06], Some(2)), // SETZ [RSI] writes RAM, not flags.
+        (vec![0xc4, 0x62, 0xb3, 0xf6, 0xc0], Some(2)), // MULX R8,R9,RAX.
+        (vec![0xc4, 0xe2, 0xeb, 0xf7, 0xc1], Some(2)), // SHRX RAX,RCX,RDX.
+        (vec![0xc4, 0xe2, 0xe8, 0xf5, 0xc1], None), // BZHI changes comparison flags.
+        (vec![0xc4, 0xe2, 0xf3, 0xf7, 0xf8], None), // SHRX overwrites the bounded index.
     ] {
         let mut code = Vec::new();
         rip_lea(&mut code, 3);
@@ -228,6 +232,10 @@ fn opaque_scalar_operations_invalidate_only_their_ir_write_effects() {
         vec![0x48, 0x0f, 0xba, 0xeb, 0], // BTS RBX,0 invalidates the table base.
         vec![0x48, 0x0f, 0xba, 0xf3, 0], // BTR RBX,0 invalidates the table base.
         vec![0x48, 0x0f, 0xba, 0xfb, 0], // BTC RBX,0 invalidates the table base.
+        vec![0xc4, 0xe2, 0xbb, 0xf6, 0xd8], // MULX high overwrites RBX.
+        vec![0xc4, 0x62, 0xe3, 0xf6, 0xc0], // MULX low overwrites RBX.
+        vec![0xc4, 0xe2, 0xf3, 0xf7, 0xd8], // SHRX overwrites RBX.
+        vec![0xc4, 0xe2, 0xf0, 0xf5, 0xd8], // BZHI overwrites RBX.
         vec![0xe8, 0, 0, 0, 0],
     ] {
         let mut code = Vec::new();
@@ -264,6 +272,11 @@ fn malformed_opaque_effect_operands_decline_before_lifting() {
         width: Width::U64,
         shift: 255,
     };
+    let full = Register { shift: 0, ..high };
+    let word = Register {
+        width: Width::U32,
+        ..full
+    };
     for operation in [
         Operation::ByteSwap { destination: bad },
         Operation::Pop(bad),
@@ -283,6 +296,38 @@ fn malformed_opaque_effect_operands_decline_before_lifting() {
             destination: bad,
             left: Operand::Immediate(1),
             right: Operand::Immediate(2),
+        },
+        Operation::Mulx {
+            high: full,
+            low: bad,
+            source: Operand::Register(full),
+        },
+        Operation::Mulx {
+            high: full,
+            low: word,
+            source: Operand::Register(full),
+        },
+        Operation::ShiftWithoutFlags {
+            kind: nirvana::x86::Shift::Right,
+            destination: full,
+            source: Operand::Register(word),
+            count: full,
+        },
+        Operation::ShiftWithoutFlags {
+            kind: nirvana::x86::Shift::Left,
+            destination: full,
+            source: Operand::Register(full),
+            count: high,
+        },
+        Operation::ZeroHighBits {
+            destination: full,
+            source: Operand::Immediate(1),
+            index: full,
+        },
+        Operation::ZeroHighBits {
+            destination: full,
+            source: Operand::Register(full),
+            index: word,
         },
     ] {
         let mut code = vec![DecodedInstruction {

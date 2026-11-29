@@ -30,6 +30,8 @@ mod object_refs;
 mod reference_decode;
 #[path = "binary/x86.rs"]
 mod x86;
+#[path = "binary/x86_bmi2.rs"]
+mod x86_bmi2;
 #[path = "binary/x86_bswap.rs"]
 mod x86_bswap;
 #[path = "binary/x86_bt.rs"]

@@ -4,6 +4,8 @@ use std::fmt;
 use crate::control_flow::cfg::{Flow, Instruction};
 use crate::model::ir::Width;
 
+mod vex;
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Register {
     pub index: u8,
@@ -108,6 +110,18 @@ pub enum Operation {
         destination: Operand,
         count: Operand,
     },
+    /// BMI2 non-destructive shifts preserve all arithmetic flags.
+    ShiftWithoutFlags {
+        kind: Shift,
+        destination: Register,
+        source: Operand,
+        count: Register,
+    },
+    ZeroHighBits {
+        destination: Register,
+        source: Operand,
+        index: Register,
+    },
     DoubleShift {
         left: bool,
         destination: Operand,
@@ -147,6 +161,12 @@ pub enum Operation {
     },
     /// Unsigned implicit-accumulator multiply, F6/F7 /4.
     Mul {
+        source: Operand,
+    },
+    /// Unsigned RDX/EDX product; high wins coincident destinations.
+    Mulx {
+        high: Register,
+        low: Register,
         source: Operand,
     },
     /// Signed implicit-accumulator full product, F6/F7 /5.
@@ -419,6 +439,9 @@ impl Decoder<'_> {
                 _ => break byte,
             }
         };
+        if opcode == 0xc4 {
+            return self.vex_gpr();
+        }
         if repeat {
             if opcode == 0x90 {
                 return Ok(Operation::Nop);

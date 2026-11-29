@@ -401,6 +401,8 @@ fn transfer(state: &mut State, node: &Node, produced: Option<usize>, values: &Va
         Operation::Extend { destination, .. }
         | Operation::PopulationCount { destination, .. }
         | Operation::ZeroCount { destination, .. }
+        | Operation::ShiftWithoutFlags { destination, .. }
+        | Operation::ZeroHighBits { destination, .. }
         | Operation::ByteSwap { destination }
         | Operation::Imul { destination, .. }
         | Operation::Pop(destination)
@@ -427,6 +429,10 @@ fn transfer(state: &mut State, node: &Node, produced: Option<usize>, values: &Va
         Operation::Mul { .. } | Operation::SignedMul { .. } => {
             state[x86::RAX] = None;
             state[x86::RDX] = None;
+        }
+        Operation::Mulx { high, low, .. } => {
+            state[usize::from(high.index)] = None;
+            state[usize::from(low.index)] = None;
         }
         Operation::Push(_) => state[x86::RSP] = None,
         Operation::Leave => {

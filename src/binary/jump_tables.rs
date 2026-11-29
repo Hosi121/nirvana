@@ -731,6 +731,39 @@ fn discover_path(
             | Operation::Rotate {
                 destination, count, ..
             } => operand(destination) && operand(count),
+            Operation::ShiftWithoutFlags {
+                destination,
+                source,
+                count,
+                ..
+            } => {
+                matches!(destination.width, Width::U32 | Width::U64)
+                    && count.width == destination.width
+                    && source.width() == Some(destination.width)
+                    && register(destination)
+                    && register(count)
+                    && operand(source)
+            }
+            Operation::ZeroHighBits {
+                destination,
+                source,
+                index,
+            } => {
+                matches!(destination.width, Width::U32 | Width::U64)
+                    && index.width == destination.width
+                    && source.width() == Some(destination.width)
+                    && register(destination)
+                    && register(index)
+                    && operand(source)
+            }
+            Operation::Mulx { high, low, source } => {
+                matches!(high.width, Width::U32 | Width::U64)
+                    && low.width == high.width
+                    && source.width() == Some(high.width)
+                    && register(high)
+                    && register(low)
+                    && operand(source)
+            }
             Operation::Unary { destination, .. } => operand(destination),
             Operation::ByteSwap { destination } | Operation::Pop(destination) => {
                 register(destination)

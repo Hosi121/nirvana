@@ -229,6 +229,36 @@ fn partial_register_writes_and_address_truncation_decline() {
 }
 
 #[test]
+fn bmi2_writes_drop_only_their_literal_argument_facts() {
+    for operation in [
+        "mulx %rdx,%rcx,%rdi",
+        "mulx %rdx,%rdi,%rcx",
+        "shlx %rcx,%rdi,%rdi",
+        "shrx %rcx,%rdi,%rdi",
+        "sarx %rcx,%rdi,%rdi",
+        "bzhi %rcx,%rdi,%rdi",
+    ] {
+        let report = analyze(&format!(
+            "lea .Lone(%rip),%rdi\n{operation}\ncall puts@PLT\nret"
+        ));
+        assert_eq!(report.calls.len(), 1);
+        assert!(hint(&report, 0).is_none(), "{operation}");
+    }
+    for operation in [
+        "mulx %rdx,%r9,%r8",
+        "shlx %rcx,%r8,%r8",
+        "shrx %rcx,%r8,%r8",
+        "sarx %rcx,%r8,%r8",
+        "bzhi %rcx,%r8,%r8",
+    ] {
+        let report = analyze(&format!(
+            "lea .Lone(%rip),%rdi\n{operation}\ncall puts@PLT\nret"
+        ));
+        assert_eq!(hint(&report, 0).as_deref(), Some("puts(\"first\")"));
+    }
+}
+
+#[test]
 fn loading_data_is_distinct_from_taking_its_address() {
     let report = analyze("mov .Lone(%rip),%rdi\ncall puts@PLT\nret");
     assert!(hint(&report, 0).is_none());

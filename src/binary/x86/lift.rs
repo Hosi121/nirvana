@@ -11,6 +11,8 @@ use crate::model::ir::{
     Width,
 };
 
+mod bmi2;
+
 const A: usize = 21;
 const V: usize = 22;
 const C: usize = 23;
@@ -177,6 +179,7 @@ fn flag_effect(operation: Operation) -> (u8, u8, u8) {
         Operation::BitTest { .. } => (0, F_CF, F_OF | F_SF | F_PF),
         Operation::PopulationCount { .. } => (0, ALL, 0),
         Operation::ZeroCount { .. } => (0, F_CF | F_ZF, F_OF | F_SF | F_PF),
+        Operation::ZeroHighBits { .. } => (0, F_CF | F_ZF | F_SF | F_OF, F_PF),
         Operation::Rotate {
             destination, count, ..
         } => {
@@ -862,6 +865,18 @@ impl Lifter {
                 source,
             } => self.movbe(destination, source),
             Operation::BitTest { kind, base, index } => self.bit_test(kind, base, index),
+            Operation::Mulx { high, low, source } => self.mulx(high, low, source),
+            Operation::ShiftWithoutFlags {
+                kind,
+                destination,
+                source,
+                count,
+            } => self.shift_without_flags(kind, destination, source, count),
+            Operation::ZeroHighBits {
+                destination,
+                source,
+                index,
+            } => self.zero_high_bits(destination, source, index),
             Operation::PopulationCount {
                 destination,
                 source,
