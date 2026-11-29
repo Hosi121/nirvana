@@ -1,0 +1,491 @@
+{
+  "schema": "nirvana-record-algorithms-m0-v1",
+  "milestones": [
+    "M0",
+    "M5"
+  ],
+  "goal": "Measure real pointer-linked records and embedded queue arrays through the ordinary machine-to-C pipeline.",
+  "corpus": "tools/corpora/record-algorithms-v1.json",
+  "corpus_sha256": "66e097ecc9e5b2dbb842e39dd5e100fc20ded69ec2271f9a5b0d963858b1c468",
+  "inputs": {
+    "path": "tools/corpora/record-algorithms-v1.inputs.txt",
+    "sha256": "2bdcab9a9c7b5adefd4f26078a1de5e4f6f76d6101cb8ffc3da5b0f52fcb7b05",
+    "vectors": 139,
+    "families": {
+      "linked-terminal-self-chain-cycle": 32,
+      "linked-clamped-start": 8,
+      "queue-full-empty-peek-wrap": 24,
+      "bst-found-left-right-missing": 58,
+      "seeded-full-word": 17
+    },
+    "random_seed": "0x4e495256414e4132",
+    "guest_steps": 16384
+  },
+  "binary": {
+    "version": "nirvana 0.1.0 git=926b437e0c114bcfed5942accdce3a6346876cc2 source_dirty=false",
+    "sha256": "1056b0290eb36947ed7b4d80198a7527f46582777ad87aac892ce6ddea671e86"
+  },
+  "profile": "nirvana-fixture-state4-checked-v1",
+  "contract": "Native return and four output state words; original IR and checked generated C additionally compare complete guest RAM and first fault. Original machine-prefix comparisons keep their PC, trace and instruction-budget contract.",
+  "result": {
+    "input_profiles": 12,
+    "emissions": 24,
+    "generated": 24,
+    "new_unique_source_compiler_profiles": 10,
+    "overlapping_profiles": [
+      "bst-lookup-gcc-O0",
+      "bst-lookup-gcc-O2"
+    ],
+    "previous_input_union": 114,
+    "new_input_union": 124,
+    "native_ir_c": {
+      "native": 3336,
+      "generated_O0": 10008,
+      "generated_O2": 10008,
+      "stage_comparisons": 394288
+    },
+    "architecture": {
+      "inconclusive": 20,
+      "passed": 4
+    },
+    "selected_loop_kinds": {},
+    "default_vs_selected": [
+      {
+        "id": "linked-list-gcc-O0",
+        "object_sha256": "a11a29af090e2643bd13116991deef871532464441cf968bf5785784dfc897f2",
+        "same_c": true,
+        "default": {
+          "distance": {
+            "status": "exact",
+            "lower_bound": 0,
+            "upper_bound": 0
+          },
+          "expression_nodes": 1066,
+          "condition_expression_nodes": 20,
+          "locals": 19,
+          "gotos": 0
+        },
+        "selected": {
+          "distance": {
+            "status": "exact",
+            "lower_bound": 0,
+            "upper_bound": 0
+          },
+          "expression_nodes": 1066,
+          "condition_expression_nodes": 20,
+          "locals": 19,
+          "gotos": 0
+        }
+      },
+      {
+        "id": "ring-queue-gcc-O0",
+        "object_sha256": "0d5893b04401f6948805d621030302df1ac98a230443891dae0b9b3b4a500c37",
+        "same_c": true,
+        "default": {
+          "distance": {
+            "status": "exact",
+            "lower_bound": 0,
+            "upper_bound": 0
+          },
+          "expression_nodes": 1025,
+          "condition_expression_nodes": 22,
+          "locals": 15,
+          "gotos": 0
+        },
+        "selected": {
+          "distance": {
+            "status": "exact",
+            "lower_bound": 0,
+            "upper_bound": 0
+          },
+          "expression_nodes": 1025,
+          "condition_expression_nodes": 22,
+          "locals": 15,
+          "gotos": 0
+        }
+      },
+      {
+        "id": "bst-lookup-gcc-O0",
+        "object_sha256": "3e9af6d40a73c896aed794ea79b283dda12353b70d2a275f47ae1e2beed9474d",
+        "same_c": true,
+        "default": {
+          "distance": {
+            "status": "exact",
+            "lower_bound": 0,
+            "upper_bound": 0
+          },
+          "expression_nodes": 996,
+          "condition_expression_nodes": 32,
+          "locals": 15,
+          "gotos": 0
+        },
+        "selected": {
+          "distance": {
+            "status": "exact",
+            "lower_bound": 0,
+            "upper_bound": 0
+          },
+          "expression_nodes": 996,
+          "condition_expression_nodes": 32,
+          "locals": 15,
+          "gotos": 0
+        }
+      },
+      {
+        "id": "linked-list-gcc-O2",
+        "object_sha256": "62f32131c2635a36928751bc9d88a5e2cfedebc73c97db0b78c255390949a3a4",
+        "same_c": true,
+        "default": {
+          "distance": {
+            "status": "exact",
+            "lower_bound": 10,
+            "upper_bound": 10
+          },
+          "expression_nodes": 430,
+          "condition_expression_nodes": 16,
+          "locals": 17,
+          "gotos": 0
+        },
+        "selected": {
+          "distance": {
+            "status": "exact",
+            "lower_bound": 10,
+            "upper_bound": 10
+          },
+          "expression_nodes": 430,
+          "condition_expression_nodes": 16,
+          "locals": 17,
+          "gotos": 0
+        }
+      },
+      {
+        "id": "ring-queue-gcc-O2",
+        "object_sha256": "9b266cf0e7485e8e487b99c4c555d407310143b4241914edeb3ec21c1fe51562",
+        "same_c": true,
+        "default": {
+          "distance": {
+            "status": "exact",
+            "lower_bound": 8,
+            "upper_bound": 8
+          },
+          "expression_nodes": 412,
+          "condition_expression_nodes": 24,
+          "locals": 12,
+          "gotos": 7
+        },
+        "selected": {
+          "distance": {
+            "status": "exact",
+            "lower_bound": 8,
+            "upper_bound": 8
+          },
+          "expression_nodes": 412,
+          "condition_expression_nodes": 24,
+          "locals": 12,
+          "gotos": 7
+        }
+      },
+      {
+        "id": "bst-lookup-gcc-O2",
+        "object_sha256": "f5e38303420b81f55c665cf3f55a0fb53ffef94358fdcb4dd883a9c737ef3bc0",
+        "same_c": true,
+        "default": {
+          "distance": {
+            "status": "exact",
+            "lower_bound": 23,
+            "upper_bound": 23
+          },
+          "expression_nodes": 556,
+          "condition_expression_nodes": 10,
+          "locals": 12,
+          "gotos": 0
+        },
+        "selected": {
+          "distance": {
+            "status": "exact",
+            "lower_bound": 23,
+            "upper_bound": 23
+          },
+          "expression_nodes": 556,
+          "condition_expression_nodes": 10,
+          "locals": 12,
+          "gotos": 0
+        }
+      },
+      {
+        "id": "linked-list-clang18-O0",
+        "object_sha256": "b5ebda4f4adad89b5a01d9b636f387de83354bbbf779a49f126da2dcc9aef218",
+        "same_c": true,
+        "default": {
+          "distance": {
+            "status": "exact",
+            "lower_bound": 2,
+            "upper_bound": 2
+          },
+          "expression_nodes": 1121,
+          "condition_expression_nodes": 24,
+          "locals": 19,
+          "gotos": 0
+        },
+        "selected": {
+          "distance": {
+            "status": "exact",
+            "lower_bound": 2,
+            "upper_bound": 2
+          },
+          "expression_nodes": 1121,
+          "condition_expression_nodes": 24,
+          "locals": 19,
+          "gotos": 0
+        }
+      },
+      {
+        "id": "ring-queue-clang18-O0",
+        "object_sha256": "00caced7e2de21e1d2076309dc02807fc181c27d52273130dfecede2d2c40f1d",
+        "same_c": true,
+        "default": {
+          "distance": {
+            "status": "exact",
+            "lower_bound": 0,
+            "upper_bound": 0
+          },
+          "expression_nodes": 1047,
+          "condition_expression_nodes": 22,
+          "locals": 16,
+          "gotos": 0
+        },
+        "selected": {
+          "distance": {
+            "status": "exact",
+            "lower_bound": 0,
+            "upper_bound": 0
+          },
+          "expression_nodes": 1047,
+          "condition_expression_nodes": 22,
+          "locals": 16,
+          "gotos": 0
+        }
+      },
+      {
+        "id": "bst-lookup-clang18-O0",
+        "object_sha256": "11553a137f725859c6c0413ef6d68582470e4b10de38e443576e59f57325359a",
+        "same_c": true,
+        "default": {
+          "distance": {
+            "status": "exact",
+            "lower_bound": 2,
+            "upper_bound": 2
+          },
+          "expression_nodes": 1198,
+          "condition_expression_nodes": 31,
+          "locals": 21,
+          "gotos": 0
+        },
+        "selected": {
+          "distance": {
+            "status": "exact",
+            "lower_bound": 2,
+            "upper_bound": 2
+          },
+          "expression_nodes": 1198,
+          "condition_expression_nodes": 31,
+          "locals": 21,
+          "gotos": 0
+        }
+      },
+      {
+        "id": "linked-list-clang18-O2",
+        "object_sha256": "d17a91360d3512598d08c444d87904baa0027d55eb7e81668d9a3a35f5bc33e8",
+        "same_c": true,
+        "default": {
+          "distance": {
+            "status": "upper_bound",
+            "lower_bound": 36,
+            "upper_bound": 49
+          },
+          "expression_nodes": 845,
+          "condition_expression_nodes": 53,
+          "locals": 13,
+          "gotos": 0
+        },
+        "selected": {
+          "distance": {
+            "status": "upper_bound",
+            "lower_bound": 36,
+            "upper_bound": 49
+          },
+          "expression_nodes": 845,
+          "condition_expression_nodes": 53,
+          "locals": 13,
+          "gotos": 0
+        }
+      },
+      {
+        "id": "ring-queue-clang18-O2",
+        "object_sha256": "8f12c6c7f0fbd49b071c4ea877b8a29b3b408d6d381b52decbd059aea8d13e4c",
+        "same_c": true,
+        "default": {
+          "distance": {
+            "status": "exact",
+            "lower_bound": 16,
+            "upper_bound": 16
+          },
+          "expression_nodes": 566,
+          "condition_expression_nodes": 34,
+          "locals": 15,
+          "gotos": 16
+        },
+        "selected": {
+          "distance": {
+            "status": "exact",
+            "lower_bound": 16,
+            "upper_bound": 16
+          },
+          "expression_nodes": 566,
+          "condition_expression_nodes": 34,
+          "locals": 15,
+          "gotos": 16
+        }
+      },
+      {
+        "id": "bst-lookup-clang18-O2",
+        "object_sha256": "cb4f4888fefce45b8ee63a1e4994f149d75f9fe98c3f3b159670351022108da2",
+        "same_c": true,
+        "default": {
+          "distance": {
+            "status": "upper_bound",
+            "lower_bound": 12,
+            "upper_bound": 39
+          },
+          "expression_nodes": 955,
+          "condition_expression_nodes": 34,
+          "locals": 12,
+          "gotos": 15
+        },
+        "selected": {
+          "distance": {
+            "status": "upper_bound",
+            "lower_bound": 12,
+            "upper_bound": 39
+          },
+          "expression_nodes": 955,
+          "condition_expression_nodes": 34,
+          "locals": 12,
+          "gotos": 15
+        }
+      }
+    ]
+  },
+  "input_coverage_preflight": {
+    "scope": "Source-level input-coverage preflight under separately instrumented GCC O0. This does not count as binary-to-C semantic validation.",
+    "input_count": 139,
+    "input_sha256": "2bdcab9a9c7b5adefd4f26078a1de5e4f6f76d6101cb8ffc3da5b0f52fcb7b05",
+    "compiler": "cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+    "gcov": "gcov (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+    "cases": [
+      {
+        "id": "linked-list",
+        "source_sha256": "e005e1b51a767d263a3b221682c056b7ef06fb0704e33f5b35ba91ad9f17fccc",
+        "flags": [
+          "-std=c11",
+          "-Wall",
+          "-Wextra",
+          "-Werror",
+          "-pedantic",
+          "-O0",
+          "-fno-stack-protector",
+          "--coverage"
+        ],
+        "lines": 24,
+        "executed_lines": 24,
+        "branches": 12,
+        "taken_branches": 12,
+        "uncovered_branch_lines": [],
+        "native_output_sha256": "1c2acd011d981e712a8cd8590be50f60b6a9ca840b09c799ac02bf38eec15c5c"
+      },
+      {
+        "id": "ring-queue",
+        "source_sha256": "c35993e9a53e541d0963c5392ba82c520dc2b24d7122866963c68e82110eee7b",
+        "flags": [
+          "-std=c11",
+          "-Wall",
+          "-Wextra",
+          "-Werror",
+          "-pedantic",
+          "-O0",
+          "-fno-stack-protector",
+          "--coverage"
+        ],
+        "lines": 29,
+        "executed_lines": 29,
+        "branches": 14,
+        "taken_branches": 14,
+        "uncovered_branch_lines": [],
+        "native_output_sha256": "bcefc88aedfcdf2c4441ceabe2bb9e8b3f2e2040cbc1c56403227debba90e738"
+      },
+      {
+        "id": "bst-lookup",
+        "source_sha256": "3b5cbf52696c1f6671516ba79194ab6541d027a0f9874a0868a1dbaa391379a0",
+        "flags": [
+          "-std=c11",
+          "-Wall",
+          "-Wextra",
+          "-Werror",
+          "-pedantic",
+          "-O0",
+          "-fno-stack-protector",
+          "--coverage"
+        ],
+        "lines": 23,
+        "executed_lines": 23,
+        "branches": 20,
+        "taken_branches": 19,
+        "uncovered_branch_lines": [
+          17
+        ],
+        "native_output_sha256": "2f039018e20cad7686b4e5a1918c2439cf3ce4cd86cb07088f504805f85b6f69"
+      }
+    ]
+  },
+  "reports": [
+    {
+      "group": "gcc-O0-default",
+      "report_sha256": "1d2a8e4a9f7423a594bff4d3e01b6ee0f5f75df5b287cfdcc0f2e11dcc109ca6"
+    },
+    {
+      "group": "gcc-O0-selected",
+      "report_sha256": "dc82b4beae071039c544a2ad233dc2f0eb2b7a2e54e302f16bb9b6e486ff8aa4"
+    },
+    {
+      "group": "gcc-O2-default",
+      "report_sha256": "1983826ddf76f0fde631ae8f93066fa3fa3d7efc23cf730384dcdc57e42a24b7"
+    },
+    {
+      "group": "gcc-O2-selected",
+      "report_sha256": "2c5b1c9e9f01aa0e2e7200d1f9b933fc5dd7bd0decbcbf9008cfe278ab0b111d"
+    },
+    {
+      "group": "clang18-O0-default",
+      "report_sha256": "861648b823289bd96d06191a51e71f97364d14e88b58a1748b09182907013e53"
+    },
+    {
+      "group": "clang18-O0-selected",
+      "report_sha256": "22e70dd82c039f8cb392e2336464d566cbe2381b0554cd48140014ebc3700c75"
+    },
+    {
+      "group": "clang18-O2-default",
+      "report_sha256": "2b39a9878ec511e2c92ab988f8a43ba8def6c0de88890c3bf04e94bc29b4c0fa"
+    },
+    {
+      "group": "clang18-O2-selected",
+      "report_sha256": "254e9474d1e7c802af736d7d9433763cc0e22018b293240376ef625c5c210930"
+    }
+  ],
+  "limits": "This development-only corpus extends evaluated input coverage. Generation and concrete execution success are distinct from universal equivalence or original record/variable identity recovery. Stage-budget inconclusiveness is retained.",
+  "local_evidence": {
+    "path": "target/checkpoints/record-algorithms-v1",
+    "cold_archives": 8,
+    "manifest_sha256": "f3485c1926e7a63a38d3401e7611e540de1102f5eb144abbea2d5ccb0ab2aaee",
+    "retention": "Each completed group is retained in a per-file SHA-256-verified archive; generated development C is available in review."
+  }
+}
