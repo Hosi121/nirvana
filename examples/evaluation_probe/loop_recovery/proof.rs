@@ -8,7 +8,9 @@ use std::path::Path;
 pub(super) struct Details<'a> {
     pub kind: &'static str,
     pub model: &'static str,
-    pub lanes: usize,
+    pub lanes: Option<usize>,
+    pub completion: &'static str,
+    pub region: String,
     pub group: usize,
     pub method: &'static str,
     pub checked: usize,
@@ -64,13 +66,62 @@ pub(super) fn write<'a>(recovery: &'a Recovery, out: &Path) -> std::io::Result<D
             Ok(Details {
                 kind: "load_update_store",
                 model: rolled_loop::MODEL_ID,
-                lanes: verified.proposal().lane_group().kernels.len(),
+                lanes: Some(verified.proposal().lane_group().kernels.len()),
+                completion: "unsat",
+                region: "null".into(),
                 group: recovery.group(),
                 method,
                 checked,
                 entry: super::entry_invariants_json(recovery, out)?,
                 context_model: rolled_loop::CONTEXT_MODEL_ID,
                 context: recovery.contextual().evidence(),
+            })
+        }
+        Recovery::Latches(recovery) => {
+            let v = recovery.verified();
+            std::fs::write(
+                out.join("loop-dense-candidate.ir.txt"),
+                super::program_text(v.program()),
+            )?;
+            std::fs::write(
+                out.join("loop-region-source.ir.txt"),
+                super::program_text(v.proposal().before().program()),
+            )?;
+            std::fs::write(
+                out.join("loop-region-candidate.ir.txt"),
+                super::program_text(v.proposal().after().program()),
+            )?;
+            std::fs::write(out.join("loop-comparison.smt2"), v.query().smt2())?;
+            for (n, o) in v.proof().problem().obligations().iter().enumerate() {
+                std::fs::write(out.join(format!("loop-cut-{n}.smt2")), o.query().smt2())?;
+            }
+            let m = recovery.matched();
+            let region = format!(
+                "{{\"model\":\"{}\",\"paths\":2,\"cuts\":{},\"registers\":{},\"instructions_before\":{},\"instructions_after\":{},\"header\":{},\"canonical\":{},\"other\":{},\"join\":{},\"counter\":{},\"delta\":{},\"source_ir\":\"loop-region-source.ir.txt\",\"program_ir\":\"loop-region-candidate.ir.txt\"}}",
+                nirvana::transform::region_rewrite::MODEL_ID,
+                v.proof().problem().cuts().len(),
+                v.proposal().before().program().register_count(),
+                v.proposal().before().program().instructions().len(),
+                v.proposal().after().program().instructions().len(),
+                m.header,
+                m.canonical,
+                m.other,
+                m.join,
+                m.counter.0,
+                m.delta,
+            );
+            Ok(Details {
+                kind: "loop_latches",
+                model: nirvana::transform::loop_latches::MODEL_ID,
+                lanes: None,
+                completion: "acyclic",
+                region,
+                group: 0,
+                method: "cut_composition",
+                checked: v.proof().checked(),
+                entry: "null".into(),
+                context_model: nirvana::transform::region_rewrite::CONTEXT_MODEL_ID,
+                context: v.frame(),
             })
         }
         Recovery::Guarded(recovery) => {
@@ -90,7 +141,9 @@ pub(super) fn write<'a>(recovery: &'a Recovery, out: &Path) -> std::io::Result<D
             Ok(Details {
                 kind: "guarded_regions",
                 model: guarded_regions::MODEL_ID,
-                lanes: v.proposal().entries().len(),
+                lanes: Some(v.proposal().entries().len()),
+                completion: "unsat",
+                region: "null".into(),
                 group: 0,
                 method: "cut_composition",
                 checked: v.proof().checked(),

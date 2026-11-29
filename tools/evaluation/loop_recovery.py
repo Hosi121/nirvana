@@ -103,15 +103,40 @@ def entry_artifacts(value, attempt):
     return list(files.values())
 
 
+def dag_region(candidate):
+    value = candidate['region']
+    require(isinstance(value, dict) and set(value) == {
+        'model', 'paths', 'cuts', 'registers', 'instructions_before', 'instructions_after',
+        'header', 'canonical', 'other', 'join', 'counter', 'delta', 'source_ir', 'program_ir'
+    }, 'DAG region fields')
+    require(value['model'] == 'source-bound-dag-replacement-v1'
+            and type(value['paths']) is int and value['paths'] == 2
+            and type(value['cuts']) is int and 1 <= value['cuts'] <= 16
+            and candidate['checked'] == value['cuts'] and candidate['proof_method'] == 'cut_composition',
+            'DAG cut proof')
+    require(type(value['registers']) is int and 1 < value['registers'] <= 128
+            and all(type(value[k]) is int and 1 <= value[k] <= 128
+                    for k in ['instructions_before', 'instructions_after'])
+            and value['instructions_before'] >= candidate['original_region_instructions']
+            and value['instructions_after'] >= candidate['candidate_region_instructions'], 'DAG bounds')
+    require(all(unsigned(value[k]) for k in ['header', 'canonical', 'other', 'join', 'counter', 'delta'])
+            and value['canonical'] != value['other'] and value['header'] != value['join']
+            and value['counter'] < value['registers'] - 1 and value['delta'] != 0, 'DAG source binding')
+    files = {'source_ir': 'loop-region-source.ir.txt', 'program_ir': 'loop-region-candidate.ir.txt'}
+    require(all(value[k] == path for k, path in files.items()), 'DAG artifact names')
+    return list(files.values())
+
+
 def validate(value, directory, requested, step_limit, parameters, original_registers,
              *, retained=False, profile=state_profiles.SCALAR):
-    v3 = isinstance(value, dict) and value.get('schema') == 'nirvana-loop-recovery-evaluation-v3'
+    v4 = isinstance(value, dict) and value.get('schema') == 'nirvana-loop-recovery-evaluation-v4'
+    v3 = v4 or isinstance(value, dict) and value.get('schema') == 'nirvana-loop-recovery-evaluation-v3'
     v2 = v3 or isinstance(value, dict) and value.get('schema') == 'nirvana-loop-recovery-evaluation-v2'
     require(isinstance(value, dict) and set(value) == {
         'schema', 'model', 'contract', 'selected', 'retention', 'attempt_seconds', 'baseline', 'candidate', 'endpoint'
     } | ({'entry_attempt'} if v2 else set()) | ({'status'} if retained else set()), 'record fields')
     result = copy.deepcopy(value)
-    require(value['schema'] in ['nirvana-loop-recovery-evaluation-v1', 'nirvana-loop-recovery-evaluation-v2', 'nirvana-loop-recovery-evaluation-v3'] and value['model'] == MODEL
+    require(value['schema'] in ['nirvana-loop-recovery-evaluation-v1', 'nirvana-loop-recovery-evaluation-v2', 'nirvana-loop-recovery-evaluation-v3', 'nirvana-loop-recovery-evaluation-v4'] and value['model'] == MODEL
             and value['contract'] == CONTRACT and type(value['selected']) is bool, 'model or selection')
     require(type(value['attempt_seconds']) in [int, float] and math.isfinite(value['attempt_seconds'])
             and value['attempt_seconds'] >= 0, 'attempt time')
@@ -154,28 +179,37 @@ def validate(value, directory, requested, step_limit, parameters, original_regis
         require(isinstance(candidate, dict) and set(candidate) == fields
                 | ({'entry_invariants'} if v2 else set())
                 | ({'kind', 'proposal_model', 'lanes', 'dense_source_ir', 'dense_candidate_ir'} if v3 else set())
+                | ({'region'} if v4 else set())
                 | ({'artifact_sha256'} if retained else set()),
                 'candidate fields')
         guarded = v3 and candidate['kind'] == 'guarded_regions'
+        latches = v4 and candidate['kind'] == 'loop_latches'
         if v3:
-            require(type(candidate['kind']) is str and candidate['kind'] in ['load_update_store', 'guarded_regions'],
+            require(type(candidate['kind']) is str and candidate['kind'] in ['load_update_store', 'guarded_regions'] + (['loop_latches'] if v4 else []),
                     'proposal kind')
-            require(candidate['proposal_model'] == ('source-bound-guarded-region-roll-v1' if guarded
-                    else 'source-bound-rolled-loop-proposal-v1') and type(candidate['lanes']) is int
-                    and (4 if guarded else 2) <= candidate['lanes'] <= 8, 'proposal model or lanes')
+            if latches:
+                require(candidate['proposal_model'] == 'source-bound-loop-latch-sharing-v1'
+                        and candidate['lanes'] is None and value['entry_attempt'] is None
+                        and candidate['entry_invariants'] is None, 'latch proof interface')
+            else:
+                require(candidate['proposal_model'] == ('source-bound-guarded-region-roll-v1' if guarded
+                        else 'source-bound-rolled-loop-proposal-v1') and type(candidate['lanes']) is int
+                        and (4 if guarded else 2) <= candidate['lanes'] <= 8, 'proposal model or lanes')
             if guarded:
                 require(candidate['proof_method'] == 'cut_composition'
                         and candidate['checked'] == 2 * (candidate['lanes'] + 1)
                         and value['entry_attempt'] is None and candidate['entry_invariants'] is None,
                         'guarded proof interface')
+        if v4:
+            require(latches or candidate['region'] is None, 'unused region interface')
         counts = fields - {'parameters', 'structured', 'completion', 'proof_method', 'context_model',
                           'source_ir', 'program_ir', 'baseline_c', 'candidate_c', 'states'}
         require(all(type(candidate[k]) is int and 0 <= candidate[k] <= 1_000_000 for k in counts)
                 and 0 < candidate['source_registers'] <= candidate['program_registers']
                 and type(candidate['structured']) is bool
-                and candidate['completion'] == 'unsat' and candidate['checked'] > 0
+                and candidate['completion'] == ('acyclic' if latches else 'unsat') and candidate['checked'] > 0
                 and candidate['proof_method'] in ['cut_composition', 'exhaustive_partitions']
-                and candidate['context_model'] == ('checked-region-function-context-v1' if guarded
+                and candidate['context_model'] == ('checked-region-function-context-v1' if guarded or latches
                      else 'checked-rolled-function-context-v1'), 'candidate proof boundary')
         require(candidate['parameters'] == parameters and all(type(n) is int for n in parameters)
                 and len(parameters) == len(set(parameters)), 'original parameter binding')
@@ -184,8 +218,12 @@ def validate(value, directory, requested, step_limit, parameters, original_regis
         if v3:
             files.update(dense_source_ir='loop-dense-source.ir.txt', dense_candidate_ir='loop-dense-candidate.ir.txt')
         require(all(candidate[k] == name for k, name in files.items()), 'artifact names')
-        names = list(files.values()) + ['loop-completion.smt2', 'loop-comparison.smt2']
-        if v2 and not guarded:
+        names = list(files.values()) + ['loop-comparison.smt2']
+        if latches:
+            names += dag_region(candidate)
+        else:
+            names += ['loop-completion.smt2']
+        if v2 and not guarded and not latches:
             require(value['entry_attempt'] is not None, 'missing entry attempt')
             names += entry_artifacts(candidate['entry_invariants'], value['entry_attempt'])
         if candidate['proof_method'] == 'cut_composition':
@@ -281,7 +319,7 @@ def summary(rows):
 def entry_summary(rows):
     def status(row):
         record = row.get('loop_recovery', {})
-        if record.get('schema') in ['nirvana-loop-recovery-evaluation-v2', 'nirvana-loop-recovery-evaluation-v3']:
+        if record.get('schema') in ['nirvana-loop-recovery-evaluation-v2', 'nirvana-loop-recovery-evaluation-v3', 'nirvana-loop-recovery-evaluation-v4']:
             return (record.get('entry_attempt') or {}).get('status', 'not_attempted')
         return 'legacy_unrecorded' if record.get('schema') else 'not_run'
     return dict(Counter(status(row) for row in rows))

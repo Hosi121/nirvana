@@ -127,6 +127,8 @@ impl<'a> Stage<'a> {
                 kind,
                 model,
                 lanes,
+                completion,
+                region,
                 group,
                 method,
                 checked,
@@ -134,9 +136,10 @@ impl<'a> Stage<'a> {
                 context_model,
                 context,
             } = details;
+            let lanes = lanes.map_or("null".into(), |n| n.to_string());
             let parameters: Vec<_> = recovery.parameters().iter().map(|r| r.0).collect();
             format!(
-                "{{\"kind\":\"{kind}\",\"proposal_model\":\"{model}\",\"lanes\":{lanes},\"dense_source_ir\":\"loop-dense-source.ir.txt\",\"dense_candidate_ir\":\"loop-dense-candidate.ir.txt\",\"entry_invariants\":{entry},\"source_registers\":{},\"program_registers\":{},\"parameters\":{parameters:?},\"group\":{},\"structured\":{},\"locals\":{},\"completion\":\"unsat\",\"proof_method\":\"{method}\",\"checked\":{checked},\"context_model\":\"{}\",\"outside_instructions\":{},\"original_region_instructions\":{},\"candidate_region_instructions\":{},\"future_reads_checked\":{},\"source_ir\":\"loop-source.ir.txt\",\"program_ir\":\"loop-recovered.ir.txt\",\"baseline_c\":\"loop-baseline.c\",\"candidate_c\":\"loop-candidate.c\",\"states\":\"loop-endpoints.jsonl\"}}",
+                "{{\"kind\":\"{kind}\",\"proposal_model\":\"{model}\",\"lanes\":{lanes},\"dense_source_ir\":\"loop-dense-source.ir.txt\",\"dense_candidate_ir\":\"loop-dense-candidate.ir.txt\",\"entry_invariants\":{entry},\"source_registers\":{},\"program_registers\":{},\"parameters\":{parameters:?},\"group\":{},\"structured\":{},\"locals\":{},\"completion\":\"{completion}\",\"region\":{region},\"proof_method\":\"{method}\",\"checked\":{checked},\"context_model\":\"{}\",\"outside_instructions\":{},\"original_region_instructions\":{},\"candidate_region_instructions\":{},\"future_reads_checked\":{},\"source_ir\":\"loop-source.ir.txt\",\"program_ir\":\"loop-recovered.ir.txt\",\"baseline_c\":\"loop-baseline.c\",\"candidate_c\":\"loop-candidate.c\",\"states\":\"loop-endpoints.jsonl\"}}",
                 recovery.source().register_count(),
                 recovery.program().register_count(),
                 group,
@@ -159,7 +162,7 @@ impl<'a> Stage<'a> {
         };
         let attempt = entry_attempt_json(emission);
         Ok(format!(
-            "{{\"schema\":\"nirvana-loop-recovery-evaluation-v3\",\"model\":\"{}\",\"contract\":\"return-all-ram-first-fault-v1\",\"selected\":{},\"retention\":{retained},\"attempt_seconds\":{},\"entry_attempt\":{attempt},\"baseline\":{{\"structured\":{},\"locals\":{}}},\"candidate\":{candidate},\"endpoint\":{{\"status\":\"{}\",\"cases\":{},\"observations\":{},\"step_limit\":{},\"private_initializers\":[0,{}],\"comparisons\":[\"display_zero\",\"recovered_zero\",\"display_ones\",\"recovered_ones\"],\"witness\":{witness}}}}}",
+            "{{\"schema\":\"nirvana-loop-recovery-evaluation-v4\",\"model\":\"{}\",\"contract\":\"return-all-ram-first-fault-v1\",\"selected\":{},\"retention\":{retained},\"attempt_seconds\":{},\"entry_attempt\":{attempt},\"baseline\":{{\"structured\":{},\"locals\":{}}},\"candidate\":{candidate},\"endpoint\":{{\"status\":\"{}\",\"cases\":{},\"observations\":{},\"step_limit\":{},\"private_initializers\":[0,{}],\"comparisons\":[\"display_zero\",\"recovered_zero\",\"display_ones\",\"recovered_ones\"],\"witness\":{witness}}}}}",
             nirvana::readable::loop_recovery::MODEL_ID,
             emission.accepted(),
             emission.elapsed().as_secs_f64(),

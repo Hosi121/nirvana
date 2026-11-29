@@ -121,7 +121,7 @@ def index(report):
                 'loop recovery profile or denominator')
         require(all('loop_recovery' in row for row in rows if 'profile' in row['semantics']),
                 'missing loop recovery observations')
-        if any(row.get('loop_recovery', {}).get('schema') in ['nirvana-loop-recovery-evaluation-v2', 'nirvana-loop-recovery-evaluation-v3']
+        if any(row.get('loop_recovery', {}).get('schema') in ['nirvana-loop-recovery-evaluation-v2', 'nirvana-loop-recovery-evaluation-v3', 'nirvana-loop-recovery-evaluation-v4']
                for row in rows):
             require(report['summary'].get('loop_entry_invariants') == loop_recovery.entry_summary(rows),
                     'entry invariant attempt denominator')

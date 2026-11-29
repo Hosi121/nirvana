@@ -12,6 +12,65 @@ from evaluation.semantics import ProtocolError
 
 
 class LoopRecoveryTests(unittest.TestCase):
+    def latches(self, directory, value):
+        self.guarded(directory, value)
+        value['schema'] = 'nirvana-loop-recovery-evaluation-v4'
+        value['candidate'].update(kind='loop_latches', proposal_model='source-bound-loop-latch-sharing-v1',
+            lanes=None, completion='acyclic', checked=2, region=dict(
+                model='source-bound-dag-replacement-v1', paths=2, cuts=2, registers=12,
+                instructions_before=100, instructions_after=40, header=113, canonical=104,
+                other=151, join=179, counter=3, delta=1,
+                source_ir='loop-region-source.ir.txt', program_ir='loop-region-candidate.ir.txt'))
+        for name in ['loop-region-source.ir.txt', 'loop-region-candidate.ir.txt']:
+            (directory / name).write_text('metadata fixture: ' + name)
+        (directory / 'loop-completion.smt2').unlink()
+        return value
+
+    def test_latch_v4_distinguishes_acyclic_regions_from_loop_unfolding(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory, value, _ = self.fixture(Path(temporary))
+            self.latches(directory, value)
+            result = self.validate(value, directory)
+            self.assertEqual(self.validate(result, directory, retained=True), result)
+            self.assertEqual(lr.entry_summary([{'loop_recovery': result}]), {'not_attempted': 1})
+            for name in ['loop-region-source.ir.txt', 'loop-region-candidate.ir.txt']:
+                path = directory / name
+                original = path.read_bytes()
+                path.write_bytes(original + b' changed')
+                with self.subTest(name=name), self.assertRaises(ProtocolError):
+                    self.validate(result, directory, retained=True)
+                path.write_bytes(original)
+
+    def test_latch_v4_rejects_foreign_models_counts_paths_and_completion_claims(self):
+        for mutation in ['model', 'paths', 'cuts', 'boolean_cuts', 'bound', 'counter', 'zero_delta',
+                         'completion', 'lanes', 'path', 'downgrade']:
+            with self.subTest(mutation=mutation), tempfile.TemporaryDirectory() as temporary:
+                directory, value, _ = self.fixture(Path(temporary))
+                self.latches(directory, value)
+                c = value['candidate']; r = c['region']
+                if mutation == 'model': r['model'] = 'source-bound-guarded-region-roll-v1'
+                elif mutation == 'paths': r['paths'] = 1
+                elif mutation == 'cuts': r['cuts'] = 3
+                elif mutation == 'boolean_cuts': r['cuts'] = True
+                elif mutation == 'bound': r['instructions_before'] = 129
+                elif mutation == 'counter': r['counter'] = r['registers']
+                elif mutation == 'zero_delta': r['delta'] = 0
+                elif mutation == 'completion': c['completion'] = 'unsat'
+                elif mutation == 'lanes': c['lanes'] = 2
+                elif mutation == 'path': r['source_ir'] = '../foreign'
+                else: value['schema'] = 'nirvana-loop-recovery-evaluation-v3'
+                with self.assertRaises(ProtocolError): self.validate(value, directory)
+
+    def test_v4_keeps_the_existing_guarded_completion_contract(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory, value, _ = self.fixture(Path(temporary))
+            self.guarded(directory, value)
+            value['schema'] = 'nirvana-loop-recovery-evaluation-v4'
+            value['candidate']['region'] = None
+            self.validate(value, directory)
+            value['candidate']['completion'] = 'acyclic'
+            with self.assertRaises(ProtocolError): self.validate(value, directory)
+
     def guarded(self, directory, value):
         value.update(schema='nirvana-loop-recovery-evaluation-v3', entry_attempt=None)
         value['candidate'].update(kind='guarded_regions', proposal_model='source-bound-guarded-region-roll-v1',
