@@ -1,0 +1,304 @@
+{
+  "schema": "nirvana-large-elf-audit-v1",
+  "scope": "development; existing sized-function symbols",
+  "contract": "static generation and strict C compilation; execution equivalence not measured",
+  "nirvana_version": "nirvana 0.1.0 git=448fa3a90744ff67a243838fe1a4861a32a9992f source_dirty=false",
+  "nirvana_sha256": "aee108a414cb5a3080293f9020025f8f61473a224f290e57abeeab32a4826103",
+  "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "generator_sha256": "24afc8a5fe3958d830a0d0d13e98971e855d86f59db4db8e61b42fd97407e789",
+  "compiler": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+  "limits": {
+    "seconds": 1500.0,
+    "function_seconds": 3.0,
+    "workers": 2,
+    "process_address_bytes": 1073741824,
+    "process_output_file_bytes": 16777216
+  },
+  "elapsed_seconds": 170.3,
+  "cases": [
+    {
+      "binary_name": "sqlite3",
+      "binary_sha256": "39726cbd032976407ff7bdb3bf23affa8f2ca8930b9ec0f8d5bc224275552a7f",
+      "binary_bytes": 1413888,
+      "function_bytes": 977204,
+      "module": {
+        "module-ir": {
+          "command": [
+            "/home/hosi/nirvana/target/debug/nirvana",
+            "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/inputs/sqlite/sqlite3",
+            "--symbol",
+            "main",
+            "--emit",
+            "module-ir"
+          ],
+          "status": "failed",
+          "exit_code": 1,
+          "seconds": 0.088939,
+          "stdout_bytes": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stderr": "module function catalog exceeds 512 entries\n",
+          "failure_kind": "resource_limit"
+        },
+        "module-locals-c": {
+          "command": [
+            "/home/hosi/nirvana/target/debug/nirvana",
+            "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/inputs/sqlite/sqlite3",
+            "--symbol",
+            "main",
+            "--emit",
+            "module-locals-c"
+          ],
+          "status": "failed",
+          "exit_code": 1,
+          "seconds": 0.090766,
+          "stdout_bytes": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stderr": "module function catalog exceeds 512 entries\n",
+          "failure_kind": "resource_limit"
+        }
+      },
+      "input_build": {
+        "name": "sqlite",
+        "url": "https://www.sqlite.org/2024/sqlite-amalgamation-3460100.zip",
+        "archive_sha256": "77823cb110929c2bcb0f5d48e4833b5c59a8a6e40cdea3936b99e199dbbe5784",
+        "build_command": [
+          "gcc",
+          "-O2",
+          "-g0",
+          "shell.c",
+          "sqlite3.c",
+          "-o",
+          "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/inputs/sqlite/sqlite3",
+          "-lm",
+          "-ldl",
+          "-lpthread"
+        ],
+        "build_cwd": "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/inputs/sqlite/sqlite-amalgamation-3460100",
+        "source_lines": 288778,
+        "native_smoke": {
+          "command": [
+            "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/inputs/sqlite/sqlite3",
+            ":memory:",
+            "create table t(x); insert into t values(1),(2),(3); select sum(x) from t;"
+          ],
+          "stdout": "6\n",
+          "returncode": 0
+        }
+      },
+      "load_bias": 65536,
+      "first_failure_mnemonics": {
+        "ud2": 28,
+        "mov": 463,
+        "call": 835,
+        "jmp": 65,
+        "movsd": 11,
+        "notrack": 9,
+        "rep": 4,
+        "pcmpeqd": 1,
+        "movq": 1,
+        "div": 13,
+        "cvtsi2sd": 3,
+        "idiv": 6,
+        "lock": 27,
+        "bsr": 1,
+        "fild": 1,
+        "movd": 4,
+        "ucomisd": 1
+      },
+      "first_failure_tls_guard_reads": 463,
+      "counts": {
+        "attempted": 1888,
+        "not_attempted": 0,
+        "ir_passed": 210,
+        "readable_c_passed": 208,
+        "compile_O0_passed": 208,
+        "compile_O2_passed": 208,
+        "total": 1888
+      },
+      "failures": {
+        "ir:out_of_function_control": 190,
+        "ir:instruction_or_lifting": 564,
+        "ir:indirect_control_boundary": 155,
+        "readable_c:timeout": 2,
+        "ir:direct_call_boundary": 754,
+        "ir:external_tail_call": 15
+      },
+      "recovered_function_bytes": 16001
+    },
+    {
+      "binary_name": "lua",
+      "binary_sha256": "3a4089d53f05902c0ef50b7990fa3918243c38448928de0ae0da2561ee5d5ca6",
+      "binary_bytes": 305920,
+      "function_bytes": 178794,
+      "module": {
+        "module-ir": {
+          "command": [
+            "/home/hosi/nirvana/target/debug/nirvana",
+            "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/inputs/lua/lua",
+            "--symbol",
+            "main",
+            "--emit",
+            "module-ir"
+          ],
+          "status": "failed",
+          "exit_code": 1,
+          "seconds": 0.087142,
+          "stdout_bytes": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stderr": "module function catalog exceeds 512 entries\n",
+          "failure_kind": "resource_limit"
+        },
+        "module-locals-c": {
+          "command": [
+            "/home/hosi/nirvana/target/debug/nirvana",
+            "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/inputs/lua/lua",
+            "--symbol",
+            "main",
+            "--emit",
+            "module-locals-c"
+          ],
+          "status": "failed",
+          "exit_code": 1,
+          "seconds": 0.086323,
+          "stdout_bytes": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stderr": "module function catalog exceeds 512 entries\n",
+          "failure_kind": "resource_limit"
+        }
+      },
+      "input_build": {
+        "name": "lua",
+        "url": "https://www.lua.org/ftp/lua-5.4.7.tar.gz",
+        "archive_sha256": "9fbf5e28ef86c69858f6d3d34eccc32e911c1a28b4120ff3e84aaa70cfbf1e30",
+        "build_command": [
+          "gcc",
+          "-O2",
+          "-g0",
+          "-DLUA_USE_LINUX",
+          "lapi.c",
+          "lauxlib.c",
+          "lbaselib.c",
+          "lcode.c",
+          "lcorolib.c",
+          "lctype.c",
+          "ldblib.c",
+          "ldebug.c",
+          "ldo.c",
+          "ldump.c",
+          "lfunc.c",
+          "lgc.c",
+          "linit.c",
+          "liolib.c",
+          "llex.c",
+          "lmathlib.c",
+          "lmem.c",
+          "loadlib.c",
+          "lobject.c",
+          "lopcodes.c",
+          "loslib.c",
+          "lparser.c",
+          "lstate.c",
+          "lstring.c",
+          "lstrlib.c",
+          "ltable.c",
+          "ltablib.c",
+          "ltm.c",
+          "lua.c",
+          "lundump.c",
+          "lutf8lib.c",
+          "lvm.c",
+          "lzio.c",
+          "-o",
+          "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/inputs/lua/lua",
+          "-lm",
+          "-ldl"
+        ],
+        "build_cwd": "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/inputs/lua/lua-5.4.7/src",
+        "source_lines": 23940,
+        "native_smoke": {
+          "command": [
+            "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/inputs/lua/lua",
+            "-e",
+            "local t={1,2,3}; local s=0; for _,v in ipairs(t) do s=s+v end; print(s)"
+          ],
+          "stdout": "6\n",
+          "returncode": 0
+        }
+      },
+      "load_bias": 65536,
+      "first_failure_mnemonics": {
+        "call": 394,
+        "ud2": 6,
+        "movsd": 16,
+        "mov": 145,
+        "notrack": 8,
+        "movd": 1,
+        "movq": 1,
+        "jmp": 1,
+        "idiv": 1
+      },
+      "first_failure_tls_guard_reads": 145,
+      "counts": {
+        "attempted": 698,
+        "not_attempted": 0,
+        "ir_passed": 63,
+        "readable_c_passed": 63,
+        "compile_O0_passed": 63,
+        "compile_O2_passed": 63,
+        "total": 698
+      },
+      "failures": {
+        "ir:direct_call_boundary": 389,
+        "ir:instruction_or_lifting": 170,
+        "ir:indirect_control_boundary": 14,
+        "ir:out_of_function_control": 60,
+        "ir:external_tail_call": 2
+      },
+      "recovered_function_bytes": 5769
+    }
+  ],
+  "observations_sha256": "e2eeb49d032f90123c337f214fbcdf357908dbe95fafe463596383eaf34c63a8",
+  "observations_file": "large-programs-v1.observations.tsv",
+  "reporter_sha256": "8e19597c559d5e41f55af044ca7d44ebee44021727459fa2d1ce9e0bb6144734",
+  "inputs_manifest_file": "large-programs-v1.json",
+  "inputs_manifest_sha256": "3cb6c59bba9c0a2574f70dbec3f923ca85a617a786d3fa8fbca64228c9343fc7",
+  "evaluation_revision": "1ef3eac09663f1c5c714fe6e9a87674ae4376d11",
+  "date": "2026-11-29",
+  "milestones": [
+    "M0 input coverage baseline",
+    "M5 practical x86-64 scope"
+  ],
+  "execution_evidence_file": "large-programs-v1.execution.json",
+  "execution_evidence_sha256": "d75d699740b6ed825480e456926984dca0eab11db786c657739ed20477d65b0c",
+  "budget_diagnostic_file": "large-programs-v1.budget.json",
+  "budget_diagnostic_sha256": "b0cfacc579f270f0d64c41b0f782a30bf29eebbe88e32ad798fb80762b52a198",
+  "assessment": {
+    "whole_module": "Both main-entry modes stop at the 512-function catalog cap before module lifting.",
+    "baseline": "All 2586 sized ELF function regions attempted; 273 lifted, 271 readable-C outputs compiled at O0 and O2; 2 readable-C timeouts at 3 seconds.",
+    "byte_coverage": "16001/977204 bytes for SQLite and 5769/178794 for Lua; sums of declared function-region sizes.",
+    "execution": "Four explicit leaf profiles, 8192 native inputs, 16384 generated comparisons with UBSan; return where specified and all 256 caller RAM bytes.",
+    "next_decision": "Prioritize reachable function catalog discovery and the call/TLS profiles used by module lifting; retain this baseline for matched comparisons.",
+    "scope": "Development, GCC 13.3 O2 with symbols and no DWARF. First blocking instructions describe the initial obstacle for each function; later obstacles may remain."
+  },
+  "reproduction_evidence_file": "large-programs-v1.reproduction.json",
+  "reproduction_evidence_sha256": "7452fba81bff6af6cfc157108117674e776e9744099e5cdf7647d32cda94bf64",
+  "verification": {
+    "python_tests_passed": 208,
+    "python_tests_skipped": 14,
+    "python_failures": 0,
+    "new_audit_tests_passed": 6,
+    "rust_changes": false
+  },
+  "evaluation_environment": {
+    "python": "3.12.3 (main, Aug 31 2026, 10:18:26) [GCC 13.3.0]",
+    "readelf": "GNU readelf (GNU Binutils for Ubuntu) 2.42",
+    "objdump": "GNU objdump (GNU Binutils for Ubuntu) 2.42",
+    "gcc_target": "x86_64-linux-gnu"
+  },
+  "artifact_revision": "c3533af2e220afe2f61011bb65791de4a6821a65",
+  "serialization": {
+    "encoding": "UTF-8",
+    "line_endings": "LF",
+    "original_collector_table_sha256": "5e221701590ba11fa119f84277fdc7826bb694a6cb33f5772896b39d331ac0d9"
+  }
+}

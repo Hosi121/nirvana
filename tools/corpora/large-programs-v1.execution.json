@@ -1,0 +1,543 @@
+{
+  "schema": "nirvana-large-elf-leaves-v1",
+  "audit_sha256": "da362a4ad1efbfcfdba3e513d0fae9c1a0bfdf8e3ad980b0ebe7f9cd6282a8ae",
+  "evaluator_sha256": "2d3ad1b11754e0c12c0bd51b37de4cf4188ece3da3585efdc631ca6dd2c54b4d",
+  "contract": "exact ELF leaf bytes; ordinary return and all 256 caller RAM bytes; no faults/imports/stack",
+  "cases": [
+    {
+      "symbol": "sqlite3GetVarint",
+      "binary_sha256": "39726cbd032976407ff7bdb3bf23affa8f2ca8930b9ec0f8d5bc224275552a7f",
+      "address": 217968,
+      "size": 512,
+      "code_sha256": "8c80c897a0e0018d3cf09c9474e8041c607ff13f6b302541c0ddacb551b0e411",
+      "c_sha256": "0bddebea4faf9ee7e5011321e098522ab7b8af4895bbfe4d9dd26dcd36f723c2",
+      "observe_return": true,
+      "compiles": [
+        {
+          "command": [
+            "gcc",
+            "-std=c11",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-pedantic",
+            "-O0",
+            "-shared",
+            "-fPIC",
+            "-fsanitize=undefined",
+            "-fno-sanitize-recover=all",
+            "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/leaves/sqlite3GetVarint/O0.c",
+            "-o",
+            "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/leaves/sqlite3GetVarint/O0.so"
+          ],
+          "status": "passed",
+          "exit_code": 0,
+          "seconds": 0.138741,
+          "stdout_bytes": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stderr": ""
+        },
+        {
+          "command": [
+            "gcc",
+            "-std=c11",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-pedantic",
+            "-O2",
+            "-shared",
+            "-fPIC",
+            "-fsanitize=undefined",
+            "-fno-sanitize-recover=all",
+            "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/leaves/sqlite3GetVarint/O2.c",
+            "-o",
+            "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/leaves/sqlite3GetVarint/O2.so"
+          ],
+          "status": "passed",
+          "exit_code": 0,
+          "seconds": 0.190297,
+          "stdout_bytes": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stderr": ""
+        }
+      ],
+      "run": {
+        "command": [
+          "/usr/bin/python3",
+          "/home/hosi/nirvana/tools/check_large_elf_leaves.py",
+          "--worker",
+          "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/leaves/sqlite3GetVarint/worker.json"
+        ],
+        "status": "passed",
+        "exit_code": 0,
+        "seconds": 0.138268,
+        "stdout_bytes": 257,
+        "stdout_sha256": "ba206f68a145c3fb0ce14b4887953a82636833266427088e8148a57e3c595350",
+        "stderr": ""
+      },
+      "observations": {
+        "cases": 2048,
+        "comparisons": 4096,
+        "input_sha256": "7d50de3a8cd394d8a32c8683ecd878cfbe6d0866f907867617f16cacd663e258",
+        "native_observations_sha256": "90d460c600f0e0a17330dde1274eeb78cfa1e319db7f75addd898610b3817063",
+        "mismatches": [],
+        "status": "passed"
+      }
+    },
+    {
+      "symbol": "walChecksumBytes",
+      "binary_sha256": "39726cbd032976407ff7bdb3bf23affa8f2ca8930b9ec0f8d5bc224275552a7f",
+      "address": 221344,
+      "size": 314,
+      "code_sha256": "357062cbe1c095417cb8bedb6191aac7f6d5a362ca93e3664b6602adb37d62b8",
+      "c_sha256": "f786e24f56599fb1b2af06be09a221a77bd3c990d8c76f887440efa3a2e6da18",
+      "observe_return": false,
+      "compiles": [
+        {
+          "command": [
+            "gcc",
+            "-std=c11",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-pedantic",
+            "-O0",
+            "-shared",
+            "-fPIC",
+            "-fsanitize=undefined",
+            "-fno-sanitize-recover=all",
+            "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/leaves/walChecksumBytes/O0.c",
+            "-o",
+            "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/leaves/walChecksumBytes/O0.so"
+          ],
+          "status": "passed",
+          "exit_code": 0,
+          "seconds": 0.138147,
+          "stdout_bytes": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stderr": ""
+        },
+        {
+          "command": [
+            "gcc",
+            "-std=c11",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-pedantic",
+            "-O2",
+            "-shared",
+            "-fPIC",
+            "-fsanitize=undefined",
+            "-fno-sanitize-recover=all",
+            "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/leaves/walChecksumBytes/O2.c",
+            "-o",
+            "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/leaves/walChecksumBytes/O2.so"
+          ],
+          "status": "passed",
+          "exit_code": 0,
+          "seconds": 0.240659,
+          "stdout_bytes": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stderr": ""
+        }
+      ],
+      "run": {
+        "command": [
+          "/usr/bin/python3",
+          "/home/hosi/nirvana/tools/check_large_elf_leaves.py",
+          "--worker",
+          "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/leaves/walChecksumBytes/worker.json"
+        ],
+        "status": "passed",
+        "exit_code": 0,
+        "seconds": 0.138596,
+        "stdout_bytes": 257,
+        "stdout_sha256": "33071431e60451d1fb5ccf24d6ed5611ce32d7cbcfa05faa0c198c301da9d084",
+        "stderr": ""
+      },
+      "observations": {
+        "cases": 2048,
+        "comparisons": 4096,
+        "input_sha256": "77630e3b6c8ac0c2db2436ada83fe48aa0d2c9611835daa9f1a9a7fc8eb01c45",
+        "native_observations_sha256": "7faf2a0282602c22d838c5282f528d9712bc4db5a0d7c0ffd42f62e31d2f7659",
+        "mismatches": [],
+        "status": "passed"
+      }
+    },
+    {
+      "symbol": "luaO_utf8esc",
+      "binary_sha256": "3a4089d53f05902c0ef50b7990fa3918243c38448928de0ae0da2561ee5d5ca6",
+      "address": 122192,
+      "size": 107,
+      "code_sha256": "066b3bb06940e0348e236e2370e1fa129b5fd8b1cb182fc2deeb9347c7e2b404",
+      "c_sha256": "2d94c954d2026ccbace25c6264f3a232d9244daa44a6fb20b22573bde45263a1",
+      "observe_return": true,
+      "compiles": [
+        {
+          "command": [
+            "gcc",
+            "-std=c11",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-pedantic",
+            "-O0",
+            "-shared",
+            "-fPIC",
+            "-fsanitize=undefined",
+            "-fno-sanitize-recover=all",
+            "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/leaves/luaO_utf8esc/O0.c",
+            "-o",
+            "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/leaves/luaO_utf8esc/O0.so"
+          ],
+          "status": "passed",
+          "exit_code": 0,
+          "seconds": 0.143731,
+          "stdout_bytes": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stderr": ""
+        },
+        {
+          "command": [
+            "gcc",
+            "-std=c11",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-pedantic",
+            "-O2",
+            "-shared",
+            "-fPIC",
+            "-fsanitize=undefined",
+            "-fno-sanitize-recover=all",
+            "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/leaves/luaO_utf8esc/O2.c",
+            "-o",
+            "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/leaves/luaO_utf8esc/O2.so"
+          ],
+          "status": "passed",
+          "exit_code": 0,
+          "seconds": 0.140403,
+          "stdout_bytes": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stderr": ""
+        }
+      ],
+      "run": {
+        "command": [
+          "/usr/bin/python3",
+          "/home/hosi/nirvana/tools/check_large_elf_leaves.py",
+          "--worker",
+          "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/leaves/luaO_utf8esc/worker.json"
+        ],
+        "status": "passed",
+        "exit_code": 0,
+        "seconds": 0.141666,
+        "stdout_bytes": 257,
+        "stdout_sha256": "45e5f75363a5471da7ea41666fcfbcd1339e904762f1a2e55e6daaf743df406f",
+        "stderr": ""
+      },
+      "observations": {
+        "cases": 2048,
+        "comparisons": 4096,
+        "input_sha256": "30dbcf841a2dba38f4229b38aad255137671362e8d2adc61ef6e8a2ebee3feb7",
+        "native_observations_sha256": "176200ee6449f4db2214c3a7728e4fdf40ade9b42ddb30eaf590c49549713a68",
+        "mismatches": [],
+        "status": "passed"
+      }
+    },
+    {
+      "symbol": "luaV_shiftl",
+      "binary_sha256": "3a4089d53f05902c0ef50b7990fa3918243c38448928de0ae0da2561ee5d5ca6",
+      "address": 190864,
+      "size": 50,
+      "code_sha256": "a35d24db3e28b241b7a123c26775b018f07ca0e9247bcac696be903f014cc86d",
+      "c_sha256": "4b95dba84dcb40667de231587aa7bf63547e9179157c5bd989fae4ea21ba01d5",
+      "observe_return": true,
+      "compiles": [
+        {
+          "command": [
+            "gcc",
+            "-std=c11",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-pedantic",
+            "-O0",
+            "-shared",
+            "-fPIC",
+            "-fsanitize=undefined",
+            "-fno-sanitize-recover=all",
+            "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/leaves/luaV_shiftl/O0.c",
+            "-o",
+            "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/leaves/luaV_shiftl/O0.so"
+          ],
+          "status": "passed",
+          "exit_code": 0,
+          "seconds": 0.137693,
+          "stdout_bytes": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stderr": ""
+        },
+        {
+          "command": [
+            "gcc",
+            "-std=c11",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-pedantic",
+            "-O2",
+            "-shared",
+            "-fPIC",
+            "-fsanitize=undefined",
+            "-fno-sanitize-recover=all",
+            "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/leaves/luaV_shiftl/O2.c",
+            "-o",
+            "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/leaves/luaV_shiftl/O2.so"
+          ],
+          "status": "passed",
+          "exit_code": 0,
+          "seconds": 0.141518,
+          "stdout_bytes": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stderr": ""
+        }
+      ],
+      "run": {
+        "command": [
+          "/usr/bin/python3",
+          "/home/hosi/nirvana/tools/check_large_elf_leaves.py",
+          "--worker",
+          "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/leaves/luaV_shiftl/worker.json"
+        ],
+        "status": "passed",
+        "exit_code": 0,
+        "seconds": 0.140894,
+        "stdout_bytes": 257,
+        "stdout_sha256": "3b308fdcf580a13f0d3ffe4a1fb9ba93e0575de59296ed563bfa15ab3a831902",
+        "stderr": ""
+      },
+      "observations": {
+        "cases": 2048,
+        "comparisons": 4096,
+        "input_sha256": "c176cf97d027e34c3056ac319dacfc2bfb5d3783e30cb968dc53b9be4c34521d",
+        "native_observations_sha256": "73311d459932c72a11aae1028729d6b0119973b89d99f94fb792200c9f40b4fb",
+        "mismatches": [],
+        "status": "passed"
+      },
+      "negative_controls": [
+        {
+          "mutation": "return",
+          "compilation": {
+            "command": [
+              "gcc",
+              "-std=c11",
+              "-Wall",
+              "-Wextra",
+              "-Werror",
+              "-pedantic",
+              "-O2",
+              "-shared",
+              "-fPIC",
+              "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/leaves/luaV_shiftl/negative-return.c",
+              "-o",
+              "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/leaves/luaV_shiftl/negative-return.so"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 0.141766,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": ""
+          },
+          "run": {
+            "command": [
+              "/usr/bin/python3",
+              "/home/hosi/nirvana/tools/check_large_elf_leaves.py",
+              "--worker",
+              "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/leaves/luaV_shiftl/worker.json"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 0.141529,
+            "stdout_bytes": 1127,
+            "stdout_sha256": "20048a99cbad5b4d33ac26cbfa8f11562ec18f4504a4eae07fb975dcfa52094a",
+            "stderr": ""
+          },
+          "observations": {
+            "cases": 11,
+            "comparisons": 11,
+            "input_sha256": "d31747aaec2c3f96787e2ead0385e0b52a4ef312b1befdcc64b8cc75b51b70d7",
+            "native_observations_sha256": "6150addc563a93d66f11a28991f24975ac76714aea560a6b14712fd32190a44b",
+            "mismatches": [
+              {
+                "case": 0,
+                "library": 0,
+                "return_expected": 1236224095311955383,
+                "return_actual": 1236224095311955382,
+                "memory_equal": true
+              },
+              {
+                "case": 1,
+                "library": 0,
+                "return_expected": 17137751500784041896,
+                "return_actual": 17137751500784041897,
+                "memory_equal": true
+              },
+              {
+                "case": 2,
+                "library": 0,
+                "return_expected": 9223372036854775808,
+                "return_actual": 9223372036854775809,
+                "memory_equal": true
+              },
+              {
+                "case": 3,
+                "library": 0,
+                "return_expected": 0,
+                "return_actual": 1,
+                "memory_equal": true
+              },
+              {
+                "case": 4,
+                "library": 0,
+                "return_expected": 0,
+                "return_actual": 1,
+                "memory_equal": true
+              },
+              {
+                "case": 5,
+                "library": 0,
+                "return_expected": 7399612318321841238,
+                "return_actual": 7399612318321841239,
+                "memory_equal": true
+              },
+              {
+                "case": 6,
+                "library": 0,
+                "return_expected": 0,
+                "return_actual": 1,
+                "memory_equal": true
+              },
+              {
+                "case": 7,
+                "library": 0,
+                "return_expected": 0,
+                "return_actual": 1,
+                "memory_equal": true
+              }
+            ],
+            "status": "mismatch"
+          }
+        },
+        {
+          "mutation": "memory",
+          "compilation": {
+            "command": [
+              "gcc",
+              "-std=c11",
+              "-Wall",
+              "-Wextra",
+              "-Werror",
+              "-pedantic",
+              "-O2",
+              "-shared",
+              "-fPIC",
+              "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/leaves/luaV_shiftl/negative-memory.c",
+              "-o",
+              "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/leaves/luaV_shiftl/negative-memory.so"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 0.142866,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": ""
+          },
+          "run": {
+            "command": [
+              "/usr/bin/python3",
+              "/home/hosi/nirvana/tools/check_large_elf_leaves.py",
+              "--worker",
+              "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/leaves/luaV_shiftl/worker.json"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 0.139982,
+            "stdout_bytes": 1135,
+            "stdout_sha256": "3999ad61b146b1d1c7b8fb91677d61550ac6fdef5095f9b6c81a7d76c03092f7",
+            "stderr": ""
+          },
+          "observations": {
+            "cases": 11,
+            "comparisons": 11,
+            "input_sha256": "d31747aaec2c3f96787e2ead0385e0b52a4ef312b1befdcc64b8cc75b51b70d7",
+            "native_observations_sha256": "6150addc563a93d66f11a28991f24975ac76714aea560a6b14712fd32190a44b",
+            "mismatches": [
+              {
+                "case": 0,
+                "library": 0,
+                "return_expected": 1236224095311955383,
+                "return_actual": 1236224095311955383,
+                "memory_equal": false
+              },
+              {
+                "case": 1,
+                "library": 0,
+                "return_expected": 17137751500784041896,
+                "return_actual": 17137751500784041896,
+                "memory_equal": false
+              },
+              {
+                "case": 2,
+                "library": 0,
+                "return_expected": 9223372036854775808,
+                "return_actual": 9223372036854775808,
+                "memory_equal": false
+              },
+              {
+                "case": 3,
+                "library": 0,
+                "return_expected": 0,
+                "return_actual": 0,
+                "memory_equal": false
+              },
+              {
+                "case": 4,
+                "library": 0,
+                "return_expected": 0,
+                "return_actual": 0,
+                "memory_equal": false
+              },
+              {
+                "case": 5,
+                "library": 0,
+                "return_expected": 7399612318321841238,
+                "return_actual": 7399612318321841238,
+                "memory_equal": false
+              },
+              {
+                "case": 6,
+                "library": 0,
+                "return_expected": 0,
+                "return_actual": 0,
+                "memory_equal": false
+              },
+              {
+                "case": 7,
+                "library": 0,
+                "return_expected": 0,
+                "return_actual": 0,
+                "memory_equal": false
+              }
+            ],
+            "status": "mismatch"
+          }
+        }
+      ]
+    }
+  ],
+  "status": "passed"
+}

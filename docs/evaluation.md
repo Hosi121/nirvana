@@ -19,6 +19,33 @@ compiler・実行ファイル・評価器・入力・グラフのhash、時間�
 
 [v2のcorpus](../tools/corpora/structure-initial-v2.json)は、開発用24構成とfresh hold-out 8構成を固定します。初回hold-outの集計が配置方針の採否に使われたため、その2族を開発用へ移し、GCDとビット列チェックサムの2族を補充しました。元のv1の24構成は過去との比較用に保持します。方針の凍結と集合の移動はmanifestの`lineage`、同じ入力での結果と採用理由は[配置回復のcheckpoint](../tools/corpora/structure-placement-v1.m2.json)に記録します。
 
+## 大きいOSSの入力評価
+
+[固定入力](../tools/corpora/large-programs-v1.json)はSQLite 3.46.1とLua 5.4.7です。公式配布物のhashを検査し、GCC 13.3の`-O2 -g0`で実行ファイルを作りました。入力Cの物理行数はそれぞれ288,778行・23,940行です。デコンパイラはELFと対象シンボルを入力とし、機械語から値・型候補・制御構造を回復します。
+
+[初回checkpoint](../tools/corpora/large-programs-v1.m5.json)はNirvana `448fa3a`を使い、サイズ付き`STT_FUNC`の全領域を走査しました。同じアドレス・サイズの別名をまとめ、cold分割やcompiler cloneも領域として数えています。各単一関数のIR/C生成は3秒、並列数2、各プロセスのアドレス空間は1GiB、各出力ファイルは16MiBを上限とします。表の生成Cの再コンパイルはC11・警告をエラーにする条件で各8秒を使います。
+
+| 入力 | 対象領域 | IR生成 | readable C生成 | 再コンパイル O0 / O2 | 回収した領域のbyte比 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SQLite | 1,888 | 210 | 208 | 208 / 208 | 1.64% |
+| Lua | 698 | 63 | 63 | 63 / 63 | 3.23% |
+
+全2,586領域を試行し、未試行は0件でした。byte比は宣言された領域サイズの合計に占める割合です。小さい関数に成功が偏る傾向を、件数と合わせて示します。[全件の観測表](../tools/corpora/large-programs-v1.observations.tsv)に失敗・時間切れ・Cのhashも保持しています。
+
+`main`を入口とする`module-ir`と`module-locals-c`は、両入力とも512関数のcatalog上限で停止しました。単一関数の経路で最初に拒否された直接CALLは計1,143件、TLS guardの`FS:0x28`読込みは計608件です。module経路はCALL/TLSの実行モデルを持つため、大きいcatalogを処理し、その経路を評価へ接続することが次の境界です。件数は最初の障害を数えたもので、後続の障害は対応範囲を広げて確認します。
+
+[具体実行の記録](../tools/corpora/large-programs-v1.execution.json)は、SQLiteの`sqlite3GetVarint`・`walChecksumBytes`、Luaの`luaO_utf8esc`・`luaV_shiftl`を対象にします。元ELFから取り出した位置独立・明示的stack操作のないleafの機械語をnative oracleとして使い、各2,048入力、計8,192入力を実行しました。生成CはO0/O2とUBSanで計16,384比較を通過しました。観測は返り値（void関数を除く）とcaller所有の256-byte RAM全体です。別領域のゲストRAMへ同じ数値アドレスを対応付け、varintの入出力aliasやchecksumのin-place更新も含めます。返り値・RAMを別々に壊した二つの負例も検出しました。この結果の適用範囲は、指定した4関数の通常実行と固定入力です。
+
+[予算の追加調査](../tools/corpora/large-programs-v1.budget.json)では、3秒で時間切れだった`KeccakF1600Step`と`pragmaLocate`を同じELFで確認しました。全レジスタCは3秒以内に生成でき、O0/O2再コンパイルを通りました。readable Cも30秒上限では約3.7秒で生成し、O0/O2再コンパイルを通りました。固定3秒の基準値と、この追加調査を別々に保存しています。プログラム全体の実行比較、stripped入力、ソース構造との距離は、次の評価項目です。
+
+```sh
+python3 tools/dev.py cargo build --locked --bin nirvana
+python3 tools/dev.py run --keep -- python3 tools/prepare_large_elf.py --output '{out}' --evaluate
+python3 tools/audit_large_elf.py --verify-checkpoint tools/corpora/large-programs-v1.m5.json
+```
+
+一つのmanaged runへ入力・生成C・実行比較をまとめます。`evaluation/checkpoint.json`と`observations.tsv`は全件の集計、`leaves-checkpoint.json`は具体実行の結果です。[別ディレクトリでの再現](../tools/corpora/large-programs-v1.reproduction.json)も通り、同じ入力バイナリのhash、時間以外の全2,586行、271件の生成Cのhash、4関数の実行観測が一致しました。長期保存にはcheckpointと観測表を残し、配布ソース・実行ファイル・中間生成物は[容量管理](../README.md#開発)付きの短期出力として扱います。
+
 ## 観測と指標
 
 指標`nirvana-control-topology-v1`は、入口・出口・return・分岐・残るflowをラベルにした有向多重グラフを使います。式・名前・分岐の極性を捨て、明示的に剪定された辺と入口から届かないblockを除きます。出口は保持し、単一後続のflowを縮約します。自己循環は残します。関数内のdispatcherも同じ規則で比較します。

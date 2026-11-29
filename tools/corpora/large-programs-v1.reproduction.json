@@ -1,0 +1,49 @@
+{
+  "schema": "nirvana-large-elf-reproduction-v1",
+  "scope": "same compiler, same Nirvana binary, separate preparation and output directories",
+  "compared_fields": [
+    "binary",
+    "symbol",
+    "address",
+    "size",
+    "ir",
+    "readable_c",
+    "compile_O0",
+    "compile_O2",
+    "failure_stage",
+    "failure_kind",
+    "failure_detail",
+    "failure_address",
+    "failure_assembly",
+    "failure_code_hex",
+    "c_bytes",
+    "c_sha256",
+    "ir_sha256"
+  ],
+  "compared_regions": 2586,
+  "different_regions": [],
+  "identical_input_binaries": {
+    "sqlite3": "39726cbd032976407ff7bdb3bf23affa8f2ca8930b9ec0f8d5bc224275552a7f",
+    "lua": "3a4089d53f05902c0ef50b7990fa3918243c38448928de0ae0da2561ee5d5ca6"
+  },
+  "identical_generated_c_outputs": 271,
+  "identical_leaf_observations": 4,
+  "baseline_table_sha256": "e2eeb49d032f90123c337f214fbcdf357908dbe95fafe463596383eaf34c63a8",
+  "replica_table_sha256": "770042d83a9efd5c1d30b58a12843fac2afe87807fdc2c22650cccd8634cd36b",
+  "execution_contract": "same four profiles, seeds, return/caller RAM observations and UBSan configurations",
+  "reproduction_command": [
+    "python3",
+    "tools/dev.py",
+    "run",
+    "--keep",
+    "--",
+    "python3",
+    "tools/prepare_large_elf.py",
+    "--output",
+    "{out}",
+    "--evaluate"
+  ],
+  "baseline_original_table_sha256": "5e221701590ba11fa119f84277fdc7826bb694a6cb33f5772896b39d331ac0d9",
+  "replica_original_table_sha256": "d45d584d12a6e9702b6c37894740932822682a6ec592886f81071e7936d9f359",
+  "line_endings": "LF normalized; comparison is over CSV fields"
+}

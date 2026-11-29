@@ -1,0 +1,332 @@
+{
+  "schema": "nirvana-large-elf-budget-sensitivity-v1",
+  "scope": "diagnostic; kept separate from the fixed 3-second baseline",
+  "cases": [
+    {
+      "binary_sha256": "39726cbd032976407ff7bdb3bf23affa8f2ca8930b9ec0f8d5bc224275552a7f",
+      "symbol": "KeccakF1600Step",
+      "baseline": {
+        "command": [
+          "/home/hosi/nirvana/target/debug/nirvana",
+          "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/inputs/sqlite/sqlite3",
+          "--symbol",
+          "KeccakF1600Step",
+          "--emit",
+          "readable-c"
+        ],
+        "status": "timeout",
+        "exit_code": null,
+        "seconds": 3.039561,
+        "stdout_bytes": 0,
+        "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderr": "",
+        "failure_kind": "timeout"
+      },
+      "probes": [
+        {
+          "mode": "c",
+          "seconds_budget": 3,
+          "generation": {
+            "command": [
+              "target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/inputs/sqlite/sqlite3",
+              "--symbol",
+              "KeccakF1600Step",
+              "--emit",
+              "c"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 0.087541,
+            "stdout_bytes": 448973,
+            "stdout_sha256": "e374c1ffc0bfa64a336e37b50d10ee747ade8b92d2718ca9026580216f47e994",
+            "stderr": ""
+          },
+          "compiles": [
+            {
+              "optimization": "O0",
+              "command": [
+                "gcc",
+                "-x",
+                "c",
+                "-std=c11",
+                "-Wall",
+                "-Wextra",
+                "-Werror",
+                "-pedantic",
+                "-O0",
+                "-c",
+                "/home/hosi/nirvana/target/runs/run-mtc7lc9w/out/KeccakF1600Step/c.stdout",
+                "-o",
+                "/home/hosi/nirvana/target/runs/run-mtc7lc9w/out/KeccakF1600Step/compiled.o"
+              ],
+              "status": "passed",
+              "exit_code": 0,
+              "seconds": 0.487433,
+              "stdout_bytes": 0,
+              "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "stderr": ""
+            },
+            {
+              "optimization": "O2",
+              "command": [
+                "gcc",
+                "-x",
+                "c",
+                "-std=c11",
+                "-Wall",
+                "-Wextra",
+                "-Werror",
+                "-pedantic",
+                "-O2",
+                "-c",
+                "/home/hosi/nirvana/target/runs/run-mtc7lc9w/out/KeccakF1600Step/c.stdout",
+                "-o",
+                "/home/hosi/nirvana/target/runs/run-mtc7lc9w/out/KeccakF1600Step/compiled.o"
+              ],
+              "status": "passed",
+              "exit_code": 0,
+              "seconds": 1.292096,
+              "stdout_bytes": 0,
+              "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "stderr": ""
+            }
+          ]
+        },
+        {
+          "mode": "readable-c",
+          "seconds_budget": 30,
+          "generation": {
+            "command": [
+              "target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/inputs/sqlite/sqlite3",
+              "--symbol",
+              "KeccakF1600Step",
+              "--emit",
+              "readable-c"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 3.653612,
+            "stdout_bytes": 30913,
+            "stdout_sha256": "3b17e64520e3a6174f7a0d3cf8a75a4997495663b74f68ad8869d86f346d3ecc",
+            "stderr": ""
+          },
+          "compiles": [
+            {
+              "optimization": "O0",
+              "command": [
+                "gcc",
+                "-x",
+                "c",
+                "-std=c11",
+                "-Wall",
+                "-Wextra",
+                "-Werror",
+                "-pedantic",
+                "-O0",
+                "-c",
+                "/home/hosi/nirvana/target/runs/run-mtc7lc9w/out/KeccakF1600Step/readable-c.stdout",
+                "-o",
+                "/home/hosi/nirvana/target/runs/run-mtc7lc9w/out/KeccakF1600Step/compiled.o"
+              ],
+              "status": "passed",
+              "exit_code": 0,
+              "seconds": 0.086832,
+              "stdout_bytes": 0,
+              "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "stderr": ""
+            },
+            {
+              "optimization": "O2",
+              "command": [
+                "gcc",
+                "-x",
+                "c",
+                "-std=c11",
+                "-Wall",
+                "-Wextra",
+                "-Werror",
+                "-pedantic",
+                "-O2",
+                "-c",
+                "/home/hosi/nirvana/target/runs/run-mtc7lc9w/out/KeccakF1600Step/readable-c.stdout",
+                "-o",
+                "/home/hosi/nirvana/target/runs/run-mtc7lc9w/out/KeccakF1600Step/compiled.o"
+              ],
+              "status": "passed",
+              "exit_code": 0,
+              "seconds": 0.287792,
+              "stdout_bytes": 0,
+              "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "stderr": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "binary_sha256": "39726cbd032976407ff7bdb3bf23affa8f2ca8930b9ec0f8d5bc224275552a7f",
+      "symbol": "pragmaLocate",
+      "baseline": {
+        "command": [
+          "/home/hosi/nirvana/target/debug/nirvana",
+          "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/inputs/sqlite/sqlite3",
+          "--symbol",
+          "pragmaLocate",
+          "--emit",
+          "readable-c"
+        ],
+        "status": "timeout",
+        "exit_code": null,
+        "seconds": 3.03942,
+        "stdout_bytes": 0,
+        "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderr": "",
+        "failure_kind": "timeout"
+      },
+      "probes": [
+        {
+          "mode": "c",
+          "seconds_budget": 3,
+          "generation": {
+            "command": [
+              "target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/inputs/sqlite/sqlite3",
+              "--symbol",
+              "pragmaLocate",
+              "--emit",
+              "c"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 0.137935,
+            "stdout_bytes": 27903,
+            "stdout_sha256": "92f091006c2502a82d2360de657373d488111838cc4818172d4b32ae8ec10a5b",
+            "stderr": "retaining goto control flow: irreducible control flow\n"
+          },
+          "compiles": [
+            {
+              "optimization": "O0",
+              "command": [
+                "gcc",
+                "-x",
+                "c",
+                "-std=c11",
+                "-Wall",
+                "-Wextra",
+                "-Werror",
+                "-pedantic",
+                "-O0",
+                "-c",
+                "/home/hosi/nirvana/target/runs/run-mtc7lc9w/out/pragmaLocate/c.stdout",
+                "-o",
+                "/home/hosi/nirvana/target/runs/run-mtc7lc9w/out/pragmaLocate/compiled.o"
+              ],
+              "status": "passed",
+              "exit_code": 0,
+              "seconds": 0.088376,
+              "stdout_bytes": 0,
+              "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "stderr": ""
+            },
+            {
+              "optimization": "O2",
+              "command": [
+                "gcc",
+                "-x",
+                "c",
+                "-std=c11",
+                "-Wall",
+                "-Wextra",
+                "-Werror",
+                "-pedantic",
+                "-O2",
+                "-c",
+                "/home/hosi/nirvana/target/runs/run-mtc7lc9w/out/pragmaLocate/c.stdout",
+                "-o",
+                "/home/hosi/nirvana/target/runs/run-mtc7lc9w/out/pragmaLocate/compiled.o"
+              ],
+              "status": "passed",
+              "exit_code": 0,
+              "seconds": 0.139894,
+              "stdout_bytes": 0,
+              "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "stderr": ""
+            }
+          ]
+        },
+        {
+          "mode": "readable-c",
+          "seconds_budget": 30,
+          "generation": {
+            "command": [
+              "target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-tsk_1alg/out/inputs/sqlite/sqlite3",
+              "--symbol",
+              "pragmaLocate",
+              "--emit",
+              "readable-c"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 3.748686,
+            "stdout_bytes": 6449,
+            "stdout_sha256": "8c8645a8f008d15491ad5f6be3694dadbe4650e323b98c7081ee206528955b44",
+            "stderr": "retaining goto control flow: irreducible control flow\n"
+          },
+          "compiles": [
+            {
+              "optimization": "O0",
+              "command": [
+                "gcc",
+                "-x",
+                "c",
+                "-std=c11",
+                "-Wall",
+                "-Wextra",
+                "-Werror",
+                "-pedantic",
+                "-O0",
+                "-c",
+                "/home/hosi/nirvana/target/runs/run-mtc7lc9w/out/pragmaLocate/readable-c.stdout",
+                "-o",
+                "/home/hosi/nirvana/target/runs/run-mtc7lc9w/out/pragmaLocate/compiled.o"
+              ],
+              "status": "passed",
+              "exit_code": 0,
+              "seconds": 0.087099,
+              "stdout_bytes": 0,
+              "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "stderr": ""
+            },
+            {
+              "optimization": "O2",
+              "command": [
+                "gcc",
+                "-x",
+                "c",
+                "-std=c11",
+                "-Wall",
+                "-Wextra",
+                "-Werror",
+                "-pedantic",
+                "-O2",
+                "-c",
+                "/home/hosi/nirvana/target/runs/run-mtc7lc9w/out/pragmaLocate/readable-c.stdout",
+                "-o",
+                "/home/hosi/nirvana/target/runs/run-mtc7lc9w/out/pragmaLocate/compiled.o"
+              ],
+              "status": "passed",
+              "exit_code": 0,
+              "seconds": 0.090678,
+              "stdout_bytes": 0,
+              "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "stderr": ""
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
