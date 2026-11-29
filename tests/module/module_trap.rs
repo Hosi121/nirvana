@@ -5,7 +5,8 @@ use nirvana::{
     linked_elf::LinkedOptions,
     module_ir::{self, Instruction, Limits, RejectImports, Status},
 };
-use std::os::unix::{fs::PermissionsExt, process::ExitStatusExt};
+use std::os::unix::process::ExitStatusExt;
+use std::process::Command;
 
 const ASSEMBLY: &str = r#"
 .text
@@ -39,20 +40,18 @@ fn ud2_preserves_fault_pc_state_and_budget_across_all_c_backends() {
     std::fs::write(&source, ASSEMBLY).unwrap();
     module_fixture::build("cc", &source, &binary, "-O2", false);
     // Restrict core files in the child process rather than altering test limits.
-    let oracle = scratch.0.join("no-core");
-    std::fs::write(&oracle, "#!/bin/sh\nulimit -c 0\nexec \"$0.native\"\n").unwrap();
-    std::fs::set_permissions(&oracle, std::fs::Permissions::from_mode(0o700)).unwrap();
-    let native_trap = native::run_output(
-        &oracle,
-        Some("0 5 7 11\n"),
-        std::time::Duration::from_secs(5),
-    );
+    let run_oracle = |input: &[u8]| {
+        native::command_output(
+            Command::new("sh")
+                .args(["-c", "ulimit -c 0; exec \"$1\"", "nirvana-ud2"])
+                .arg(&binary),
+            Some(input),
+            std::time::Duration::from_secs(5),
+        )
+    };
+    let native_trap = run_oracle(b"0 5 7 11\n");
     assert_eq!(native_trap.status.signal(), Some(4));
-    let native_return = native::run_output(
-        &oracle,
-        Some("1 5 7 11\n"),
-        std::time::Duration::from_secs(5),
-    );
+    let native_return = run_oracle(b"1 5 7 11\n");
     assert!(native_return.status.success());
     assert_eq!(
         String::from_utf8(native_return.stdout)
