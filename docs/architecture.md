@@ -203,7 +203,7 @@ DIV/IDIVを含むcalleeも、正常復帰とreturn slotの保護を確認して�
 
 [reduce](../src/transform/reduce.rs)は補助値を整理し、[web](../src/dataflow/web.rs)はレジスタ定義を使用とのつながりで分割します。
 候補ごとの検査を経て、load-mask、SSA定数伝播、算術式選択、純粋な不要代入除去を表示IRへ適用します。
-[known_bits](../src/dataflow/known_bits.rs)は既知の0/1を別maskで持ち、φでは両経路に共通するbitを残します。定数伝播と[SSA fact基盤](../src/dataflow/ssa_facts.rs)を共有し、解いた固定点を閉じた不変条件として再検査します。表示IRへは、検査済みの定数部分式と、AND/OR・抽出・符号拡張の恒等変換を採用します。[対応検査](../src/dataflow/ssa_facts/identities.rs)は元SSAのreadをたどり、残すoperandを照合します。除去する側は純粋な式に限定し、残す側のLoadとlazyな枝を元の位置に保ちます。
+[known_bits](../src/dataflow/known_bits.rs)は既知の0/1を別maskで持ち、φでは両経路に共通するbitを残します。定数伝播と[SSA fact基盤](../src/dataflow/ssa_facts.rs)を共有し、解いた固定点を閉じた不変条件として再検査します。表示IRへは、検査済みの定数部分式と、AND/OR・抽出・符号拡張の恒等変換を採用します。[対応検査](../src/dataflow/ssa_facts/identities.rs)は元SSAのreadをたどり、残すoperandを照合します。算術operandの除去には純粋性を要求します。Selectは元SSAから純粋な条件が一定と確認できた場合に選択枝へまとめ、入れ子も元の評価経路に沿って純粋性を判定します。評価されるLoadは位置と順序を保持し、生存範囲・保存先は整理後のIRから求めます。[固定比較](../tools/corpora/lazy-select-v1.m3-m4.json)に受理条件と実行比較を記録しています。
 [メモリ入力](../src/dataflow/ssa_facts/memory.rs)はMemorySSAのbyte対応表を使い、StoreのSSA入力からLoad結果へ依存辺を加えます。幅の違う書込みもbyteごとに組み立て、φでは書込み元byteの候補を合流します。曖昧なアドレスのStoreにも、その値のbyteだけが届くという範囲を使います。初期メモリ・opaque効果が届くbyteは未知とし、Load自体を元の位置に保って固定点を検査します。
 [memory_values](../src/dataflow/memory_values.rs)は、書込み候補が同じ保存値の連続bit範囲を指すLoadの利用先を、その値のスナップショットへ結びます。SSA値の全bitを一度保存し、幅・位置の違うLoadや分割Storeの射影で共有します。シフト・mask・Extract・Insertの定義を遡り、別レジスタ経由のbyteも元のwordへ結びます。純粋なStore右辺は、そのStoreが成功した直後の値も保持できます。循環成分に属さない到達可能ブロックで確保し、ループ終了後の定義も扱います。
 
