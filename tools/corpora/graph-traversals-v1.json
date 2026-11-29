@@ -1,0 +1,37 @@
+{
+  "schema": "nirvana-structure-corpus-v1",
+  "corpus_id": "nirvana-graph-traversals-v1",
+  "profile": "nirvana-fixture-state4-checked-v1",
+  "compiler_profiles": [
+    "gcc-O0",
+    "gcc-O2",
+    "clang18-O0",
+    "clang18-O2"
+  ],
+  "input_flags": [
+    "-fno-stack-protector"
+  ],
+  "cohort_policy": "Development-only graph traversals using the existing queue/frame fixtures. The existing106 input profiles and sealed holdout keep their cohorts and budgets. This graph corpus is evaluated with8192 guest steps.",
+  "cases": [
+    {
+      "id": "bfs",
+      "family": "graph-bfs",
+      "cohort": "development",
+      "source": "tests/fixtures/algorithms/bfs.c",
+      "source_sha256": "ba136b45243d012252cdddec250a35be303ace457094d7b6c276dff48378cf57",
+      "function": "fixture",
+      "shape": "Eight-vertex packed graph, queue entries with vertex/distance, breadth-first discovery and observable memory updates",
+      "origin": "existing repository algorithm fixture with independent native/oracle tests"
+    },
+    {
+      "id": "dfs",
+      "family": "graph-dfs",
+      "cohort": "development",
+      "source": "tests/fixtures/algorithms/dfs.c",
+      "source_sha256": "01250cbe591097a5e477360120ba1b90bfb1e0a40c880e0083aa1cbf213909e3",
+      "function": "fixture",
+      "shape": "Eight-vertex packed graph, explicit continuation frames, depth-first discovery and observable memory updates",
+      "origin": "existing repository algorithm fixture with independent native/oracle tests"
+    }
+  ]
+}
