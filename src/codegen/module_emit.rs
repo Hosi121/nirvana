@@ -330,9 +330,15 @@ pub(crate) fn image_initialization(module: &Module) -> Result<String, String> {
     }
     writeln!(code, "\nstatic const uint8_t nv_initial_image[{}]={{", size).unwrap();
     let mut any = false;
-    for (index, byte) in module.image.memory.iter().enumerate() {
-        if *byte != 0 {
-            writeln!(code, "    [{index}]=0x{byte:02x},").unwrap();
+    // One designator per nonzero row preserves sparse zero ranges without
+    // repeating a large decimal address for every byte of a dense ELF image.
+    for (row, bytes) in module.image.memory.chunks(16).enumerate() {
+        if bytes.iter().any(|byte| *byte != 0) {
+            write!(code, "    [{}]=", row * 16).unwrap();
+            for byte in bytes {
+                write!(code, "0x{byte:02x},").unwrap();
+            }
+            code.push('\n');
             any = true;
         }
     }
