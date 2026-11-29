@@ -44,6 +44,8 @@ compiler-awareなCFG回復は、実行IRと解析表現を使って辺・領域�
 
 [反復復元](../src/transform/rolled_loop.rs)は、候補と受理を `Proposal → VerificationProblem → VerifiedRoll` に分けます。Proposalは元Program・SSAの値・自然ループの境界を保持し、1反復分から候補CFGを組みます。VerificationProblemは終了タグ・継続先の必要値・完了と比較のSMT式を公開します。VerifiedRollは反復打切りへの到達不能に加え、全分割のUNSATまたは[区間合成の証明](../src/verification/block_verify/region/composition.rs)を保持します。対象契約は全RAM・終了先・正常時の必要値・最初のfaultです。元の実行IRとPC・trace・命令予算は、それぞれの契約を保持します。
 
+[条件付き領域の復元](../src/transform/guarded_regions.rs)は、4〜8個の連続したguardから共通の反復を提案します。定数・アフィン式・bit位置の共通化には一時的なblock表現を使い、受理の比較には元の命令列を保持します。有限展開の完了と区間合成に加え、領域外の命令、単一入口、継続先で必要な値を関数全体で検査し、元の引数番号へ戻します。`--recover-loops`は従来のlane群が無い場合にこの経路を試し、[固定評価](../tools/corpora/guarded-regions-v1.m2.json)で構造距離・条件の規模・局所変数数を比較します。
+
 区間合成は、元の問い合わせを複数の入口・出口へ分けます。各区間で次の出口と共有値を照合し、両側の事後条件で次の入口の式を検査します。SSAから推測した式と受理根拠を分け、入口が満たす関係を前区間から接続します。局所反例は局所の検査結果として保持し、変換全体の反例には元の循環CFGでの再生を使います。[固定評価](../tools/corpora/compositional-roll-v1.m2.json)に、証明経路・生成C比較・構造指標を結んでいます。
 
 [入口条件の証跡](../src/verification/block_verify/region/invariants.rs)は、元の関数入口と戻り辺から成立を検査し、対象Programとheaderへ結び付けます。解析が出す上限のヒント、帰納検査を通した入口条件、領域の同値性、関数全体への適用を別の型で保持します。[復元経路](../src/transform/loop_recovery.rs)はこの順で検査し、追加候補が成立しない場合も先に検証した結果を保持します。

@@ -1,0 +1,389 @@
+{
+  "schema": "nirvana-guarded-regions-checkpoint-v1",
+  "milestones": [
+    "M1",
+    "M2",
+    "M0"
+  ],
+  "question": "Can conditional memory-updating regions unrolled by Clang be recovered as a loop with closer source topology?",
+  "scope": {
+    "input_profiles": 114,
+    "emissions": 158,
+    "generated": 153,
+    "unsupported": 5,
+    "model": "source-bound-guarded-region-roll-v1",
+    "region_contract": "return, complete RAM, first fault, continuation tag and needed values",
+    "boundaries": "Original machine IR retains its own PC, trace, instruction-budget and resume contracts. The display-loop replacement uses function endpoint observations.",
+    "limits": {
+      "source_instructions": 1024,
+      "query_instructions": 128,
+      "query_registers": 128,
+      "matched_lanes": [
+        4,
+        8
+      ]
+    }
+  },
+  "revisions": {
+    "baseline": {
+      "version": "nirvana 0.1.0 git=5b8288b8f7d2612381ba2c8812d33b758f1f2c2a source_dirty=false",
+      "sha256": "0ebe755363ea4346c39372478f584d56887724cc4d2fe16f97c111974f77bddd"
+    },
+    "candidate": {
+      "version": "nirvana 0.1.0 git=f68c5f97c212a7a5e306657fd28ef725732fdbaa source_dirty=false",
+      "sha256": "ae501ff267d63fde65c99aef81a959b4646923aece6de3dca602d6d77cb97028"
+    }
+  },
+  "inputs": {
+    "preceding_checkpoint": "tools/corpora/first-use-declarations-v1.m4.json",
+    "preceding_checkpoint_sha256": "50155aedd1546d45dc8a77c9fe8bb4d135966b16d6967c270bb778d440041f14",
+    "selection": "Identical114 input profiles and158 emissions as that checkpoint; report pairs retain their compiler, flags, object hashes, vector sets and contracts."
+  },
+  "observer": {
+    "schema": "nirvana-loop-recovery-evaluation-v3",
+    "source_revision": "5b8288b8f7d2612381ba2c8812d33b758f1f2c2a",
+    "rebaseline": "The v3 observer was installed before the paired comparison. All153 C bodies and selected IRs match the preceding M4 checkpoint across23 rebaseline groups. This migration is recorded separately from the strict same-observer improvement comparison.",
+    "budgets": "The preceding106 input profiles retain4096 guest steps; the eight graph profiles retain8192. Compiler flags, object hashes, input vectors, sanitizer modes and solver budgets are paired unchanged.",
+    "holdout": "Only aggregate outcomes and automated identity/quality gates were inspected."
+  },
+  "result": {
+    "identities": {
+      "development_profiles": 142,
+      "development_identical_objects": 142,
+      "development_generated": 137,
+      "development_identical_c": 136,
+      "development_changed_c": 1,
+      "development_identical_selected_ir": 136,
+      "holdout_profiles": 16,
+      "holdout_identical_objects": 16,
+      "holdout_generated": 16,
+      "holdout_identical_c": 16,
+      "holdout_changed_c": 0,
+      "holdout_identical_selected_ir": 16
+    },
+    "quality": {
+      "development": {
+        "before": {
+          "expression_nodes": 32808,
+          "condition_expression_nodes": 1978,
+          "locals": 733,
+          "gotos": 169,
+          "c_bytes": 702454,
+          "lexical_constant_ternaries": 4
+        },
+        "after": {
+          "expression_nodes": 32410,
+          "condition_expression_nodes": 1845,
+          "locals": 734,
+          "gotos": 169,
+          "c_bytes": 699554,
+          "lexical_constant_ternaries": 4
+        }
+      },
+      "holdout": {
+        "before": {
+          "expression_nodes": 4016,
+          "condition_expression_nodes": 884,
+          "locals": 106,
+          "gotos": 44,
+          "c_bytes": 86476,
+          "lexical_constant_ternaries": 64
+        },
+        "after": {
+          "expression_nodes": 4016,
+          "condition_expression_nodes": 884,
+          "locals": 106,
+          "gotos": 44,
+          "c_bytes": 86476,
+          "lexical_constant_ternaries": 64
+        }
+      }
+    },
+    "native_ir_c": {
+      "native": 7241,
+      "generated_O0": 21723,
+      "generated_O2": 21723,
+      "stage_comparisons": 966360
+    },
+    "architecture": {
+      "inconclusive": 11,
+      "passed": 142,
+      "not_run": 5
+    },
+    "regressions": 0,
+    "development_examples": [
+      {
+        "id": "bfs-clang18-O2",
+        "before": {
+          "expression_nodes": 1071,
+          "condition_expression_nodes": 227,
+          "locals": 15,
+          "gotos": 0,
+          "c_bytes": 11698,
+          "lexical_constant_ternaries": 0
+        },
+        "after": {
+          "expression_nodes": 673,
+          "condition_expression_nodes": 94,
+          "locals": 16,
+          "gotos": 0,
+          "c_bytes": 8798,
+          "lexical_constant_ternaries": 0
+        },
+        "before_distance": {
+          "metric": "nirvana-control-topology-v1",
+          "status": "exact",
+          "lower_bound": 66,
+          "upper_bound": 66
+        },
+        "after_distance": {
+          "metric": "nirvana-control-topology-v1",
+          "status": "exact",
+          "lower_bound": 21,
+          "upper_bound": 21
+        },
+        "proof": {
+          "kind": "guarded_regions",
+          "proposal_model": "source-bound-guarded-region-roll-v1",
+          "lanes": 6,
+          "completion": "unsat",
+          "proof_method": "cut_composition",
+          "checked": 14,
+          "context_model": "checked-region-function-context-v1",
+          "outside_instructions": 80,
+          "original_region_instructions": 90,
+          "candidate_region_instructions": 13,
+          "future_reads_checked": 12
+        }
+      }
+    ]
+  },
+  "validation": {
+    "full_rust": {
+      "revision": "f68c5f97c212a7a5e306657fd28ef725732fdbaa",
+      "command": [
+        "python3",
+        "tools/dev.py",
+        "cargo",
+        "test",
+        "--all-targets",
+        "--locked",
+        "--no-fail-fast",
+        "--",
+        "--nocapture"
+      ],
+      "returncode": 0,
+      "seconds": 506.88188541898853,
+      "log_sha256": "98b4d6122e0ef9faf6816602767d4ee658a93da43ed3f2784055899d6a57f26d",
+      "targets": 26,
+      "passed": 1817,
+      "failed": 0,
+      "ignored": 106
+    },
+    "focused": {
+      "actual_bfs": "97 vectors across three memory positions and two private-slot initializers:582 source/recovered IR endpoint comparisons, complete512-byte RAM and first fault.",
+      "proof_controls": "Real SMT completion and cut proofs, altered-store counterexample replay, missing-increment completion rejection, both continuation layouts, sparse ABI restoration and private-slot initialization independence."
+    },
+    "clippy": {
+      "status": "passed",
+      "log_sha256": "de29427295d576e8d7d0cf05ec3b913b1b6aced131ae7a1487e6dcfb2d892119"
+    },
+    "format": {
+      "status": "passed",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "pairs": [
+    {
+      "before": "graph-guarded-before-clang18-O0-default",
+      "after": "graph-guarded-after-clang18-O0-default",
+      "reports": {
+        "before_sha256": "3cb9d9f162ef897721dd9e58b7c11aac811822b97b9f4823b1dbdb9ec6feb1f0",
+        "after_sha256": "a98383c9519a569e63a59803c15589bd10046a3eb2c62af5bbac72a189f2e0b1"
+      }
+    },
+    {
+      "before": "graph-guarded-before-clang18-O0-selected",
+      "after": "graph-guarded-after-clang18-O0-selected",
+      "reports": {
+        "before_sha256": "f4f75f5e3a8dbf984914f6e559f2141b5b6dd7052974a647120742ab5f39b270",
+        "after_sha256": "64fa678916d1e2a3c31b808e8d590491ad934ed8642138ee416dfd7c8af889d4"
+      }
+    },
+    {
+      "before": "graph-guarded-before-clang18-O2-default",
+      "after": "graph-guarded-after-clang18-O2-default",
+      "reports": {
+        "before_sha256": "f4b25106c57b04a62b10facb0fe1cf913d219e5aa56c999ade89d05398fc00b0",
+        "after_sha256": "53a76ceebfbef75e90a7c4d865f0034376c0b01db8e3e6d67c87ac917217300f"
+      }
+    },
+    {
+      "before": "graph-guarded-before-clang18-O2-selected",
+      "after": "graph-guarded-after-clang18-O2-selected",
+      "reports": {
+        "before_sha256": "85d0fb95dab03e10163d926999da03453f6f95104d4aee96578a58e83b53e093",
+        "after_sha256": "f73746bbb088635aa022251154e0d9bbd5324a795578c00a41909c9c441f4848"
+      }
+    },
+    {
+      "before": "graph-guarded-before-gcc-O0-default",
+      "after": "graph-guarded-after-gcc-O0-default",
+      "reports": {
+        "before_sha256": "cf5a3a7c01f6c690326c9f8ac1978bbda75628f9d61fb79f0bd4c84a493605ac",
+        "after_sha256": "d182a0658db655a800bdaf41231d793d21bf098048aa3c1ae1a079e7352ee980"
+      }
+    },
+    {
+      "before": "graph-guarded-before-gcc-O0-selected",
+      "after": "graph-guarded-after-gcc-O0-selected",
+      "reports": {
+        "before_sha256": "bda52580d67cd287285491f8ea37f0f83ecc9e31af4d5df09f55d916cf367d5f",
+        "after_sha256": "ce4fee14d320ca5cd0fd5018aebc9cff25ca275df117924ec95fef7c43c8e667"
+      }
+    },
+    {
+      "before": "graph-guarded-before-gcc-O2-default",
+      "after": "graph-guarded-after-gcc-O2-default",
+      "reports": {
+        "before_sha256": "dd26411abd2ce59cc204a74f4bbc0d4c6c651159a8aa535e1de16e0d763bbf7d",
+        "after_sha256": "72dcc0f22cb9edc56fbe6bfcea4ac52ba03b563d206a0850b7c28ccfe3a25d60"
+      }
+    },
+    {
+      "before": "graph-guarded-before-gcc-O2-selected",
+      "after": "graph-guarded-after-gcc-O2-selected",
+      "reports": {
+        "before_sha256": "7c9bc9520fd1c8724ab99369e796c65d7da6ac2258954c3ab9b4e23ea15fcdca",
+        "after_sha256": "dc5271bb12966413f883bd884c14fc68254ddd9d73f1dcb015355e598add6e14"
+      }
+    },
+    {
+      "before": "guarded-before-clang18-O0",
+      "after": "guarded-after-clang18-O0",
+      "reports": {
+        "before_sha256": "e7019335c050abf5b27c2489fdff36770ef94597cc4c324c892103f045a6432c",
+        "after_sha256": "54488e885903ac715e13a6edfebe5d02baa729a7089aa45b55ccbb0fef5923dd"
+      }
+    },
+    {
+      "before": "guarded-before-clang18-O2",
+      "after": "guarded-after-clang18-O2",
+      "reports": {
+        "before_sha256": "3d7769c167dcd15cb743ec9c52ec5121b2ef2c7bc9fa7587cacc8751f7cf1518",
+        "after_sha256": "63d961199389266d0f531a7b14dd619911d9862eecc7155147aece5d865f7612"
+      }
+    },
+    {
+      "before": "guarded-before-default-bits",
+      "after": "guarded-after-default-bits",
+      "reports": {
+        "before_sha256": "9ead3503e804d2ccf6c81da4c558ed02c104477c01cc76bcfb2e1e6ac0b51a53",
+        "after_sha256": "5c11e6ea0f8d0f137466be3cbb39c0ada166937bc3a49b2ee16c2824f56fcff9"
+      }
+    },
+    {
+      "before": "guarded-before-default-nested",
+      "after": "guarded-after-default-nested",
+      "reports": {
+        "before_sha256": "d5d2ca8aafb23532cc5e2fafd68199fe1866237aa0c20dfacb9e2f2db082cc11",
+        "after_sha256": "3fec725957fc7b21fb90eb053811183a684c864b447bb013a0636e3fa93dfe75"
+      }
+    },
+    {
+      "before": "guarded-before-default-pair",
+      "after": "guarded-after-default-pair",
+      "reports": {
+        "before_sha256": "f44f30f1df976d98a49b9a0fd0ff3582d14c28eb4ae234eabb5e0641c9455a5a",
+        "after_sha256": "716834a528d8035c9b16f3419308bcf914e9cd9c3ae41ec0fb91c2fb74ff85e6"
+      }
+    },
+    {
+      "before": "guarded-before-default-population",
+      "after": "guarded-after-default-population",
+      "reports": {
+        "before_sha256": "8dc4d7db27d51936fd25caf3c7c3397a581585b5126c2beb853555967e1f9199",
+        "after_sha256": "4a55db16787484a7abf1404b03ba94ef101d4878b864b8a2c88bb9fb99596136"
+      }
+    },
+    {
+      "before": "guarded-before-default-software",
+      "after": "guarded-after-default-software",
+      "reports": {
+        "before_sha256": "ad4ebaf9a36257bd60669a6e2e83028fe679e8a4231f0558d62fa97f9895a37d",
+        "after_sha256": "ce5766995cbd29aa58177863847550c908cdf8d7d16062b5e6533c0b0fa6b867"
+      }
+    },
+    {
+      "before": "guarded-before-default-sse",
+      "after": "guarded-after-default-sse",
+      "reports": {
+        "before_sha256": "7d2e4aee15e1942ffe02cded9f472c6b6e0097d9c797c9585db31740a6c117f0",
+        "after_sha256": "055406745312bce50c7e8cce539ce24369709beb650faf671eaeb39370fa248f"
+      }
+    },
+    {
+      "before": "guarded-before-default-zero",
+      "after": "guarded-after-default-zero",
+      "reports": {
+        "before_sha256": "aa94bf45071fa94d59434885dbbb9255c2451e04de5a72a21f9363fd65b6677f",
+        "after_sha256": "9d828ee702ce20f03ecaa6f0af30bcf5c294dd7c7ab1f36738c40bbed7524aa0"
+      }
+    },
+    {
+      "before": "guarded-before-default32",
+      "after": "guarded-after-default32",
+      "reports": {
+        "before_sha256": "654b9dd6d747256c363117794ab78d7dcaaafa36005fff9ffbf4bc6e4a2e5a05",
+        "after_sha256": "f36d78fd95d1911e2c1fa84954796b3cb3ba494068e5f9d32df38e2251c0a208"
+      }
+    },
+    {
+      "before": "guarded-before-gcc-O0",
+      "after": "guarded-after-gcc-O0",
+      "reports": {
+        "before_sha256": "da7a02b153f1fd1de6248b39ba5d1aaa9f39c5ef71cf65baeafc629a43952b41",
+        "after_sha256": "03a17f261f6427fc2239f97d58b9286c99768978a9583a951038c873cea117dc"
+      }
+    },
+    {
+      "before": "guarded-before-gcc-O2",
+      "after": "guarded-after-gcc-O2",
+      "reports": {
+        "before_sha256": "722442852c1e159fc56db4d6abcb8dce0d23f8305ddcb57f3386e0b6a0485922",
+        "after_sha256": "dfa208bd001d14aa9e8f078b877636620c93d78d6c230bd919750cef1093f46d"
+      }
+    },
+    {
+      "before": "guarded-before-selected-nested",
+      "after": "guarded-after-selected-nested",
+      "reports": {
+        "before_sha256": "042798c42aa09a88eb98f700c183fdbe7fd1e6dd81d3ed8624ac4660529055e4",
+        "after_sha256": "35716eb0be9bd7498459150d90953572d505d88c6342e0889bcf0a9dab7ef440"
+      }
+    },
+    {
+      "before": "guarded-before-selected-pair",
+      "after": "guarded-after-selected-pair",
+      "reports": {
+        "before_sha256": "6b1b0ae727887b05063cef8406958a058a53c3bb579099df1257a3e59d6f96a1",
+        "after_sha256": "bcdade0865e83ddb424fdccf6f97132d3954d0b00e779321a7b6b49b530c600b"
+      }
+    },
+    {
+      "before": "guarded-before-selected32",
+      "after": "guarded-after-selected32",
+      "reports": {
+        "before_sha256": "7d1477afeef7c7a3644a2e15c59c0a4a27f120ede13de023f5d92aef54d4b686",
+        "after_sha256": "a5841dc1ff2e418ed820ec50fabe44cd981d93c23c4839915fb0fdba89b68c21"
+      }
+    }
+  ],
+  "remaining": "Only a bounded consecutive guarded group is recovered per attempt. BFS retains its first two specialized lanes; source topology remains different. Original unsupported inputs and stage-budget inconclusiveness remain in the denominator. Original variable and record identities are separate recovery work.",
+  "local_evidence": {
+    "path": "target/checkpoints/guarded-loops-v1",
+    "cold_archives": 46,
+    "manifest_sha256": "60150aad0ac95cacd9f1a9ceafa8de220fcebc7b0ae5e9254a8c5e9867dd55bc",
+    "retention": "Per-file SHA-256-verified archives retain input objects, IR, generated C, endpoint records and proof scripts; changed development C is also available in review."
+  }
+}
