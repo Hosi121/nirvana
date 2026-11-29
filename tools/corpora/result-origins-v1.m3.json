@@ -1,0 +1,208 @@
+{
+  "schema": "nirvana-selected-result-origins-m3-v1",
+  "milestones": [
+    "M3",
+    "M0"
+  ],
+  "goal": "Observe semantic result definitions and their final C local membership before proposing naming and lifetime changes.",
+  "baseline_binary_revision": "1f4e76cdb558237ee52f53edbbf947eddf56180a",
+  "candidate_revision": "e673d4dcfe8fbb6fa1a0ddc6570ebbcc684c2aba",
+  "core_revision": "19e9cec5e9ecf1f6a2edfecec49d0b4e2747d3b6",
+  "observer_revision": "e673d4dcfe8fbb6fa1a0ddc6570ebbcc684c2aba",
+  "contract": {
+    "source": "Actual final prepared display IR retained with signed local selection. MIR value IDs are scoped to this snapshot; assignment and lazy-branch context remain explicit.",
+    "observations": "Counts describe MIR result bindings and selected C-local membership. Other definitions include both copies and reloads.",
+    "limits": "4096 semantic bindings and bounded MIR/SSA construction; unavailable observations retain a reason.",
+    "use": "Naming/source-purpose hints and executable value bounds remain separate. This view supplies no memory equality or recovered source-variable identity."
+  },
+  "result": {
+    "unique_inputs": 78,
+    "emissions": 114,
+    "identities": {
+      "development_profiles": 98,
+      "development_identical_objects": 98,
+      "development_generated": 94,
+      "development_identical_c": 94,
+      "holdout_profiles": 16,
+      "holdout_identical_objects": 16,
+      "holdout_generated": 16,
+      "holdout_identical_c": 16
+    },
+    "identical_origin_manifests": 110,
+    "observations": {
+      "development": {
+        "statuses": {
+          "not_run": 4,
+          "measured": 94
+        },
+        "counts": {
+          "results": 28,
+          "materialized_results": 24,
+          "expression_results": 4,
+          "locals_with_other_definitions": 18
+        }
+      },
+      "holdout": {
+        "statuses": {
+          "measured": 16
+        },
+        "counts": {
+          "results": 0,
+          "materialized_results": 0,
+          "expression_results": 0,
+          "locals_with_other_definitions": 0
+        }
+      }
+    },
+    "architecture": {
+      "not_run": 4,
+      "passed": 109,
+      "inconclusive": 1
+    },
+    "native_ir_c": {
+      "native": 3934,
+      "generated_O0": 11802,
+      "generated_O2": 11802,
+      "stage_comparisons": 511470
+    },
+    "regressions": 0,
+    "adoption": "M3 observation groundwork adopted. All110 generated C bodies and result-origin manifests are identical under the same new observer; no naming or lifetime proposal is applied.",
+    "retained_limits": [
+      "Four GCC software-popcount helper-call profiles remain unsupported.",
+      "The existing SSE O0 unsigned-bound analysis remains inconclusive.",
+      "Original variable identities and register-copy origin propagation are outside this initial occurrence view."
+    ]
+  },
+  "comparisons": [
+    {
+      "kind": "software8",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "fd501ea6a712cd8fd489ed27fd75b1834e1b9ec079f3196c91f626eb9e0c9ba1",
+        "after_sha256": "e5e25932bc8fbc192876e3e6cbc7276393f76d9eb2b579c070c8986189c07386"
+      },
+      "regressions": 0
+    },
+    {
+      "kind": "zero16",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "0f5a80a933196dfd87171e3b4a79f6570c96e9d44ed62eda2c34dea4c358f80e",
+        "after_sha256": "1edb27128aea485526b212133997be0df5b3679333aec00bffc87dc8d45b4707"
+      },
+      "regressions": 0
+    },
+    {
+      "kind": "population8",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "ce4836a782a1542ae652cac731f96bc7bb0bd5b1a42b9e5e73b0f3c80da5c3d3",
+        "after_sha256": "7ec6a7e1a12963eeac592d60ec43ad34d53aac71016e1a621f03952d58c53b13"
+      },
+      "regressions": 0
+    },
+    {
+      "kind": "sse4",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "6bf8aad50de3b73ede6496f1df3596e687d8a795e33b71c6cf4504105ffa3f6c",
+        "after_sha256": "03c2379a42a69daccdad8a413a207cc7a28d95d5fad8f2d5c6504bde74af4288"
+      },
+      "regressions": 0
+    },
+    {
+      "kind": "bits6",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "78a3bfd09d036427f10928f8165d9543daf752b58c3608ef793f5273c1d88f4d",
+        "after_sha256": "381af7c35602b0f71caf68a242abf068b3d5579592a0a01a5dab196251f3db73"
+      },
+      "regressions": 0
+    },
+    {
+      "kind": "pair2",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "ce8c577e4909303772ef0329c324404bd7c73b926d33e74d139e9258f5588e35",
+        "after_sha256": "f9df5531c0df06a35c30d686022cd8507df2189020d4c85be778852ae101b90b"
+      },
+      "regressions": 0
+    },
+    {
+      "kind": "pair2",
+      "mode": "selected",
+      "reports": {
+        "before_sha256": "cc83c87e98b5b1e43d90732b8f776bffe1b0c684520f0b446fc91f223cbf365b",
+        "after_sha256": "85d8553b22c1334a54cf1148d2968d6b4ffa7191901451c83305e5c09d06567d"
+      },
+      "regressions": 0
+    },
+    {
+      "kind": "nested2",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "b7c2c2dd1d626baacc78f3c89dd38784c70489d844c08fca9b74ea02a7cfc643",
+        "after_sha256": "058cc2fefbcb5b47c40fae1498c380badc85acac9336d7250e71051efeaf046e"
+      },
+      "regressions": 0
+    },
+    {
+      "kind": "nested2",
+      "mode": "selected",
+      "reports": {
+        "before_sha256": "1bd968f125a3d860beed536b537680504b0774c3d0de8ae4c6a60e19d7297eb6",
+        "after_sha256": "15ebaa90b3d398f92128a3c6374aae97b7135939c13864fd4b828b7fd52e6048"
+      },
+      "regressions": 0
+    },
+    {
+      "kind": "fresh32",
+      "mode": "default",
+      "reports": {
+        "before_sha256": "054a3eb5d9b9ede5194edfa46cc33ce159f357ac830e0cb583633453a6fe3b58",
+        "after_sha256": "69c2356861639ab8d145899fa4e4b1f8dd022baf6ea01dc3f2bdca31de64fb73"
+      },
+      "regressions": 0
+    },
+    {
+      "kind": "fresh32",
+      "mode": "selected",
+      "reports": {
+        "before_sha256": "c2f7d223e55ad5b0cdb9a847fab5a44883b97912a3a57a5c12ab96493600ebf4",
+        "after_sha256": "1b0657c6ee49a05add7cc8fa04db23ac98c1ce43f7012274afa291a28143cdc3"
+      },
+      "regressions": 0
+    }
+  ],
+  "validation": {
+    "core_model_tests": {
+      "passed": 4,
+      "failed": 0
+    },
+    "probe_tests": {
+      "passed": 23,
+      "failed": 0,
+      "ignored": 1
+    },
+    "new_protocol_tests": {
+      "passed": 3,
+      "failed": 0
+    },
+    "runner_tests": {
+      "run": 11,
+      "skipped": 1
+    },
+    "report_replay_tests": {
+      "passed": 14,
+      "failed": 0
+    },
+    "clippy_all_targets": "passed",
+    "format": "passed"
+  },
+  "evidence": {
+    "local_directory": "target/checkpoints/result-origins-v1",
+    "storage": "Before and after raw reports archived per group with every file SHA-256 verified; development-only review C, IR and origin JSON retained.",
+    "baseline_observer": "The baseline uses the old clean CLI with the same new probe and Python reader as the candidate. CLI/probe outputs are checked for matching C. Strict comparison rejected the initial old-observer baseline, which was replaced by this full recollection."
+  },
+  "next": "Use result-to-store and load-location relations to propose names without narrowing aliasable reloads or changing C storage."
+}
