@@ -100,6 +100,7 @@ enum Operation {
     AddQuadwords,
     UnpackLow,
     MoveQuadword { store: bool },
+    MoveLowQuadword,
     MoveHigh,
     ShiftImmediate,
     ShuffleDwords,
@@ -182,6 +183,7 @@ impl Decoder<'_> {
             (Some(0x66), 0xd4) => Ok(Operation::AddQuadwords),
             (Some(0x66), 0x73) => Ok(Operation::ShiftImmediate),
             (Some(0x66), 0x70) => Ok(Operation::ShuffleDwords),
+            (Some(0xf3), 0x7e) => Ok(Operation::MoveLowQuadword),
             (Some(0x66), opcode @ (0x6e | 0x7e)) if self.rex & 8 != 0 => {
                 Ok(Operation::MoveQuadword {
                     store: opcode == 0x7e,
@@ -262,11 +264,12 @@ fn address_expr(address: Addressing, next: u64) -> Expr {
 ///
 /// This does not change `decode_at` or `decode_reference_at`. Supported forms
 /// are PXOR/XORPS, MOVAPS/UPS/DQA/DQU (register or m128), PUNPCKLQDQ (register
-/// or m128), MOVQ between a 64-bit GPR and XMM, and MOVHPS from m64. Register
+/// or m128), MOVQ between a 64-bit GPR and XMM, MOVQ from XMM/m64 to XMM,
+/// and MOVHPS from m64. Register
 /// PADDQ, PSHUFD and immediate PSRLQ/PSRLDQ use explicit 64-bit lane values.
 /// Shifts saturate at the vector/lane width. Legacy XOR/unpack
 /// memory operands, MOVAPS, and MOVDQA require 16-byte alignment. Other SIMD,
-/// VEX/EVEX, memory MOVQ/PADDQ/PSHUFD, and redundant prefixes return `DecodeError`.
+/// VEX/EVEX, GPR-form memory MOVQ/PADDQ/PSHUFD, and redundant prefixes return `DecodeError`.
 pub fn decode_vector_at(bytes: &[u8], address: u64) -> Result<VectorInstruction, DecodeError> {
     let mut decoder = Decoder {
         bytes,
@@ -390,7 +393,7 @@ pub fn decode_vector_at(bytes: &[u8], address: u64) -> Result<VectorInstruction,
         Source::Memory(memory) => {
             let (width, alignment) = match operation {
                 Operation::Move { alignment, .. } => (16, alignment),
-                Operation::MoveHigh => (8, 1),
+                Operation::MoveHigh | Operation::MoveLowQuadword => (8, 1),
                 _ => (16, 16),
             };
             let address = address_expr(memory, next);
@@ -417,6 +420,7 @@ pub fn decode_vector_at(bytes: &[u8], address: u64) -> Result<VectorInstruction,
         Operation::Move { .. } | Operation::MoveQuadword { store: false } => {
             (source_low, source_high)
         }
+        Operation::MoveLowQuadword => (source_low, Expr::Const(0)),
         Operation::Xor => (
             Expr::binary(BinaryOp::Xor, r(lane(register, false)), source_low),
             Expr::binary(BinaryOp::Xor, r(lane(register, true)), source_high),

@@ -93,6 +93,7 @@ fn all_register_codes_and_aliases_use_only_reserved_vector_registers() {
         (Some(0x66), 0xef),
         (Some(0x66), 0xd4),
         (Some(0x66), 0x6c),
+        (Some(0xf3), 0x7e),
     ] {
         for destination in 0..16 {
             for source in 0..16 {
@@ -117,6 +118,10 @@ fn all_register_codes_and_aliases_use_only_reserved_vector_registers() {
                 let source_low = 32 + source as usize * 2;
                 let mut expected = registers;
                 match opcode {
+                    0x7e => {
+                        expected[destination_low] = registers[source_low];
+                        expected[destination_low + 1] = 0;
+                    }
                     0x11 | 0x29 | 0x7f => {
                         expected[source_low..source_low + 2]
                             .copy_from_slice(&registers[destination_low..destination_low + 2]);
@@ -171,6 +176,27 @@ fn movq_all_gpr_xmm_codes_clears_high_lane_without_clobbering_gp_or_flags() {
             assert_eq!(result.registers[33 + destination as usize * 2], 0);
         }
     }
+}
+
+#[test]
+fn movq_m64_load_checks_exactly_eight_unaligned_bytes_and_zeroes_high_lane() {
+    let instruction = x86::decode_vector_at(&[0xf3, 0x0f, 0x7e, 0x07], 0).unwrap();
+    let mut registers = [u64::MAX; COUNT];
+    registers[x86::RDI] = BASE + 1;
+    let guard = instruction.memory.as_ref().unwrap();
+    assert_eq!(
+        (guard.width, guard.alignment, guard.access),
+        (8, 1, AccessKind::Read)
+    );
+    let bytes = [0x33, 0xef, 0xcd, 0xab, 0x89, 0x67, 0x45, 0x23, 0x01];
+    let actual = guarded(&instruction, &registers, BASE, &bytes).unwrap();
+    assert_eq!(actual.registers[..32], registers[..32]);
+    assert_eq!(&actual.registers[32..34], &[0x0123456789abcdef, 0]);
+    let report = program(&instruction)
+        .run_with_memory(&registers, BASE, &bytes[..8], 1)
+        .unwrap();
+    assert!(matches!(report.status, RunStatus::Fault(_)));
+    assert_eq!(report.state.registers[..64], registers[..64]);
 }
 
 fn immediate_code(register: u8, group: u8, immediate: u8) -> Vec<u8> {
@@ -380,6 +406,7 @@ fn legacy_decoders_remain_opt_out_and_unsupported_forms_fail_closed() {
         &[0x66, 0x0f, 0x73, 0xd8, 16],
         &[0x66, 0x0f, 0x70, 0xc1, 0xee],
         &[0x66, 0x48, 0x0f, 0x7e, 0xc0],
+        &[0xf3, 0x0f, 0x7e, 0x07],
     ] {
         assert!(x86::decode_at(bytes, 0).is_err());
         assert!(x86::decode_reference_at(bytes, 0).is_err());
@@ -486,7 +513,7 @@ fn native_oracle(
         } else if let Some(register) = case.source {
             format!("xmm{register}")
         } else {
-            let width = if case.mnemonic == "movhps" {
+            let width = if matches!(case.mnemonic, "movhps" | "movq") {
                 "qword"
             } else {
                 "xmmword"
@@ -606,6 +633,7 @@ fn assembler_encoded_forms_match_native_sse_results_memory_and_preserved_flags()
         "pxor",
         "xorps",
         "punpcklqdq",
+        "movq",
     ] {
         for destination in [0, 7, 8, 15] {
             for source in [0, 7, 8, 15] {
