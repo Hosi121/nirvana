@@ -33,6 +33,8 @@ pub mod signed_expr;
 pub mod simplify;
 pub mod word_signed_division;
 
+pub mod loop_latches;
 pub(crate) mod region_frame;
+pub mod region_rewrite;
 
 pub mod guarded_regions;

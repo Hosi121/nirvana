@@ -430,3 +430,5 @@ fn actual_prepared_display_checked_storage_lowering() {
 
 #[path = "region_extraction/lanes.rs"]
 mod lanes;
+#[path = "region_extraction/latches.rs"]
+mod latches;
