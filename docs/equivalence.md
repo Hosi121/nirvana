@@ -175,6 +175,8 @@ glibcの配置は[tcbhead_t](https://github.com/bminor/glibc/blob/master/sysdeps
 PLT照合はENDBR64・BND付きJMPを受理し、通常RAM profileではMPXを無効、CETを非追跡として扱います。
 BND PLTの形式は[GNU ldのbndplt](https://sourceware.org/binutils/docs-2.29/ld/Options.html)、MPX状態は[Intel SDM Appendix E](https://cdrdv2-public.intel.com/835781/325462-sdm-vol-1-2abcd-3abcd-4.pdf)を参照してください。
 
+moduleの`UD2`（`0F 0B`）は、1命令の予算を消費して`Status::InvalidOpcode`（生成Cのstatus 11）で停止します。PCはUD2の先頭、全レジスタとRAMは命令開始時の値です。予算0では命令予算切れが先に判定されます。解析SSAは全guest registerを観測する`invalid-opcode`境界で終わり、正常継続のcall summaryはopaqueとして保持します。命令の定義は[Intel SDM Vol.2B](https://www.intel.com/content/dam/www/public/us/en/documents/manuals/64-ia-32-architectures-software-developer-vol-2b-manual.pdf)を参照してください。
+
 DIV/IDIVは8/16/32/64-bitのレジスタ／メモリsourceを扱います。
 命令予算を消費し、sourceを一度評価してから、二倍幅の被除数を割ります。
 領域外のメモリsourceは通常のRAM faultで停止します。

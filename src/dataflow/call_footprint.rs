@@ -332,6 +332,9 @@ fn preflight(source: &[Instruction], registers: usize, work: &mut Work) -> Resul
     }
     for instruction in source {
         let assignments = match instruction {
+            Instruction::InvalidOpcode { .. } => {
+                return Err("call footprint trap outcome is not summarized".into());
+            }
             Instruction::StoreString { .. } | Instruction::MoveString { .. } => {
                 return Err("call footprint string transfer requires a checked summary".into());
             }
@@ -559,6 +562,10 @@ fn local_source(
                     } else if offset != Some(0) {
                         local.reject("tail transfer does not restore the entry stack pointer");
                     }
+                    &[]
+                }
+                Instruction::InvalidOpcode { .. } => {
+                    local.reject("trap outcome is not summarized");
                     &[]
                 }
                 Instruction::Return { extra_pop, .. } => {

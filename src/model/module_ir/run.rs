@@ -183,6 +183,10 @@ impl Program {
                         machine.registers[crate::binary::x86::RDX] = d;
                         pc += u64::from(*size);
                     }
+                    Instruction::InvalidOpcode { .. } => {
+                        machine.step(pc, &[]).map_err(stop)?;
+                        return Err(Status::InvalidOpcode);
+                    }
                     Instruction::Core(instruction) => {
                         machine.step(pc, &instruction.assignments).map_err(stop)?;
                         pc = match &instruction.control {

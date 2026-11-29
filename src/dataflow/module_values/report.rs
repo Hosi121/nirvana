@@ -406,6 +406,7 @@ impl Json {
                 BoundaryKind::MoveString { .. } => "move-string",
                 BoundaryKind::Tail => "tail",
                 BoundaryKind::Return => "return",
+                BoundaryKind::InvalidOpcode => "invalid-opcode",
             })?;
             if let BoundaryKind::Call { continuation }
             | BoundaryKind::Divide { continuation, .. }

@@ -188,6 +188,9 @@ pub fn validate(
                     }
                     &[]
                 }
+                Instruction::InvalidOpcode { .. } => {
+                    return Err("call footprint validation trap outcome is not summarized".into());
+                }
                 Instruction::Return { extra_pop, .. } => {
                     observed_reads |= 1 << RSP.0;
                     if *extra_pop != 0

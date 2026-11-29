@@ -282,6 +282,12 @@ fn shape(instruction: &Instruction) -> IrInstruction {
                 Control::Return(Expr::Const(0))
             },
         },
+        Instruction::InvalidOpcode { address } => IrInstruction {
+            address: *address,
+            size: 2,
+            assignments: vec![],
+            control: Control::Return(Expr::Const(0)),
+        },
         Instruction::Return { address, size, .. } => IrInstruction {
             address: *address,
             size: *size,
@@ -449,7 +455,16 @@ fn lift_function_inner(
                     (instruction, original)
                 }
                 Err(scalar) => {
-                    if let Ok(string) = x86::decode_string_at(source, address) {
+                    if source.starts_with(&[0x0f, 0x0b]) {
+                        (
+                            Instruction::InvalidOpcode { address },
+                            DecodedInstruction {
+                                address,
+                                size: 2,
+                                operation: Operation::Nop,
+                            },
+                        )
+                    } else if let Ok(string) = x86::decode_string_at(source, address) {
                         let instruction = match string.operation {
                             x86::StringOperation::Direction(backwards) => {
                                 Instruction::Core(IrInstruction {
@@ -619,7 +634,9 @@ fn lift_function_inner(
                 Control::Branch { target, .. } => Flow::Branch(target),
                 Control::Return(_) => Flow::Return,
             },
-            Instruction::Transfer { link: None, .. } | Instruction::Return { .. } => Flow::Return,
+            Instruction::Transfer { link: None, .. }
+            | Instruction::Return { .. }
+            | Instruction::InvalidOpcode { .. } => Flow::Return,
             _ => Flow::Next,
         };
         locations.push(Location::new(

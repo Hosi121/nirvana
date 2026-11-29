@@ -167,6 +167,10 @@ pub(super) fn validate(
                     &Control::Return(Expr::Const(0))
                 }
             }
+            Instruction::InvalidOpcode { .. } => {
+                check.inputs(&all)?;
+                &Control::Return(Expr::Const(0))
+            }
             Instruction::Return { .. } => {
                 check.read(
                     &Expr::load(Expr::Register(Reg(RSP)), Width::U64),

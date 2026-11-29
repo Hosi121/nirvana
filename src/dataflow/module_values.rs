@@ -55,6 +55,7 @@ pub enum BoundaryKind {
     },
     Tail,
     Return,
+    InvalidOpcode,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -593,6 +594,12 @@ impl Projection<'_> {
                     self.boundaries.push((address, BoundaryKind::Tail));
                     Control::Return(Expr::Const(0))
                 }
+            }
+            Instruction::InvalidOpcode { .. } => {
+                let all: Vec<_> = (0..self.guest_registers).map(Reg).collect();
+                self.observe(address, &mut assignments, &all)?;
+                self.boundaries.push((address, BoundaryKind::InvalidOpcode));
+                Control::Return(Expr::Const(0))
             }
             Instruction::Return { .. } => {
                 self.read(

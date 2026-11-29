@@ -237,7 +237,9 @@ fn function_plan(
                 link.map(Control::Jump)
                     .unwrap_or(Control::Return(Expr::Const(0)))
             }
-            Instruction::Return { .. } => Control::Return(Expr::Const(0)),
+            Instruction::Return { .. } | Instruction::InvalidOpcode { .. } => {
+                Control::Return(Expr::Const(0))
+            }
         };
         metadata.push(IrInstruction {
             address: instruction.address(),
@@ -890,6 +892,7 @@ fn validate_observation(
         (
             Instruction::Transfer { .. }
             | Instruction::Return { .. }
+            | Instruction::InvalidOpcode { .. }
             | Instruction::Divide { .. }
             | Instruction::StoreString { .. }
             | Instruction::MoveString { .. },
@@ -907,11 +910,12 @@ fn validate_observation(
             }
             None
         }
-        (Instruction::Transfer { link: None, .. } | Instruction::Return { .. }, None)
-            if point.site.assignment.is_none() =>
-        {
-            Some(Expr::Const(0))
-        }
+        (
+            Instruction::Transfer { link: None, .. }
+            | Instruction::Return { .. }
+            | Instruction::InvalidOpcode { .. },
+            None,
+        ) if point.site.assignment.is_none() => Some(Expr::Const(0)),
         _ => return Err("module local unexpected observation role".into()),
     };
     if let Some(expression) = expression {
@@ -1029,7 +1033,9 @@ fn append_edges(
         Instruction::Transfer {
             link: Some(link), ..
         } => append(*link, None)?,
-        Instruction::Transfer { link: None, .. } | Instruction::Return { .. } => {}
+        Instruction::Transfer { link: None, .. }
+        | Instruction::Return { .. }
+        | Instruction::InvalidOpcode { .. } => {}
     }
     Ok(())
 }

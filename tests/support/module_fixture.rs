@@ -89,6 +89,7 @@ pub(crate) fn expected_with_state(
         Status::Suspended(module_ir::Limit::Instructions) => (4, [0; 3]),
         Status::Suspended(module_ir::Limit::Imports) => (5, [0; 3]),
         Status::DivideError => (10, [0; 3]),
+        Status::InvalidOpcode => (11, [0; 3]),
         other => panic!("unexpected {other:?}"),
     };
     result.extend([

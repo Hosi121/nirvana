@@ -35,5 +35,7 @@ mod module_readable_render;
 mod module_sparse;
 #[path = "module/module_tail_dispatch.rs"]
 mod module_tail_dispatch;
+#[path = "module/module_trap.rs"]
+mod module_trap;
 #[path = "module/module_values.rs"]
 mod module_values;

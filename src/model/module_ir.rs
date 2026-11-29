@@ -57,6 +57,10 @@ pub enum Instruction {
         size: u32,
         extra_pop: u16,
     },
+    /// UD2 raises #UD at this PC after charging one instruction, with no writes.
+    InvalidOpcode {
+        address: u64,
+    },
     Vector(crate::binary::x86::VectorInstruction),
 }
 impl Instruction {
@@ -67,6 +71,7 @@ impl Instruction {
             | Self::StoreString { address, .. }
             | Self::MoveString { address, .. }
             | Self::Return { address, .. }
+            | Self::InvalidOpcode { address }
             | Self::Divide { address, .. } => *address,
             Self::Vector(i) => i.address,
         }
@@ -80,6 +85,7 @@ impl Instruction {
             | Self::Return { size, .. }
             | Self::Divide { size, .. } => *size,
             Self::Vector(i) => i.size,
+            Self::InvalidOpcode { .. } => 2,
         }
     }
 }
@@ -202,6 +208,8 @@ pub enum Status {
     Alignment(Fault),
     /// x86 #DE: zero divisor or quotient outside the destination width.
     DivideError,
+    /// Architectural #UD from the explicitly decoded UD2 instruction.
+    InvalidOpcode,
     Environment(String),
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

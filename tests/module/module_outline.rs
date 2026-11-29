@@ -91,6 +91,11 @@ fn check_plan(module: &Module, plan: &Plan) {
                         }
                     );
                 }
+                Instruction::InvalidOpcode { .. } => {
+                    assert_eq!(instruction.size, 2);
+                    assert!(instruction.assignments.is_empty());
+                    assert_eq!(instruction.control, Control::Return(Expr::Const(0)));
+                }
                 Instruction::Return { size, .. } => {
                     assert_eq!(instruction.size, *size);
                     assert!(instruction.assignments.is_empty());

@@ -639,6 +639,7 @@ impl Renderer<'_> {
                 inner,
                 "goto nv_exit;",
             )?,
+            Instruction::InvalidOpcode { .. } => line(code, inner, "s->status=11; goto nv_exit;"),
             Instruction::Core(instruction) => body_expressions
                 .assignments(
                     code,
@@ -901,9 +902,9 @@ impl Renderer<'_> {
             | Instruction::MoveString { .. }
             | Instruction::Divide { .. }
             | Instruction::Transfer { link: Some(_), .. } => line(code, indent, &destination(next)),
-            Instruction::Return { .. } | Instruction::Transfer { link: None, .. } => {
-                line(code, indent, "goto nv_exit;")
-            }
+            Instruction::Return { .. }
+            | Instruction::Transfer { link: None, .. }
+            | Instruction::InvalidOpcode { .. } => line(code, indent, "goto nv_exit;"),
         }
         Ok(())
     }

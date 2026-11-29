@@ -82,6 +82,9 @@ pub fn emit_c(module: &Module) -> Result<String, String> {
                 divide_statement(&mut code, &expressions, instruction, 3, "return s->status;")?;
                 set_pc(&mut code, next);
             }
+            Instruction::InvalidOpcode { .. } => {
+                code.push_str("            return s->status=11;\n");
+            }
             Instruction::Core(instruction) => {
                 expressions
                     .assignments(&mut code, 3, &instruction.assignments)

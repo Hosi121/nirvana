@@ -182,6 +182,12 @@ fn shape_instruction(instruction: &Instruction, end: u64) -> IrInstruction {
                 Control::Return(Expr::Const(0))
             },
         },
+        Instruction::InvalidOpcode { address } => IrInstruction {
+            address: *address,
+            size: 2,
+            assignments: vec![],
+            control: Control::Return(Expr::Const(0)),
+        },
         Instruction::Return { address, size, .. } => IrInstruction {
             address: *address,
             size: *size,
