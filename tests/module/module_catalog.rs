@@ -98,7 +98,7 @@ fn large_catalog_preserves_late_required_calls_and_open_dynamic_targets() {
 #[test]
 fn large_catalog_reports_unsupported_required_code_before_optional_candidates() {
     let scratch = native::Scratch::new();
-    let bytes = build(&scratch, "ret", "ud2");
+    let bytes = build(&scratch, "ret", "hlt");
     let error = module_ir::lift_elf(
         &bytes,
         "fixture",
@@ -109,7 +109,7 @@ fn large_catalog_reports_unsupported_required_code_before_optional_candidates() 
     )
     .unwrap_err();
     assert!(
-        error.0.contains("late") && error.0.contains("0f 0b"),
+        error.0.contains("late") && error.0.contains("opcode f4"),
         "{error}"
     );
 }
