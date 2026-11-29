@@ -239,6 +239,7 @@ impl Problem {
                 verdict: Verdict::Unknown(UnknownReason::BoundaryMapping),
             }));
         }
+        let solver = solver.clone().with_context_simplification();
         let deadline = Instant::now() + budget.min(Duration::from_secs(30));
         for (index, phase) in [Phase::Base, Phase::Feedback].into_iter().enumerate() {
             if Instant::now() >= deadline {
@@ -250,7 +251,7 @@ impl Problem {
             }
             let verdict =
                 self.query(phase)
-                    .check_script(solver, self.query(phase).smt2(), Some(deadline));
+                    .check_script(&solver, self.query(phase).smt2(), Some(deadline));
             if verdict != Verdict::EquivalentUnderModel {
                 return Outcome::Unproved(Box::new(Failure {
                     phase,

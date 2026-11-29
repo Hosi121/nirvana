@@ -311,6 +311,7 @@ pub struct Solver {
     executable: PathBuf,
     arguments: Vec<std::ffi::OsString>,
     timeout: Duration,
+    context_simplification: bool,
 }
 
 impl Solver {
@@ -319,6 +320,7 @@ impl Solver {
             executable: executable.into(),
             arguments: Vec::new(),
             timeout: Duration::from_secs(2),
+            context_simplification: false,
         }
     }
     pub fn with_timeout(mut self, timeout: Duration) -> Self {
@@ -337,6 +339,12 @@ impl Solver {
     }
     pub(crate) fn limited_to(&self, timeout: Duration) -> Self {
         self.clone().with_timeout(self.timeout.min(timeout))
+    }
+    /// Reduce guarded path expressions for induction queries, keeping the
+    /// original assertions, model reconstruction and wall-clock limit.
+    pub(crate) fn with_context_simplification(mut self) -> Self {
+        self.context_simplification = true;
+        self
     }
     pub fn check(&self, before: &Expr, after: &Expr) -> Verdict {
         match pure_query(before, after) {
@@ -390,8 +398,13 @@ impl Solver {
     }
 
     pub(crate) fn run_smt(&self, smt2: &str, values: &[String]) -> Result<String, UnknownReason> {
+        let check = if self.context_simplification {
+            "(check-sat-using (then simplify ctx-solver-simplify smt))"
+        } else {
+            "(check-sat)"
+        };
         let mut script = format!(
-            "(set-option :timeout {})\n(set-option :produce-models true)\n(set-option :pp.bv-literals true)\n{}(check-sat)\n",
+            "(set-option :timeout {})\n(set-option :produce-models true)\n(set-option :pp.bv-literals true)\n{}{check}\n",
             self.timeout.as_millis(),
             smt2
         );
