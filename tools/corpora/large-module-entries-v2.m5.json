@@ -1,0 +1,1697 @@
+{
+  "schema": "nirvana-large-module-instructions-v2",
+  "date": "2026-11-30",
+  "split": "development",
+  "scope": "selected entry-rooted modules; generation and strict compilation; application execution is a separate gate",
+  "input_manifest": "large-module-entries-v2.json",
+  "input_manifest_sha256": "7976b776ca9a819d1efc7e36c796791c04b0a0306dbeb0338073c47fbfce3bfa",
+  "build_manifest": "large-programs-v2.json",
+  "build_manifest_sha256": "db9312259ea2b99ca78a46070e5dc5ce39fb2fa97a86eee01a92d609c6055785",
+  "implementation_revisions": [
+    "333c3b9",
+    "b58c029",
+    "6d30bc7",
+    "31baa1e",
+    "551ee7c"
+  ],
+  "baseline_note": "b58c029 already includes MOVQ loads and UD2; compares subsequent packed unpack, narrow/half XMM transfers and code-volume materialization",
+  "earlier_eight_entry_checkpoint": "large-module-entries-v1.m5.json",
+  "validation": {
+    "vector_tests": 12,
+    "trap_cases": 74,
+    "generated_trap_comparisons": 444,
+    "native_trap": "SIGILL; core files disabled in child",
+    "complete_module_suite": {
+      "command": "python3 tools/dev.py cargo test --locked --test module",
+      "passed": 64,
+      "failed": 0,
+      "ignored": 1,
+      "seconds": 510.45,
+      "ignored_reason": "optional Z3 guarded-dispatch check"
+    },
+    "clippy": "all-targets -D warnings passed",
+    "python_audit_tests": 7,
+    "fmt": "cargo fmt --all -- --check passed"
+  },
+  "preserved_c_hashes": [
+    {
+      "binary": "sqlite3",
+      "symbol": "sqlite3MemRoundup"
+    },
+    {
+      "binary": "sqlite3",
+      "symbol": "sqlite3_stricmp"
+    },
+    {
+      "binary": "sqlite3",
+      "symbol": "sqlite3_complete"
+    },
+    {
+      "binary": "sqlite3",
+      "symbol": "SHA3Final"
+    },
+    {
+      "binary": "lua",
+      "symbol": "luaV_shiftl"
+    },
+    {
+      "binary": "lua",
+      "symbol": "lua_xmove"
+    }
+  ],
+  "summary": {
+    "before": {
+      "entries": 11,
+      "ir": 6,
+      "c": 6,
+      "compile_O0": 6,
+      "compile_O2": 6
+    },
+    "after": {
+      "entries": 11,
+      "ir": 8,
+      "c": 8,
+      "compile_O0": 8,
+      "compile_O2": 7
+    }
+  },
+  "before": {
+    "schema": "nirvana-large-module-probe-v1",
+    "collector_sha256": "7308cf299da73d7d0ab059393ace4e7d296b2b61a1d0ee2fd8118488a8e6322f",
+    "manifest_sha256": "7976b776ca9a819d1efc7e36c796791c04b0a0306dbeb0338073c47fbfce3bfa",
+    "nirvana_sha256": "520ad6356bffb4f2f6ac1d02f84cec59582ff3611060ce33cb7b34845500c6ac",
+    "nirvana_version": "nirvana 0.1.0 git=b58c0293ec1a5bde001a866f40184ca197a683f1 source_dirty=false",
+    "compiler": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+    "limits": {
+      "stage_seconds": 30,
+      "address_space_bytes": 1073741824,
+      "output_file_bytes": 16777216
+    },
+    "cases": [
+      {
+        "binary": "sqlite3",
+        "binary_sha256": "39726cbd032976407ff7bdb3bf23affa8f2ca8930b9ec0f8d5bc224275552a7f",
+        "symbol": "main",
+        "outputs": {
+          "module-ir": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/sqlite/sqlite3",
+              "--symbol",
+              "main",
+              "--emit",
+              "module-ir"
+            ],
+            "status": "failed",
+            "exit_code": 1,
+            "seconds": 0.09573,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": "module function \"sqlite3WalCheckpoint\": x86 decode at 0xb9c8e: unsupported prefix 0xf0; vector fallback: x86 decode at 0xb9c8e: unsupported vector opcode or prefix sequence\n",
+            "failure_kind": "instruction_or_lifting"
+          },
+          "module-locals-c": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/sqlite/sqlite3",
+              "--symbol",
+              "main",
+              "--emit",
+              "module-locals-c"
+            ],
+            "status": "failed",
+            "exit_code": 1,
+            "seconds": 0.094993,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": "module function \"sqlite3WalCheckpoint\": x86 decode at 0xb9c8e: unsupported prefix 0xf0; vector fallback: x86 decode at 0xb9c8e: unsupported vector opcode or prefix sequence\n",
+            "failure_kind": "instruction_or_lifting"
+          }
+        }
+      },
+      {
+        "binary": "sqlite3",
+        "binary_sha256": "39726cbd032976407ff7bdb3bf23affa8f2ca8930b9ec0f8d5bc224275552a7f",
+        "symbol": "sqlite3MemRoundup",
+        "outputs": {
+          "module-ir": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/sqlite/sqlite3",
+              "--symbol",
+              "sqlite3MemRoundup",
+              "--emit",
+              "module-ir"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 0.092283,
+            "stdout_bytes": 11472,
+            "stdout_sha256": "3ad320720a477d0dcc66a49119ddcbcc679edd4f5ef478b124ec5328679e336a",
+            "stderr": "module coverage: 1/1888 code regions materialized; 1887 unavailable; dynamic targets remain checked\n"
+          },
+          "module-locals-c": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/sqlite/sqlite3",
+              "--symbol",
+              "sqlite3MemRoundup",
+              "--emit",
+              "module-locals-c"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 0.196651,
+            "stdout_bytes": 7734117,
+            "stdout_sha256": "d0d992c26c86446abb7a756c0af2b5e323149cac829785b7df6c2a5021eaaa51",
+            "stderr": "module coverage: 1/1888 code regions materialized; 1887 unavailable; dynamic targets remain checked\nmodule locals: 1 functions, 0 fallback; 12 variables, 16 resume bindings, 0 call reloads\nmodule structure: 1 structured, 0 goto; 0 direct calls, 0 dynamic calls, 0 import calls; 0 guarded tails, 0 key switches\n"
+          }
+        },
+        "compiles": [
+          {
+            "optimization": "O0",
+            "command": [
+              "gcc",
+              "-x",
+              "c",
+              "-std=c11",
+              "-Wall",
+              "-Wextra",
+              "-Werror",
+              "-pedantic",
+              "-O0",
+              "-c",
+              "/home/hosi/nirvana/target/runs/run-9nelbq6f/out/sqlite-sqlite3MemRoundup-module-locals-c.stdout",
+              "-o",
+              "/home/hosi/nirvana/target/runs/run-9nelbq6f/out/compiled.o"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 2.352468,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": ""
+          },
+          {
+            "optimization": "O2",
+            "command": [
+              "gcc",
+              "-x",
+              "c",
+              "-std=c11",
+              "-Wall",
+              "-Wextra",
+              "-Werror",
+              "-pedantic",
+              "-O2",
+              "-c",
+              "/home/hosi/nirvana/target/runs/run-9nelbq6f/out/sqlite-sqlite3MemRoundup-module-locals-c.stdout",
+              "-o",
+              "/home/hosi/nirvana/target/runs/run-9nelbq6f/out/compiled.o"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 2.90221,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": ""
+          }
+        ]
+      },
+      {
+        "binary": "sqlite3",
+        "binary_sha256": "39726cbd032976407ff7bdb3bf23affa8f2ca8930b9ec0f8d5bc224275552a7f",
+        "symbol": "sqlite3_stricmp",
+        "outputs": {
+          "module-ir": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/sqlite/sqlite3",
+              "--symbol",
+              "sqlite3_stricmp",
+              "--emit",
+              "module-ir"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 0.09423,
+            "stdout_bytes": 84520,
+            "stdout_sha256": "08dfaaff8c64b05f416acb615aaf1e1f9d269a60929cac3c4dd618c92144acae",
+            "stderr": "module coverage: 1/1888 code regions materialized; 1887 unavailable; dynamic targets remain checked\n"
+          },
+          "module-locals-c": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/sqlite/sqlite3",
+              "--symbol",
+              "sqlite3_stricmp",
+              "--emit",
+              "module-locals-c"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 0.248264,
+            "stdout_bytes": 7751916,
+            "stdout_sha256": "ac71949f7042fdb6f211473b2676a97490b9cc319a4070c8658cb71ccd17f9ef",
+            "stderr": "module coverage: 1/1888 code regions materialized; 1887 unavailable; dynamic targets remain checked\nmodule locals: 1 functions, 0 fallback; 29 variables, 141 resume bindings, 0 call reloads\nmodule structure: 1 structured, 0 goto; 0 direct calls, 0 dynamic calls, 0 import calls; 0 guarded tails, 0 key switches\n"
+          }
+        },
+        "compiles": [
+          {
+            "optimization": "O0",
+            "command": [
+              "gcc",
+              "-x",
+              "c",
+              "-std=c11",
+              "-Wall",
+              "-Wextra",
+              "-Werror",
+              "-pedantic",
+              "-O0",
+              "-c",
+              "/home/hosi/nirvana/target/runs/run-9nelbq6f/out/sqlite-sqlite3_stricmp-module-locals-c.stdout",
+              "-o",
+              "/home/hosi/nirvana/target/runs/run-9nelbq6f/out/compiled.o"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 2.404957,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": ""
+          },
+          {
+            "optimization": "O2",
+            "command": [
+              "gcc",
+              "-x",
+              "c",
+              "-std=c11",
+              "-Wall",
+              "-Wextra",
+              "-Werror",
+              "-pedantic",
+              "-O2",
+              "-c",
+              "/home/hosi/nirvana/target/runs/run-9nelbq6f/out/sqlite-sqlite3_stricmp-module-locals-c.stdout",
+              "-o",
+              "/home/hosi/nirvana/target/runs/run-9nelbq6f/out/compiled.o"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 3.10979,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": ""
+          }
+        ]
+      },
+      {
+        "binary": "sqlite3",
+        "binary_sha256": "39726cbd032976407ff7bdb3bf23affa8f2ca8930b9ec0f8d5bc224275552a7f",
+        "symbol": "sqlite3_complete",
+        "outputs": {
+          "module-ir": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/sqlite/sqlite3",
+              "--symbol",
+              "sqlite3_complete",
+              "--emit",
+              "module-ir"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 0.103204,
+            "stdout_bytes": 803898,
+            "stdout_sha256": "484d626bef22d06bcbb75167cecd48e9706f2a78b24ff61e974d87e41176a8a5",
+            "stderr": "module coverage: 1/1888 code regions materialized; 1887 unavailable; dynamic targets remain checked\n"
+          },
+          "module-locals-c": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/sqlite/sqlite3",
+              "--symbol",
+              "sqlite3_complete",
+              "--emit",
+              "module-locals-c"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 0.916577,
+            "stdout_bytes": 7941586,
+            "stdout_sha256": "a0e416afe308ccf6ce30f6efe0339872ca222da92615a6dfdb66dd5701dc7995",
+            "stderr": "module coverage: 1/1888 code regions materialized; 1887 unavailable; dynamic targets remain checked\nmodule locals: 1 functions, 0 fallback; 45 variables, 3526 resume bindings, 0 call reloads\nmodule structure: 0 structured, 1 goto; 0 direct calls, 1 dynamic calls, 0 import calls; 0 guarded tails, 0 key switches\n"
+          }
+        },
+        "compiles": [
+          {
+            "optimization": "O0",
+            "command": [
+              "gcc",
+              "-x",
+              "c",
+              "-std=c11",
+              "-Wall",
+              "-Wextra",
+              "-Werror",
+              "-pedantic",
+              "-O0",
+              "-c",
+              "/home/hosi/nirvana/target/runs/run-9nelbq6f/out/sqlite-sqlite3_complete-module-locals-c.stdout",
+              "-o",
+              "/home/hosi/nirvana/target/runs/run-9nelbq6f/out/compiled.o"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 2.801973,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": ""
+          },
+          {
+            "optimization": "O2",
+            "command": [
+              "gcc",
+              "-x",
+              "c",
+              "-std=c11",
+              "-Wall",
+              "-Wextra",
+              "-Werror",
+              "-pedantic",
+              "-O2",
+              "-c",
+              "/home/hosi/nirvana/target/runs/run-9nelbq6f/out/sqlite-sqlite3_complete-module-locals-c.stdout",
+              "-o",
+              "/home/hosi/nirvana/target/runs/run-9nelbq6f/out/compiled.o"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 3.859619,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": ""
+          }
+        ]
+      },
+      {
+        "binary": "sqlite3",
+        "binary_sha256": "39726cbd032976407ff7bdb3bf23affa8f2ca8930b9ec0f8d5bc224275552a7f",
+        "symbol": "SHA3Final",
+        "outputs": {
+          "module-ir": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/sqlite/sqlite3",
+              "--symbol",
+              "SHA3Final",
+              "--emit",
+              "module-ir"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 0.202062,
+            "stdout_bytes": 4329416,
+            "stdout_sha256": "f383c03aa5747d94a612d41b6266462e2b02a58ecf9c197cef37d12b2320016a",
+            "stderr": "module coverage: 3/1888 code regions materialized; 1885 unavailable; dynamic targets remain checked\n"
+          },
+          "module-locals-c": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/sqlite/sqlite3",
+              "--symbol",
+              "SHA3Final",
+              "--emit",
+              "module-locals-c"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 0.650945,
+            "stdout_bytes": 8482168,
+            "stdout_sha256": "a25bfb381c606f6b80928f7db31b5b321374f997b95487b47c772baa583b13dc",
+            "stderr": "module coverage: 3/1888 code regions materialized; 1885 unavailable; dynamic targets remain checked\nmodule locals: 1 functions, 2 fallback; 45 variables, 764 resume bindings, 12 call reloads\nmodule structure: 3 structured, 0 goto; 5 direct calls, 0 dynamic calls, 1 import calls; 0 guarded tails, 0 key switches\n"
+          }
+        },
+        "compiles": [
+          {
+            "optimization": "O0",
+            "command": [
+              "gcc",
+              "-x",
+              "c",
+              "-std=c11",
+              "-Wall",
+              "-Wextra",
+              "-Werror",
+              "-pedantic",
+              "-O0",
+              "-c",
+              "/home/hosi/nirvana/target/runs/run-9nelbq6f/out/sqlite-SHA3Final-module-locals-c.stdout",
+              "-o",
+              "/home/hosi/nirvana/target/runs/run-9nelbq6f/out/compiled.o"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 3.912482,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": ""
+          },
+          {
+            "optimization": "O2",
+            "command": [
+              "gcc",
+              "-x",
+              "c",
+              "-std=c11",
+              "-Wall",
+              "-Wextra",
+              "-Werror",
+              "-pedantic",
+              "-O2",
+              "-c",
+              "/home/hosi/nirvana/target/runs/run-9nelbq6f/out/sqlite-SHA3Final-module-locals-c.stdout",
+              "-o",
+              "/home/hosi/nirvana/target/runs/run-9nelbq6f/out/compiled.o"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 6.670279,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": ""
+          }
+        ]
+      },
+      {
+        "binary": "lua",
+        "binary_sha256": "3a4089d53f05902c0ef50b7990fa3918243c38448928de0ae0da2561ee5d5ca6",
+        "symbol": "main",
+        "outputs": {
+          "module-ir": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/lua/lua",
+              "--symbol",
+              "main",
+              "--emit",
+              "module-ir"
+            ],
+            "status": "failed",
+            "exit_code": 1,
+            "seconds": 0.10873,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": "module function \"genlink\": control leaves bounded code region at 0x15b45\n",
+            "failure_kind": "other"
+          },
+          "module-locals-c": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/lua/lua",
+              "--symbol",
+              "main",
+              "--emit",
+              "module-locals-c"
+            ],
+            "status": "failed",
+            "exit_code": 1,
+            "seconds": 0.098721,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": "module function \"genlink\": control leaves bounded code region at 0x15b45\n",
+            "failure_kind": "other"
+          }
+        }
+      },
+      {
+        "binary": "lua",
+        "binary_sha256": "3a4089d53f05902c0ef50b7990fa3918243c38448928de0ae0da2561ee5d5ca6",
+        "symbol": "luaV_shiftl",
+        "outputs": {
+          "module-ir": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/lua/lua",
+              "--symbol",
+              "luaV_shiftl",
+              "--emit",
+              "module-ir"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 0.098329,
+            "stdout_bytes": 78750,
+            "stdout_sha256": "715238a3a223a7bafc22a6acad9e40efd82bf232b46f7d028ebdced2a1fb2a4f",
+            "stderr": "module coverage: 1/698 code regions materialized; 697 unavailable; dynamic targets remain checked\n"
+          },
+          "module-locals-c": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/lua/lua",
+              "--symbol",
+              "luaV_shiftl",
+              "--emit",
+              "module-locals-c"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 0.150099,
+            "stdout_bytes": 1651335,
+            "stdout_sha256": "6cd4e1b60804d93c4f6ad17c3fb200321f2eea6eaec89f4061f7bbb320658f86",
+            "stderr": "module coverage: 1/698 code regions materialized; 697 unavailable; dynamic targets remain checked\nmodule locals: 1 functions, 0 fallback; 16 variables, 106 resume bindings, 0 call reloads\nmodule structure: 1 structured, 0 goto; 0 direct calls, 0 dynamic calls, 0 import calls; 0 guarded tails, 0 key switches\n"
+          }
+        },
+        "compiles": [
+          {
+            "optimization": "O0",
+            "command": [
+              "gcc",
+              "-x",
+              "c",
+              "-std=c11",
+              "-Wall",
+              "-Wextra",
+              "-Werror",
+              "-pedantic",
+              "-O0",
+              "-c",
+              "/home/hosi/nirvana/target/runs/run-9nelbq6f/out/lua-luaV_shiftl-module-locals-c.stdout",
+              "-o",
+              "/home/hosi/nirvana/target/runs/run-9nelbq6f/out/compiled.o"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 0.552005,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": ""
+          },
+          {
+            "optimization": "O2",
+            "command": [
+              "gcc",
+              "-x",
+              "c",
+              "-std=c11",
+              "-Wall",
+              "-Wextra",
+              "-Werror",
+              "-pedantic",
+              "-O2",
+              "-c",
+              "/home/hosi/nirvana/target/runs/run-9nelbq6f/out/lua-luaV_shiftl-module-locals-c.stdout",
+              "-o",
+              "/home/hosi/nirvana/target/runs/run-9nelbq6f/out/compiled.o"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 1.048147,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": ""
+          }
+        ]
+      },
+      {
+        "binary": "lua",
+        "binary_sha256": "3a4089d53f05902c0ef50b7990fa3918243c38448928de0ae0da2561ee5d5ca6",
+        "symbol": "lua_xmove",
+        "outputs": {
+          "module-ir": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/lua/lua",
+              "--symbol",
+              "lua_xmove",
+              "--emit",
+              "module-ir"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 0.101388,
+            "stdout_bytes": 124215,
+            "stdout_sha256": "1379c04c77820d9220d0b3fa2e49ee69fa657b09c9dab147e12f9453bdd5d6ad",
+            "stderr": "module coverage: 1/698 code regions materialized; 697 unavailable; dynamic targets remain checked\n"
+          },
+          "module-locals-c": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/lua/lua",
+              "--symbol",
+              "lua_xmove",
+              "--emit",
+              "module-locals-c"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 0.148955,
+            "stdout_bytes": 1666535,
+            "stdout_sha256": "2a07ddba94b2a8229a3fae532a54a27d5ec113522009f36555b794ddb6118e7c",
+            "stderr": "module coverage: 1/698 code regions materialized; 697 unavailable; dynamic targets remain checked\nmodule locals: 1 functions, 0 fallback; 28 variables, 263 resume bindings, 0 call reloads\nmodule structure: 1 structured, 0 goto; 0 direct calls, 0 dynamic calls, 0 import calls; 0 guarded tails, 0 key switches\n"
+          }
+        },
+        "compiles": [
+          {
+            "optimization": "O0",
+            "command": [
+              "gcc",
+              "-x",
+              "c",
+              "-std=c11",
+              "-Wall",
+              "-Wextra",
+              "-Werror",
+              "-pedantic",
+              "-O0",
+              "-c",
+              "/home/hosi/nirvana/target/runs/run-9nelbq6f/out/lua-lua_xmove-module-locals-c.stdout",
+              "-o",
+              "/home/hosi/nirvana/target/runs/run-9nelbq6f/out/compiled.o"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 0.545462,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": ""
+          },
+          {
+            "optimization": "O2",
+            "command": [
+              "gcc",
+              "-x",
+              "c",
+              "-std=c11",
+              "-Wall",
+              "-Wextra",
+              "-Werror",
+              "-pedantic",
+              "-O2",
+              "-c",
+              "/home/hosi/nirvana/target/runs/run-9nelbq6f/out/lua-lua_xmove-module-locals-c.stdout",
+              "-o",
+              "/home/hosi/nirvana/target/runs/run-9nelbq6f/out/compiled.o"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 0.999168,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": ""
+          }
+        ]
+      },
+      {
+        "binary": "bzip2",
+        "binary_sha256": "cf106e9c77e81ef294197a34a2a1c5df5e4212fa712b0bdad4358fd5bafd64f4",
+        "symbol": "main",
+        "outputs": {
+          "module-ir": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/bzip2/bzip2",
+              "--symbol",
+              "main",
+              "--emit",
+              "module-ir"
+            ],
+            "status": "failed",
+            "exit_code": 1,
+            "seconds": 0.099407,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": "module function \"BZ2_decompress\": x86 decode at 0x1b268: unsupported opcode 0f 62; vector fallback: x86 decode at 0x1b268: unsupported vector opcode or mandatory prefix\n",
+            "failure_kind": "instruction_or_lifting"
+          },
+          "module-locals-c": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/bzip2/bzip2",
+              "--symbol",
+              "main",
+              "--emit",
+              "module-locals-c"
+            ],
+            "status": "failed",
+            "exit_code": 1,
+            "seconds": 0.094925,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": "module function \"BZ2_decompress\": x86 decode at 0x1b268: unsupported opcode 0f 62; vector fallback: x86 decode at 0x1b268: unsupported vector opcode or mandatory prefix\n",
+            "failure_kind": "instruction_or_lifting"
+          }
+        }
+      },
+      {
+        "binary": "bzip2",
+        "binary_sha256": "cf106e9c77e81ef294197a34a2a1c5df5e4212fa712b0bdad4358fd5bafd64f4",
+        "symbol": "BZ2_bzBuffToBuffDecompress",
+        "outputs": {
+          "module-ir": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/bzip2/bzip2",
+              "--symbol",
+              "BZ2_bzBuffToBuffDecompress",
+              "--emit",
+              "module-ir"
+            ],
+            "status": "failed",
+            "exit_code": 1,
+            "seconds": 0.094545,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": "module function \"BZ2_decompress\": x86 decode at 0x1b268: unsupported opcode 0f 62; vector fallback: x86 decode at 0x1b268: unsupported vector opcode or mandatory prefix\n",
+            "failure_kind": "instruction_or_lifting"
+          },
+          "module-locals-c": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/bzip2/bzip2",
+              "--symbol",
+              "BZ2_bzBuffToBuffDecompress",
+              "--emit",
+              "module-locals-c"
+            ],
+            "status": "failed",
+            "exit_code": 1,
+            "seconds": 0.099702,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": "module function \"BZ2_decompress\": x86 decode at 0x1b268: unsupported opcode 0f 62; vector fallback: x86 decode at 0x1b268: unsupported vector opcode or mandatory prefix\n",
+            "failure_kind": "instruction_or_lifting"
+          }
+        }
+      },
+      {
+        "binary": "bzip2",
+        "binary_sha256": "cf106e9c77e81ef294197a34a2a1c5df5e4212fa712b0bdad4358fd5bafd64f4",
+        "symbol": "BZ2_decompress",
+        "outputs": {
+          "module-ir": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/bzip2/bzip2",
+              "--symbol",
+              "BZ2_decompress",
+              "--emit",
+              "module-ir"
+            ],
+            "status": "failed",
+            "exit_code": 1,
+            "seconds": 0.097758,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": "module function \"BZ2_decompress\": x86 decode at 0x1b268: unsupported opcode 0f 62; vector fallback: x86 decode at 0x1b268: unsupported vector opcode or mandatory prefix\n",
+            "failure_kind": "instruction_or_lifting"
+          },
+          "module-locals-c": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/bzip2/bzip2",
+              "--symbol",
+              "BZ2_decompress",
+              "--emit",
+              "module-locals-c"
+            ],
+            "status": "failed",
+            "exit_code": 1,
+            "seconds": 0.095072,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": "module function \"BZ2_decompress\": x86 decode at 0x1b268: unsupported opcode 0f 62; vector fallback: x86 decode at 0x1b268: unsupported vector opcode or mandatory prefix\n",
+            "failure_kind": "instruction_or_lifting"
+          }
+        }
+      }
+    ]
+  },
+  "after": {
+    "schema": "nirvana-large-module-probe-v1",
+    "collector_sha256": "5c9a4e018c405403515eefb3cdee2834853386ae287cf3d602ea1ed89325a150",
+    "manifest_sha256": "7976b776ca9a819d1efc7e36c796791c04b0a0306dbeb0338073c47fbfce3bfa",
+    "nirvana_sha256": "52f7993003f7afcdfc4eb747676f561a1795b6f21369994602742c55243458a2",
+    "nirvana_version": "nirvana 0.1.0 git=560dd3b8352a9994c45766d0298c86bb2c6d3bcd source_dirty=false",
+    "compiler": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+    "limits": {
+      "stage_seconds": 30,
+      "address_space_bytes": 1073741824,
+      "output_file_bytes": 16777216
+    },
+    "cases": [
+      {
+        "binary": "sqlite3",
+        "binary_sha256": "39726cbd032976407ff7bdb3bf23affa8f2ca8930b9ec0f8d5bc224275552a7f",
+        "symbol": "main",
+        "outputs": {
+          "module-ir": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/sqlite/sqlite3",
+              "--symbol",
+              "main",
+              "--emit",
+              "module-ir"
+            ],
+            "status": "failed",
+            "exit_code": 1,
+            "seconds": 0.116377,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": "module function \"sqlite3WalCheckpoint\": x86 decode at 0xb9c8e: unsupported prefix 0xf0; vector fallback: x86 decode at 0xb9c8e: unsupported vector opcode or prefix sequence\n",
+            "failure_kind": "instruction_or_lifting"
+          },
+          "module-locals-c": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/sqlite/sqlite3",
+              "--symbol",
+              "main",
+              "--emit",
+              "module-locals-c"
+            ],
+            "status": "failed",
+            "exit_code": 1,
+            "seconds": 0.123803,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": "module function \"sqlite3WalCheckpoint\": x86 decode at 0xb9c8e: unsupported prefix 0xf0; vector fallback: x86 decode at 0xb9c8e: unsupported vector opcode or prefix sequence\n",
+            "failure_kind": "instruction_or_lifting"
+          }
+        }
+      },
+      {
+        "binary": "sqlite3",
+        "binary_sha256": "39726cbd032976407ff7bdb3bf23affa8f2ca8930b9ec0f8d5bc224275552a7f",
+        "symbol": "sqlite3MemRoundup",
+        "outputs": {
+          "module-ir": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/sqlite/sqlite3",
+              "--symbol",
+              "sqlite3MemRoundup",
+              "--emit",
+              "module-ir"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 0.121938,
+            "stdout_bytes": 11472,
+            "stdout_sha256": "3ad320720a477d0dcc66a49119ddcbcc679edd4f5ef478b124ec5328679e336a",
+            "stderr": "module coverage: 1/1888 code regions materialized; 1887 unavailable; dynamic targets remain checked\n"
+          },
+          "module-locals-c": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/sqlite/sqlite3",
+              "--symbol",
+              "sqlite3MemRoundup",
+              "--emit",
+              "module-locals-c"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 0.324256,
+            "stdout_bytes": 7734117,
+            "stdout_sha256": "d0d992c26c86446abb7a756c0af2b5e323149cac829785b7df6c2a5021eaaa51",
+            "stderr": "module coverage: 1/1888 code regions materialized; 1887 unavailable; dynamic targets remain checked\nmodule locals: 1 functions, 0 fallback; 12 variables, 16 resume bindings, 0 call reloads\nmodule structure: 1 structured, 0 goto; 0 direct calls, 0 dynamic calls, 0 import calls; 0 guarded tails, 0 key switches\n"
+          }
+        },
+        "compiles": [
+          {
+            "optimization": "O0",
+            "command": [
+              "gcc",
+              "-x",
+              "c",
+              "-std=c11",
+              "-Wall",
+              "-Wextra",
+              "-Werror",
+              "-pedantic",
+              "-O0",
+              "-c",
+              "/home/hosi/nirvana/target/runs/run-3gscriaj/out/sqlite-sqlite3MemRoundup-module-locals-c.stdout",
+              "-o",
+              "/home/hosi/nirvana/target/runs/run-3gscriaj/out/compiled.o"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 4.593558,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": ""
+          },
+          {
+            "optimization": "O2",
+            "command": [
+              "gcc",
+              "-x",
+              "c",
+              "-std=c11",
+              "-Wall",
+              "-Wextra",
+              "-Werror",
+              "-pedantic",
+              "-O2",
+              "-c",
+              "/home/hosi/nirvana/target/runs/run-3gscriaj/out/sqlite-sqlite3MemRoundup-module-locals-c.stdout",
+              "-o",
+              "/home/hosi/nirvana/target/runs/run-3gscriaj/out/compiled.o"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 5.604857,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": ""
+          }
+        ]
+      },
+      {
+        "binary": "sqlite3",
+        "binary_sha256": "39726cbd032976407ff7bdb3bf23affa8f2ca8930b9ec0f8d5bc224275552a7f",
+        "symbol": "sqlite3_stricmp",
+        "outputs": {
+          "module-ir": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/sqlite/sqlite3",
+              "--symbol",
+              "sqlite3_stricmp",
+              "--emit",
+              "module-ir"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 0.127531,
+            "stdout_bytes": 84520,
+            "stdout_sha256": "08dfaaff8c64b05f416acb615aaf1e1f9d269a60929cac3c4dd618c92144acae",
+            "stderr": "module coverage: 1/1888 code regions materialized; 1887 unavailable; dynamic targets remain checked\n"
+          },
+          "module-locals-c": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/sqlite/sqlite3",
+              "--symbol",
+              "sqlite3_stricmp",
+              "--emit",
+              "module-locals-c"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 0.481466,
+            "stdout_bytes": 7751916,
+            "stdout_sha256": "ac71949f7042fdb6f211473b2676a97490b9cc319a4070c8658cb71ccd17f9ef",
+            "stderr": "module coverage: 1/1888 code regions materialized; 1887 unavailable; dynamic targets remain checked\nmodule locals: 1 functions, 0 fallback; 29 variables, 141 resume bindings, 0 call reloads\nmodule structure: 1 structured, 0 goto; 0 direct calls, 0 dynamic calls, 0 import calls; 0 guarded tails, 0 key switches\n"
+          }
+        },
+        "compiles": [
+          {
+            "optimization": "O0",
+            "command": [
+              "gcc",
+              "-x",
+              "c",
+              "-std=c11",
+              "-Wall",
+              "-Wextra",
+              "-Werror",
+              "-pedantic",
+              "-O0",
+              "-c",
+              "/home/hosi/nirvana/target/runs/run-3gscriaj/out/sqlite-sqlite3_stricmp-module-locals-c.stdout",
+              "-o",
+              "/home/hosi/nirvana/target/runs/run-3gscriaj/out/compiled.o"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 4.097524,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": ""
+          },
+          {
+            "optimization": "O2",
+            "command": [
+              "gcc",
+              "-x",
+              "c",
+              "-std=c11",
+              "-Wall",
+              "-Wextra",
+              "-Werror",
+              "-pedantic",
+              "-O2",
+              "-c",
+              "/home/hosi/nirvana/target/runs/run-3gscriaj/out/sqlite-sqlite3_stricmp-module-locals-c.stdout",
+              "-o",
+              "/home/hosi/nirvana/target/runs/run-3gscriaj/out/compiled.o"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 5.751081,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": ""
+          }
+        ]
+      },
+      {
+        "binary": "sqlite3",
+        "binary_sha256": "39726cbd032976407ff7bdb3bf23affa8f2ca8930b9ec0f8d5bc224275552a7f",
+        "symbol": "sqlite3_complete",
+        "outputs": {
+          "module-ir": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/sqlite/sqlite3",
+              "--symbol",
+              "sqlite3_complete",
+              "--emit",
+              "module-ir"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 0.178031,
+            "stdout_bytes": 803898,
+            "stdout_sha256": "484d626bef22d06bcbb75167cecd48e9706f2a78b24ff61e974d87e41176a8a5",
+            "stderr": "module coverage: 1/1888 code regions materialized; 1887 unavailable; dynamic targets remain checked\n"
+          },
+          "module-locals-c": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/sqlite/sqlite3",
+              "--symbol",
+              "sqlite3_complete",
+              "--emit",
+              "module-locals-c"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 1.488593,
+            "stdout_bytes": 7941586,
+            "stdout_sha256": "a0e416afe308ccf6ce30f6efe0339872ca222da92615a6dfdb66dd5701dc7995",
+            "stderr": "module coverage: 1/1888 code regions materialized; 1887 unavailable; dynamic targets remain checked\nmodule locals: 1 functions, 0 fallback; 45 variables, 3526 resume bindings, 0 call reloads\nmodule structure: 0 structured, 1 goto; 0 direct calls, 1 dynamic calls, 0 import calls; 0 guarded tails, 0 key switches\n"
+          }
+        },
+        "compiles": [
+          {
+            "optimization": "O0",
+            "command": [
+              "gcc",
+              "-x",
+              "c",
+              "-std=c11",
+              "-Wall",
+              "-Wextra",
+              "-Werror",
+              "-pedantic",
+              "-O0",
+              "-c",
+              "/home/hosi/nirvana/target/runs/run-3gscriaj/out/sqlite-sqlite3_complete-module-locals-c.stdout",
+              "-o",
+              "/home/hosi/nirvana/target/runs/run-3gscriaj/out/compiled.o"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 5.007046,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": ""
+          },
+          {
+            "optimization": "O2",
+            "command": [
+              "gcc",
+              "-x",
+              "c",
+              "-std=c11",
+              "-Wall",
+              "-Wextra",
+              "-Werror",
+              "-pedantic",
+              "-O2",
+              "-c",
+              "/home/hosi/nirvana/target/runs/run-3gscriaj/out/sqlite-sqlite3_complete-module-locals-c.stdout",
+              "-o",
+              "/home/hosi/nirvana/target/runs/run-3gscriaj/out/compiled.o"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 7.214828,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": ""
+          }
+        ]
+      },
+      {
+        "binary": "sqlite3",
+        "binary_sha256": "39726cbd032976407ff7bdb3bf23affa8f2ca8930b9ec0f8d5bc224275552a7f",
+        "symbol": "SHA3Final",
+        "outputs": {
+          "module-ir": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/sqlite/sqlite3",
+              "--symbol",
+              "SHA3Final",
+              "--emit",
+              "module-ir"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 0.325381,
+            "stdout_bytes": 4329416,
+            "stdout_sha256": "f383c03aa5747d94a612d41b6266462e2b02a58ecf9c197cef37d12b2320016a",
+            "stderr": "module coverage: 3/1888 code regions materialized; 1885 unavailable; dynamic targets remain checked\n"
+          },
+          "module-locals-c": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/sqlite/sqlite3",
+              "--symbol",
+              "SHA3Final",
+              "--emit",
+              "module-locals-c"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 1.000106,
+            "stdout_bytes": 8482168,
+            "stdout_sha256": "a25bfb381c606f6b80928f7db31b5b321374f997b95487b47c772baa583b13dc",
+            "stderr": "module coverage: 3/1888 code regions materialized; 1885 unavailable; dynamic targets remain checked\nmodule locals: 1 functions, 2 fallback; 45 variables, 764 resume bindings, 12 call reloads\nmodule structure: 3 structured, 0 goto; 5 direct calls, 0 dynamic calls, 1 import calls; 0 guarded tails, 0 key switches\n"
+          }
+        },
+        "compiles": [
+          {
+            "optimization": "O0",
+            "command": [
+              "gcc",
+              "-x",
+              "c",
+              "-std=c11",
+              "-Wall",
+              "-Wextra",
+              "-Werror",
+              "-pedantic",
+              "-O0",
+              "-c",
+              "/home/hosi/nirvana/target/runs/run-3gscriaj/out/sqlite-SHA3Final-module-locals-c.stdout",
+              "-o",
+              "/home/hosi/nirvana/target/runs/run-3gscriaj/out/compiled.o"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 7.15218,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": ""
+          },
+          {
+            "optimization": "O2",
+            "command": [
+              "gcc",
+              "-x",
+              "c",
+              "-std=c11",
+              "-Wall",
+              "-Wextra",
+              "-Werror",
+              "-pedantic",
+              "-O2",
+              "-c",
+              "/home/hosi/nirvana/target/runs/run-3gscriaj/out/sqlite-SHA3Final-module-locals-c.stdout",
+              "-o",
+              "/home/hosi/nirvana/target/runs/run-3gscriaj/out/compiled.o"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 12.694837,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": ""
+          }
+        ]
+      },
+      {
+        "binary": "lua",
+        "binary_sha256": "3a4089d53f05902c0ef50b7990fa3918243c38448928de0ae0da2561ee5d5ca6",
+        "symbol": "main",
+        "outputs": {
+          "module-ir": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/lua/lua",
+              "--symbol",
+              "main",
+              "--emit",
+              "module-ir"
+            ],
+            "status": "failed",
+            "exit_code": 1,
+            "seconds": 0.11719,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": "module function \"genlink\": control leaves bounded code region at 0x15b45\n",
+            "failure_kind": "other"
+          },
+          "module-locals-c": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/lua/lua",
+              "--symbol",
+              "main",
+              "--emit",
+              "module-locals-c"
+            ],
+            "status": "failed",
+            "exit_code": 1,
+            "seconds": 0.118059,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": "module function \"genlink\": control leaves bounded code region at 0x15b45\n",
+            "failure_kind": "other"
+          }
+        }
+      },
+      {
+        "binary": "lua",
+        "binary_sha256": "3a4089d53f05902c0ef50b7990fa3918243c38448928de0ae0da2561ee5d5ca6",
+        "symbol": "luaV_shiftl",
+        "outputs": {
+          "module-ir": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/lua/lua",
+              "--symbol",
+              "luaV_shiftl",
+              "--emit",
+              "module-ir"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 0.114266,
+            "stdout_bytes": 78750,
+            "stdout_sha256": "715238a3a223a7bafc22a6acad9e40efd82bf232b46f7d028ebdced2a1fb2a4f",
+            "stderr": "module coverage: 1/698 code regions materialized; 697 unavailable; dynamic targets remain checked\n"
+          },
+          "module-locals-c": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/lua/lua",
+              "--symbol",
+              "luaV_shiftl",
+              "--emit",
+              "module-locals-c"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 0.229052,
+            "stdout_bytes": 1651335,
+            "stdout_sha256": "6cd4e1b60804d93c4f6ad17c3fb200321f2eea6eaec89f4061f7bbb320658f86",
+            "stderr": "module coverage: 1/698 code regions materialized; 697 unavailable; dynamic targets remain checked\nmodule locals: 1 functions, 0 fallback; 16 variables, 106 resume bindings, 0 call reloads\nmodule structure: 1 structured, 0 goto; 0 direct calls, 0 dynamic calls, 0 import calls; 0 guarded tails, 0 key switches\n"
+          }
+        },
+        "compiles": [
+          {
+            "optimization": "O0",
+            "command": [
+              "gcc",
+              "-x",
+              "c",
+              "-std=c11",
+              "-Wall",
+              "-Wextra",
+              "-Werror",
+              "-pedantic",
+              "-O0",
+              "-c",
+              "/home/hosi/nirvana/target/runs/run-3gscriaj/out/lua-luaV_shiftl-module-locals-c.stdout",
+              "-o",
+              "/home/hosi/nirvana/target/runs/run-3gscriaj/out/compiled.o"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 0.922646,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": ""
+          },
+          {
+            "optimization": "O2",
+            "command": [
+              "gcc",
+              "-x",
+              "c",
+              "-std=c11",
+              "-Wall",
+              "-Wextra",
+              "-Werror",
+              "-pedantic",
+              "-O2",
+              "-c",
+              "/home/hosi/nirvana/target/runs/run-3gscriaj/out/lua-luaV_shiftl-module-locals-c.stdout",
+              "-o",
+              "/home/hosi/nirvana/target/runs/run-3gscriaj/out/compiled.o"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 1.730475,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": ""
+          }
+        ]
+      },
+      {
+        "binary": "lua",
+        "binary_sha256": "3a4089d53f05902c0ef50b7990fa3918243c38448928de0ae0da2561ee5d5ca6",
+        "symbol": "lua_xmove",
+        "outputs": {
+          "module-ir": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/lua/lua",
+              "--symbol",
+              "lua_xmove",
+              "--emit",
+              "module-ir"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 0.12164,
+            "stdout_bytes": 124215,
+            "stdout_sha256": "1379c04c77820d9220d0b3fa2e49ee69fa657b09c9dab147e12f9453bdd5d6ad",
+            "stderr": "module coverage: 1/698 code regions materialized; 697 unavailable; dynamic targets remain checked\n"
+          },
+          "module-locals-c": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/lua/lua",
+              "--symbol",
+              "lua_xmove",
+              "--emit",
+              "module-locals-c"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 0.220202,
+            "stdout_bytes": 1666535,
+            "stdout_sha256": "2a07ddba94b2a8229a3fae532a54a27d5ec113522009f36555b794ddb6118e7c",
+            "stderr": "module coverage: 1/698 code regions materialized; 697 unavailable; dynamic targets remain checked\nmodule locals: 1 functions, 0 fallback; 28 variables, 263 resume bindings, 0 call reloads\nmodule structure: 1 structured, 0 goto; 0 direct calls, 0 dynamic calls, 0 import calls; 0 guarded tails, 0 key switches\n"
+          }
+        },
+        "compiles": [
+          {
+            "optimization": "O0",
+            "command": [
+              "gcc",
+              "-x",
+              "c",
+              "-std=c11",
+              "-Wall",
+              "-Wextra",
+              "-Werror",
+              "-pedantic",
+              "-O0",
+              "-c",
+              "/home/hosi/nirvana/target/runs/run-3gscriaj/out/lua-lua_xmove-module-locals-c.stdout",
+              "-o",
+              "/home/hosi/nirvana/target/runs/run-3gscriaj/out/compiled.o"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 0.915619,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": ""
+          },
+          {
+            "optimization": "O2",
+            "command": [
+              "gcc",
+              "-x",
+              "c",
+              "-std=c11",
+              "-Wall",
+              "-Wextra",
+              "-Werror",
+              "-pedantic",
+              "-O2",
+              "-c",
+              "/home/hosi/nirvana/target/runs/run-3gscriaj/out/lua-lua_xmove-module-locals-c.stdout",
+              "-o",
+              "/home/hosi/nirvana/target/runs/run-3gscriaj/out/compiled.o"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 1.83202,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": ""
+          }
+        ]
+      },
+      {
+        "binary": "bzip2",
+        "binary_sha256": "cf106e9c77e81ef294197a34a2a1c5df5e4212fa712b0bdad4358fd5bafd64f4",
+        "symbol": "main",
+        "outputs": {
+          "module-ir": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/bzip2/bzip2",
+              "--symbol",
+              "main",
+              "--emit",
+              "module-ir"
+            ],
+            "status": "failed",
+            "exit_code": 1,
+            "seconds": 0.319191,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": "module function \"compressStream\": x86 decode at 0x20213: unsupported prefix 0xf2; vector fallback: x86 decode at 0x20213: unsupported vector opcode or prefix sequence\n",
+            "failure_kind": "instruction_or_lifting"
+          },
+          "module-locals-c": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/bzip2/bzip2",
+              "--symbol",
+              "main",
+              "--emit",
+              "module-locals-c"
+            ],
+            "status": "failed",
+            "exit_code": 1,
+            "seconds": 0.319876,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": "module function \"compressStream\": x86 decode at 0x20213: unsupported prefix 0xf2; vector fallback: x86 decode at 0x20213: unsupported vector opcode or prefix sequence\n",
+            "failure_kind": "instruction_or_lifting"
+          }
+        }
+      },
+      {
+        "binary": "bzip2",
+        "binary_sha256": "cf106e9c77e81ef294197a34a2a1c5df5e4212fa712b0bdad4358fd5bafd64f4",
+        "symbol": "BZ2_bzBuffToBuffDecompress",
+        "outputs": {
+          "module-ir": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/bzip2/bzip2",
+              "--symbol",
+              "BZ2_bzBuffToBuffDecompress",
+              "--emit",
+              "module-ir"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 0.790331,
+            "stdout_bytes": 13874924,
+            "stdout_sha256": "f5bdee568ba372a2c1dfcae4d94f21e66f97451fbd786f241e321abbc9ebb7fb",
+            "stderr": ""
+          },
+          "module-locals-c": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/bzip2/bzip2",
+              "--symbol",
+              "BZ2_bzBuffToBuffDecompress",
+              "--emit",
+              "module-locals-c"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 8.119494,
+            "stdout_bytes": 2872530,
+            "stdout_sha256": "97628d6d2b3fadadb2f92c100b3b560ff4cdbad59a470ebd640db8fb887f791e",
+            "stderr": "module locals: 5 functions, 3 fallback; 154 variables, 1675 resume bindings, 16 call reloads\nmodule structure: 6 structured, 2 goto; 12 direct calls, 9 dynamic calls, 12 import calls; 1 guarded tails, 1 key switches\n"
+          }
+        },
+        "compiles": [
+          {
+            "optimization": "O0",
+            "command": [
+              "gcc",
+              "-x",
+              "c",
+              "-std=c11",
+              "-Wall",
+              "-Wextra",
+              "-Werror",
+              "-pedantic",
+              "-O0",
+              "-c",
+              "/home/hosi/nirvana/target/runs/run-3gscriaj/out/bzip2-BZ2_bzBuffToBuffDecompress-module-locals-c.stdout",
+              "-o",
+              "/home/hosi/nirvana/target/runs/run-3gscriaj/out/compiled.o"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 14.697786,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": ""
+          },
+          {
+            "optimization": "O2",
+            "command": [
+              "gcc",
+              "-x",
+              "c",
+              "-std=c11",
+              "-Wall",
+              "-Wextra",
+              "-Werror",
+              "-pedantic",
+              "-O2",
+              "-c",
+              "/home/hosi/nirvana/target/runs/run-3gscriaj/out/bzip2-BZ2_bzBuffToBuffDecompress-module-locals-c.stdout",
+              "-o",
+              "/home/hosi/nirvana/target/runs/run-3gscriaj/out/compiled.o"
+            ],
+            "status": "timeout",
+            "exit_code": null,
+            "seconds": 30.13067,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": "",
+            "failure_kind": "timeout"
+          }
+        ]
+      },
+      {
+        "binary": "bzip2",
+        "binary_sha256": "cf106e9c77e81ef294197a34a2a1c5df5e4212fa712b0bdad4358fd5bafd64f4",
+        "symbol": "BZ2_decompress",
+        "outputs": {
+          "module-ir": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/bzip2/bzip2",
+              "--symbol",
+              "BZ2_decompress",
+              "--emit",
+              "module-ir"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 1.339774,
+            "stdout_bytes": 10071258,
+            "stdout_sha256": "1b81708bd206070d9f42062cf846dc3d4d0ea511dbaa4acd1d8dd304d7905b67",
+            "stderr": ""
+          },
+          "module-locals-c": {
+            "command": [
+              "/home/hosi/nirvana/target/debug/nirvana",
+              "/home/hosi/nirvana/target/runs/run-l82jl2da/out/bzip2/bzip2",
+              "--symbol",
+              "BZ2_decompress",
+              "--emit",
+              "module-locals-c"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 7.407896,
+            "stdout_bytes": 2216196,
+            "stdout_sha256": "ad983eee55c14d058b66abef0c47382ef7d758d64b79603262670bdf1930d7a4",
+            "stderr": "module locals: 3 functions, 1 fallback; 70 variables, 1186 resume bindings, 1 call reloads\nmodule structure: 3 structured, 1 goto; 5 direct calls, 4 dynamic calls, 8 import calls; 1 guarded tails, 1 key switches\n"
+          }
+        },
+        "compiles": [
+          {
+            "optimization": "O0",
+            "command": [
+              "gcc",
+              "-x",
+              "c",
+              "-std=c11",
+              "-Wall",
+              "-Wextra",
+              "-Werror",
+              "-pedantic",
+              "-O0",
+              "-c",
+              "/home/hosi/nirvana/target/runs/run-3gscriaj/out/bzip2-BZ2_decompress-module-locals-c.stdout",
+              "-o",
+              "/home/hosi/nirvana/target/runs/run-3gscriaj/out/compiled.o"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 9.625893,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": ""
+          },
+          {
+            "optimization": "O2",
+            "command": [
+              "gcc",
+              "-x",
+              "c",
+              "-std=c11",
+              "-Wall",
+              "-Wextra",
+              "-Werror",
+              "-pedantic",
+              "-O2",
+              "-c",
+              "/home/hosi/nirvana/target/runs/run-3gscriaj/out/bzip2-BZ2_decompress-module-locals-c.stdout",
+              "-o",
+              "/home/hosi/nirvana/target/runs/run-3gscriaj/out/compiled.o"
+            ],
+            "status": "passed",
+            "exit_code": 0,
+            "seconds": 24.252413,
+            "stdout_bytes": 0,
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "stderr": ""
+          }
+        ]
+      }
+    ]
+  },
+  "materialization_policy": {
+    "max_functions": 512,
+    "max_instructions": 65536,
+    "closure_only_catalog_code_bytes_above": 32768,
+    "dynamic_frontier": "unmaterialized PCs stop explicitly as UnknownTarget"
+  },
+  "next_boundaries": [
+    "SQLite main: LOCK OR memory barrier",
+    "Lua main: conditional edge to separately bounded genlink.cold",
+    "bzip2 main: scalar FP in compressStream",
+    "buffer decompression C: O2 compilation exceeds fixed 30-second budget",
+    "whole-decompression execution: allocation callbacks and libc effects"
+  ],
+  "next_decision": "M5: prioritize conditional transfers to independently bounded cold regions; M4: reduce the compiler cost of buffer-decompression C under the same 30-second budget"
+}

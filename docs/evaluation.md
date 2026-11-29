@@ -52,12 +52,41 @@ python3 tools/audit_large_elf.py --verify-checkpoint tools/corpora/large-program
 
 入口の直接呼出し閉包を先に実体化し、大きいcatalogでは範囲外の関数を理由付きで保留します。動的にそのPCへ移転した場合は`UnknownTarget`となります。小さいcatalogでは予算内で追加の関数も保持します。初期imageのC表記も16-byte行へまとめ、Luaのシフト入口のCは4,140,088→1,651,335 bytesとなりました。内容は全RAMのbyte比較を含むmoduleテストで照合しました。
 
-最終実装のmoduleテストは61件成功・Z3用1件保留で、既存4関数のreadable Cのhashも維持しました。`main`は両入力とも未対応命令で停止し、次の境界はSQLiteのMOVQ loadとLuaのUD2です。今回の6件は入口を指定したmodule生成の到達率として扱います。
+この段階のmoduleテストは61件成功・Z3用1件保留で、既存4関数のreadable Cのhashも維持しました。当時の`main`の境界はSQLiteのMOVQ loadとLuaのUD2です。この6件は入口を指定したmodule生成の到達率として扱います。
 
 準備済みの入力ディレクトリには、次の比較器を使えます。checkpointには旧版・新版の版、入力hash、全入口の失敗理由、生成Cのhashと再コンパイル結果を保存しています。
 
 ```sh
 python3 tools/dev.py run --keep -- python3 tools/audit_module_entries.py --inputs INPUTS --output '{out}'
+```
+
+### SIMDを含む大きい関数
+
+[v2の入力](../tools/corpora/large-programs-v2.json)はSQLite/Luaを維持し、bzip2 1.0.8を追加します。bzip2全体は6,419行のCで、11,642-byteの`BZ2_decompress`を含む整数処理を評価します。[11入口](../tools/corpora/large-module-entries-v2.json)は従来の8件と、bzip2の`main`・buffer復号・復号本体です。
+
+[比較checkpoint](../tools/corpora/large-module-entries-v2.m5.json)は、同じELF・入口・30秒/1GiB/16MiBの条件で`b58c029`と`560dd3b`を比較しました。基準版にはMOVQ loadとUD2対応を含み、後続のPUNPCK・MOVD/MOVQ・半分転送と、コード量に応じた実体化の効果を測っています。
+
+| ゲート | 基準版 | 改善後 |
+| --- | ---: | ---: |
+| module IR生成 | 6/11 | 8/11 |
+| module locals C生成 | 6/11 | 8/11 |
+| C11再コンパイル O0 | 6/11 | 8/11 |
+| C11再コンパイル O2 | 6/11 | 7/11 |
+
+既存6件の生成Cはhashまで一致しました。新たな復号本体の入口は4関数を含み、Cは2,216,196 bytes、O0/O2の再コンパイルは約9.6/24.3秒です。buffer復号入口は8関数・2,872,530-byteのCを生成し、O0は約14.7秒で通りました。O2の30秒時間切れも分母に残します。
+
+catalogが512領域またはコード合計32KiBを超える場合は、入口の直接呼出し閉包を実体化します。関数数が少なくても大きいbzip2をこの方針へ含め、必要な関数へ出力量を絞りました。範囲外への動的移転は`UnknownTarget`として観測します。選択した入口からの生成と、アプリケーション全体の実行は別のゲートです。
+
+命令の検証は、全XMM番号・alias・実CPUの値とflag・RAM境界を含む12テストと、UD2の74ケース×3種類のC出力×O0/O2で行いました。復号全体の実行比較は、allocator callbackと外部効果を整えた次のゲートで行います。`main`に残る境界は、SQLiteのLOCK付きOR、Luaのcold領域へ向かう条件分岐、bzip2のscalar FPです。次のM5はcold領域への分岐接続を優先し、M4はbuffer復号Cの最適化負荷を扱います。
+
+最終のmodule回帰は64件成功・Z3用1件保留で、Clippyの全target検査も通りました。
+
+ビルドと評価は順に実行します。比較器は実行前後にNirvanaのhashを検査し、Cargoの再リンクなどで途中変更された計測を無効にします。
+
+```sh
+python3 tools/dev.py cargo build --locked --bin nirvana
+python3 tools/dev.py run --keep -- python3 tools/prepare_large_elf.py --manifest tools/corpora/large-programs-v2.json --output '{out}'
+python3 tools/dev.py run --keep -- python3 tools/audit_module_entries.py --inputs INPUTS --manifest tools/corpora/large-module-entries-v2.json --output '{out}'
 ```
 
 ## 観測と指標
