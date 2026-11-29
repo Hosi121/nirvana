@@ -41,6 +41,94 @@ fn source() -> Program {
 }
 
 #[test]
+fn final_declaration_placement_preserves_ranking_and_prepared_storage() {
+    use crate::ir::IrInstruction;
+    let source = Program::new(
+        0,
+        4,
+        vec![
+            IrInstruction {
+                address: 0,
+                size: 1,
+                assignments: vec![],
+                control: Control::Branch {
+                    condition: Expr::Register(Reg(0)),
+                    target: 2,
+                },
+            },
+            IrInstruction {
+                address: 1,
+                size: 1,
+                assignments: vec![Assignment {
+                    destination: Place::Memory {
+                        address: Expr::Register(Reg(1)),
+                        width: Width::U8,
+                    },
+                    value: Expr::Const(3),
+                }],
+                control: Control::Jump(3),
+            },
+            IrInstruction {
+                address: 2,
+                size: 1,
+                assignments: vec![Assignment {
+                    destination: Place::Memory {
+                        address: Expr::Register(Reg(1)),
+                        width: Width::U8,
+                    },
+                    value: Expr::Const(5),
+                }],
+                control: Control::Next,
+            },
+            IrInstruction {
+                address: 3,
+                size: 1,
+                assignments: vec![
+                    Assignment {
+                        destination: Reg(2).into(),
+                        value: Expr::load(Expr::Register(Reg(1)), Width::U8),
+                    },
+                    Assignment {
+                        destination: Reg(3).into(),
+                        value: Expr::load(
+                            Expr::binary(BinaryOp::Add, Expr::Register(Reg(1)), Expr::Const(8)),
+                            Width::U8,
+                        ),
+                    },
+                ],
+                control: Control::Return(Expr::binary(
+                    BinaryOp::Add,
+                    Expr::Register(Reg(2)),
+                    Expr::Register(Reg(3)),
+                )),
+            },
+        ],
+    )
+    .unwrap();
+    let raw = emit_readable(
+        &source,
+        EmissionContext::with_storage_provenance(ReadableOptions {
+            stack_register: None,
+            ..ReadableOptions::default()
+        }),
+    )
+    .unwrap();
+    let before_cost = render_cost(&raw);
+    let presented = finish(raw.clone());
+    assert_ne!(presented.code, raw.code);
+    assert_eq!(render_cost(&presented), before_cost);
+    assert_eq!(presented.locals, raw.locals);
+    assert_eq!(presented.parameters, raw.parameters);
+    assert_eq!(finish(presented.clone()).code, presented.code);
+    match (&raw.storage_provenance, &presented.storage_provenance) {
+        (StorageProvenance::Captured(a), StorageProvenance::Captured(b)) => {
+            assert!(Arc::ptr_eq(a, b))
+        }
+        _ => panic!("both renders retain the identical prepared storage snapshot"),
+    }
+}
+
+#[test]
 fn stored_purpose_names_preserve_candidate_cost_storage_and_wide_reload_types() {
     let source = Program::new(
         0,

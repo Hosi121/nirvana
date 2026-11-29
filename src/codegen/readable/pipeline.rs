@@ -32,7 +32,7 @@ pub fn emit_middle_c_with_options(
     function: &crate::model::middle_ir::Function,
     options: ReadableOptions,
 ) -> Result<ReadableC, ReadableError> {
-    emit_middle(function, EmissionContext::ordinary(options)).map(super::late_names::finish)
+    emit_middle(function, EmissionContext::ordinary(options)).map(finish)
 }
 
 /// Use the ordinary candidate-selection path, retaining only the selected
@@ -41,8 +41,11 @@ pub fn emit_middle_c_with_storage_provenance(
     function: &crate::model::middle_ir::Function,
     options: ReadableOptions,
 ) -> Result<ReadableC, ReadableError> {
-    emit_middle(function, EmissionContext::with_storage_provenance(options))
-        .map(super::late_names::finish)
+    emit_middle(function, EmissionContext::with_storage_provenance(options)).map(finish)
+}
+
+fn finish(output: ReadableC) -> ReadableC {
+    super::late_declarations::finish(super::late_names::finish(output))
 }
 
 fn emit_middle(
@@ -108,7 +111,7 @@ pub fn emit_readable_c_with_options(
     program: &Program,
     options: ReadableOptions,
 ) -> Result<ReadableC, ReadableError> {
-    emit_readable(program, EmissionContext::ordinary(options)).map(super::late_names::finish)
+    emit_readable(program, EmissionContext::ordinary(options)).map(finish)
 }
 
 /// Retain storage provenance without changing normal rendering or ranking.
@@ -117,8 +120,7 @@ pub fn emit_readable_c_with_storage_provenance(
     program: &Program,
     options: ReadableOptions,
 ) -> Result<ReadableC, ReadableError> {
-    emit_readable(program, EmissionContext::with_storage_provenance(options))
-        .map(super::late_names::finish)
+    emit_readable(program, EmissionContext::with_storage_provenance(options)).map(finish)
 }
 
 fn emit_readable(program: &Program, context: EmissionContext) -> Result<ReadableC, ReadableError> {
@@ -182,7 +184,7 @@ pub fn emit_readable_c_with_checked_reduction_and_options(
 ) -> Result<(ReadableC, Validation), ReadableError> {
     let checked = reduce_checked(program, solver)?;
     Ok((
-        super::late_names::finish(emit_reduced_c(
+        finish(emit_reduced_c(
             checked.function,
             EmissionContext::ordinary(options),
         )?),

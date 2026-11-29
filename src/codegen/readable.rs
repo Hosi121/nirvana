@@ -29,6 +29,7 @@ pub use continuations::{
 mod c_tokens;
 mod gotos;
 mod idioms;
+mod late_declarations;
 mod late_names;
 mod locals;
 pub mod loop_recovery;
@@ -92,8 +93,8 @@ pub use views::{IndexedView, ObjectField, ObjectView, StackView};
 
 #[derive(Clone, Debug)]
 pub struct ReadableC {
-    /// Candidate cost before optional alpha-renaming. Naming is a final
-    /// presentation step and cannot alter later loop-candidate comparisons.
+    /// Candidate cost before final naming and declaration placement. These
+    /// presentation steps cannot alter later loop-candidate comparisons.
     pub(crate) selection_cost: Option<(usize, usize, usize)>,
     pub code: String,
     /// Optional evaluation record for the exact unsigned storage analysis used

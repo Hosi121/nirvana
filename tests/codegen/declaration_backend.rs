@@ -573,3 +573,61 @@ fn materialized_address_views_receive_a_typed_initializer_before_index_changes()
         );
     }
 }
+
+#[test]
+fn post_branch_initializers_keep_native_scope_memory_and_first_faults() {
+    let source = Program::new(
+        0,
+        5,
+        vec![
+            instruction(
+                0,
+                vec![],
+                Control::Branch {
+                    condition: r(0),
+                    target: 2,
+                },
+            ),
+            instruction(1, vec![store(r(1), Width::U8, c(3))], Control::Jump(3)),
+            instruction(2, vec![store(r(1), Width::U8, c(5))], Control::Next),
+            instruction(
+                3,
+                vec![
+                    set(2, load(r(1), Width::U8)),
+                    set(3, load(b(BinaryOp::Add, r(1), c(8)), Width::U8)),
+                    set(4, load(b(BinaryOp::Add, r(1), c(1)), Width::U8)),
+                    store(r(1), Width::U8, b(BinaryOp::Add, r(2), r(3))),
+                ],
+                Control::Return(b(BinaryOp::Xor, r(2), b(BinaryOp::Add, r(3), r(4)))),
+            ),
+        ],
+    )
+    .unwrap();
+    let inputs: Vec<_> = [0, 1, u64::MAX]
+        .into_iter()
+        .flat_map(|condition| {
+            [4095, 4096, 4097, 4103, 4104, 4108, 4111, 4112, u64::MAX]
+                .into_iter()
+                .map(move |address| [condition, address])
+        })
+        .collect();
+    for output in compare(&source, &inputs, "post-branch") {
+        let function = body(&output);
+        let branch = function
+            .find("    if (")
+            .expect("observable branch stores remain");
+        assert!(
+            output.locals.iter().any(|local| {
+                let ty = local.address_width.map_or_else(
+                    || format!("uint{}_t", local.width.bits()),
+                    |w| format!("nirvana_u{}_address", w.bits()),
+                );
+                function
+                    .find(&format!("{ty} {} = ", local.name))
+                    .is_some_and(|at| at > branch)
+            }),
+            "a first-use declaration should follow the branch\n{}",
+            output.code
+        );
+    }
+}
