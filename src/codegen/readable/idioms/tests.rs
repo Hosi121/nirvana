@@ -1,4 +1,3 @@
-
 use super::*;
 use crate::ir::{Reg, Width};
 fn expression(bitmap: u64, index: Expr, reversed: bool) -> Expr {

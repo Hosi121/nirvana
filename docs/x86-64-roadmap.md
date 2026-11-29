@@ -125,7 +125,7 @@ M5の[ビット集合corpus](../tools/corpora/bitsets-v1.m5.json)は、GCC O2の
 
 [M2の条件付き領域](../tools/corpora/guarded-regions-v1.m2.json)では、関数全体と検査領域の上限を分け、Clang O2のBFSに展開された6反復をループへ戻した。同じ158出力設定で構造距離66→21、条件式node227→94、C本文11,698→8,798 bytesとなった。局所変数は反復用に15→16個となり、他の152件の生成Cとhold-outを維持した。153件の実行比較と領域・関数への適用検査を通し、残る5件の入力非対応と11件の段階検査の未判定を分母に保持する。次はデータ構造の入力範囲を評価し、複合条件の値域と変数の用途をM3へ結ぶ。
 
-[データ構造のbaseline](../tools/corpora/record-algorithms-v1.m0.json)は、自己参照リスト・循環キュー・二分探索木をGCC/Clang O0/O2の12入力・24出力設定で固定した。各139入力の実行比較とC生成は全件通り、段階検査は4件完了・20件未判定となる。既存のGCC木探索2構成を除く追加は10入力で、評価済みの入力集合は計124構成になる。O2の循環キューにはGCCで7個・Clangで16個のgotoが残り、構造距離8/16とともにM2の次の比較対象とする。
+[データ構造のbaseline](../tools/corpora/record-algorithms-v1.m0.json)は、自己参照リスト・循環キュー・二分探索木をGCC/Clang O0/O2の12入力・24出力設定で固定した。各139入力の実行比較とC生成は全件通り、段階検査は4件完了・20件未判定となる。既存のGCC木探索2構成を除く追加は10入力で、評価済みの入力集合は計124構成になる。O2の循環キューにはGCCで7個・Clangで16個のgotoが残り、構造距離8/16とともに復元の比較対象に用いる。
 
 [M3/M4の用途名と真偽値表示](../tools/corpora/boolean-presentation-v1.m3-m4.json)は、同じ124入力・182観測で選択IR・制御グラフ・保存先・型を保ち、6出力の条件式を短くした。開発集合の条件式nodeは2,489→2,428、局所変数は1,106個で同じとなる。復元済みBFSの反復変数に`counter0`を付け、同例の条件式nodeは94→81となった。177件の生成C・実行比較とhold-outを維持し、元の変数名の同定と用途の推定を区別する。
 
@@ -169,7 +169,7 @@ M2の次の比較は、[入れ子ループの固定baseline](../tools/corpora/st
 
 [自動反復候補](../tools/corpora/automatic-roll-v1.m2.json)で未判定だった実Clangの候補は、[区間合成のcheckpoint](../tools/corpora/compositional-roll-v1.m2.json)で領域契約の証明へ進んだ。元SSAから入口の式を提案し、前区間の出口で両側の成立を検査する。12個の局所証明と反復完了検査を約0.5秒で通し、同じ15秒予算・入口・全RAM・fault・正常値の契約を保った。同じ候補Cの構造距離30→16、goto 15→1、局所変数8→9という比較と、650件の生成C比較を固定した。生成Program 3,072構成の監査、Rust全体1,679件、通常32+2構成も通過した。[適用経路のcheckpoint](../tools/corpora/contextual-loop-v1.m2.json)では、関数の外側と継続先の検査、元の引数番号への復元、CLIの明示オプションまで接続した。同じ32+2構成で回帰0、Clang例の距離30→16を再現し、局所変数8→9の増加も記録した。[入口条件のcheckpoint](../tools/corpora/inductive-loop-v1.m2.json)では、元SSAから候補を作り、初回到達と戻り辺で成立を証明した。先頭を含む4laneを自動で選び、候補IRは57→32命令、同じClang例の距離は16→4となった。局所変数9個を保ち、通常32+2構成の出力と意味の検査も維持した。[部分bitのcheckpoint](../tools/corpora/ir-partial-bits-v1.m3.json)では、同じ入口証明と領域IRを保ち、検査済みbit情報から余分なマスク2個・式8nodeを除去した。通常32+2構成のC本文・意味と、復元後の距離4・局所変数9個を維持した。[Loadと消費式のcheckpoint](../tools/corpora/ir-load-consumer-v1.m3.json)では、読込み位置を保って単一使用の計算をまとめ、同例の局所変数9→8個・C本文5,412→5,382 bytesとなった。制御復元用の元IRと構造距離4を保ち、同じ32+2構成の意味・構造・解析に回帰はなかった。[v9の段階観測](../tools/corpora/ir-load-consumer-observations-v1.m0.json)は、通常出力と明示的なループ復元で各15,960状態対を再生し、C本文と既存の検査を保った。[不変な入力を含むv2](../tools/corpora/ir-stable-load-consumer-v2.m3.json)では、独立した前向き・後向き検査で同じblock内の入力を確認した。同じ32構成で局所変数は開発集合81→79個、hold-out 56→53個、式nodeは合計5,403→5,288となった。通常出力・ループ復元ありの両方で、意味・構造距離・解析の回帰は0件。[メモリ式全体を捕捉するv3](../tools/corpora/ir-memory-value-consumer-v3.m3.json)では、複数Loadやlazyな枝を持つ元の式を保持するIR APIを検査した。固定32+2構成は従来のv1/v2を選び、C本文と全ゲートは同じだった。C品質の改善はここで一区切りとし、次はM2の2lane展開を候補化して、同じ完了・文脈検査で復元範囲を測る。
 
-[M2の共通末尾](../tools/corpora/loop-latch-sharing-v1.m2.json)は、GCC O2の循環キューで重複した増分・終了判定をまとめ、goto 7→0・構造距離8→7とした。同じ182観測で他の生成Cとhold-outを維持した。局所変数+1個・C本文+184 bytesという代償もcheckpointに記録する。次はClang側の16 gotoと残る構造距離を比較する。
+[M2の共通末尾](../tools/corpora/loop-latch-sharing-v1.m2.json)と[M4の定数集合表示](../tools/corpora/sparse-membership-v1.m4.json)は、GCC O2の循環キューを段階的に戻した。通常出力の構造距離は8→7、ループ復元ありは8→7→2となり、goto 7→0を維持する。両段階とも同じ182観測で意味・解析の回帰0件を確認した。M4の表示改善では選択IR・保存先を維持した。復元後の局所変数13個と、式・C本文の変化をcheckpointに記録する。Clang側の16 gotoには、空状態の処理をまとめる内側ループと元の反復の対応付けが次の課題になる。
 
 ## M2で早期に扱う制御フロー変換
 

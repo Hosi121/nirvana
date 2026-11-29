@@ -40,13 +40,15 @@ ELF / raw bytes
 
 `ReadableC.semantic_lowering`は、採用した意味IRの段階を`Arc`で共有します。複数の配置候補で同じ入力・計画・下ろしたIRを参照し、表示用DCEの前の状態を保持します。評価器は生成C本文との一致を確認してから、この段階の入力と出力を照合します。入力は前段の表示IRのレジスタ空間で、機械レジスタとの対応・元変数の同定はそれぞれの契約へ結びます。
 
+[小さい定数集合の表示](../src/codegen/readable/idioms.rs)は、2〜3個のbitが立つ定数bitmapのbit testを、selectorと各値の一致へ戻します。selectorをレジスタに絞り、shift回数の下位6bitと式の効果を維持します。検査済みの上限が63以下ならmaskを省略し、比較結果には周囲の算術に応じたCの整数昇格を適用します。[固定比較](../tools/corpora/sparse-membership-v1.m4.json)では、表示の変化と選択IR・保存先の一致を分けて評価します。
+
 compiler-awareなCFG回復は、実行IRと解析表現を使って辺・領域の候補を作ります。[反復の式パターン](../src/dataflow/lane_patterns.rs)は、元SSAの値とload位置を保持し、反復間で変化する位置と不変な演算を候補として示します。[出口別の観測](../src/verification/block_verify/region/extraction/live_out.rs)は、継続先で必要な値を元IRへ結び付けます。制御の変換は領域検証を通し、影響するSSA・MemorySSAを更新して構造化へ渡します。[ロードマップのM2](x86-64-roadmap.md#段階と到達基準)で扱い、元ソースへの構造的な近さはM0の評価で測ります。
 
 [反復復元](../src/transform/rolled_loop.rs)は、候補と受理を `Proposal → VerificationProblem → VerifiedRoll` に分けます。Proposalは元Program・SSAの値・自然ループの境界を保持し、1反復分から候補CFGを組みます。VerificationProblemは終了タグ・継続先の必要値・完了と比較のSMT式を公開します。VerifiedRollは反復打切りへの到達不能に加え、全分割のUNSATまたは[区間合成の証明](../src/verification/block_verify/region/composition.rs)を保持します。対象契約は全RAM・終了先・正常時の必要値・最初のfaultです。元の実行IRとPC・trace・命令予算は、それぞれの契約を保持します。
 
 [条件付き領域の復元](../src/transform/guarded_regions.rs)は、4〜8個の連続したguardから共通の反復を提案します。定数・アフィン式・bit位置の共通化には一時的なblock表現を使い、受理の比較には元の命令列を保持します。有限展開の完了と区間合成に加え、領域外の命令、単一入口、継続先で必要な値を関数全体で検査し、元の引数番号へ戻します。`--recover-loops`は従来のlane群が無い場合にこの経路を試し、[固定評価](../tools/corpora/guarded-regions-v1.m2.json)で構造距離・条件の規模・局所変数数を比較します。
 
-[共通末尾の復元](../src/transform/loop_latches.rs)は、同じ増分と終了条件を持つ複数のloop latchを共有する候補を作ります。[DAG置換](../src/transform/region_rewrite.rs)でheaderへ戻るまでの1反復と終了先を切り出し、区間合成に加えて領域外の命令・単一入口・継続先の必要値を検査します。既存のループを境界で切るため、切り出した領域の非循環性を確認します。新しい循環を導入する復元では、有限展開の打切りへ到達しないことを別に検査します。
+[共通末尾の復元](../src/transform/loop_latches.rs)は、同じ増分と終了条件を持つ複数のloop latchを共有する候補を作ります。[DAG置換](../src/transform/region_rewrite.rs)でheaderへ戻るまでの1反復と終了先を切り出し、区間合成に加えて領域外の命令・単一入口・継続先の必要値を検査します。既存のループを境界で切るため、切り出した領域の非循環性を確認します。新しい循環を導入する復元では、有限展開の完了を別に検査します。
 
 区間合成は、元の問い合わせを複数の入口・出口へ分けます。各区間で次の出口と共有値を照合し、両側の事後条件で次の入口の式を検査します。SSAから推測した式と受理根拠を分け、入口が満たす関係を前区間から接続します。局所反例は局所の検査結果として保持し、変換全体の反例には元の循環CFGでの再生を使います。[固定評価](../tools/corpora/compositional-roll-v1.m2.json)に、証明経路・生成C比較・構造指標を結んでいます。
 

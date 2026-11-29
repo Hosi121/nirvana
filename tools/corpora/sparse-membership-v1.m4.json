@@ -1,0 +1,613 @@
+{
+  "schema": "nirvana-sparse-membership-m4-v1",
+  "milestone": "M4 compiler idiom presentation, evaluated under M0",
+  "goal": "Display a sparse constant bit test as the finite set of selector values that satisfy it.",
+  "baseline": {
+    "path": "tools/corpora/loop-latch-sharing-v1.m2.json",
+    "sha256": "d11f7b0e5652e7788ed14f0f01a6c56c7c4b9c9f0debb24e22b78e8e55757e6b"
+  },
+  "candidate": {
+    "version": "nirvana 0.1.0 git=e455a510dc9252b437e8254563fa0502aa712079 source_dirty=false",
+    "sha256": "5e146ac8ff3e8754ac6e24c3f8f2da591d5237b7af1df3841b78c9a1f5c1d0b8"
+  },
+  "scope": {
+    "unique_source_compiler_profiles": 124,
+    "paired_observations": 182,
+    "generated": 177,
+    "unsupported": 5,
+    "unique_input_audit": {
+      "source_compiler_flag_profiles": 124,
+      "unique_profile_generation": {
+        "generated": 119,
+        "unsupported": 5
+      },
+      "distinct_object_hashes": 116,
+      "object_generation": {
+        "generated": 111,
+        "unsupported": 5
+      }
+    },
+    "contract": "Same v4 observer, inputs, ABI, return/full-RAM/first-fault contract, compiler flags and guest-step budgets. Every selected IR, storage membership/type, result-origin fact and parameter binding stays identical.",
+    "quality_gate": "Every changed output strictly improves its recorded source-distance interval, with no additional locals or gotos. Expanded equality conditions may add AST nodes; their counts and C text sizes are reported as the cost of recovering explicit set membership.",
+    "holdout": "Automatic aggregate evaluation only; individual sealed sources/results excluded from implementation decisions."
+  },
+  "rule": {
+    "source": "(constant_bitmap >> selector_register) &1, including a commuted outer AND",
+    "bitmap_bits": 64,
+    "set_cardinality": [
+      2,
+      3
+    ],
+    "target": "selector==element0 || selector==element1 [|| selector==element2]",
+    "count_semantics": "Use selector&63 unless the existing checked selected-value bound already establishes selector<=63.",
+    "effects": "Only register selectors are admitted, so repeated equality comparisons repeat no memory read or faulting expression.",
+    "c_value": "The resulting C int Boolean retains the normal promotion to uint64_t in surrounding arithmetic and shifts.",
+    "selection": "A presentation view separate from the arithmetic normalizer; ordinary solver-free C emission also uses it."
+  },
+  "result": {
+    "identities": {
+      "development_profiles": 166,
+      "development_identical_objects": 166,
+      "development_generated": 161,
+      "development_identical_c": 159,
+      "development_changed_c": 2,
+      "development_identical_selected_ir": 161,
+      "development_identical_control_graph": 159,
+      "development_identical_storage_and_origins": 161,
+      "holdout_profiles": 16,
+      "holdout_identical_objects": 16,
+      "holdout_generated": 16,
+      "holdout_identical_c": 16,
+      "holdout_changed_c": 0,
+      "holdout_identical_selected_ir": 16,
+      "holdout_identical_control_graph": 16,
+      "holdout_identical_storage_and_origins": 16
+    },
+    "native_ir_c": {
+      "native": 10577,
+      "generated_O0": 31731,
+      "generated_O2": 31731,
+      "stage_comparisons": 1360648
+    },
+    "architecture": {
+      "passed": 146,
+      "not_run": 5,
+      "inconclusive": 31
+    },
+    "quality": {
+      "development": {
+        "before": {
+          "expression_nodes": 52759,
+          "condition_expression_nodes": 2426,
+          "locals": 1107,
+          "gotos": 238,
+          "c_bytes": 917325,
+          "bare_declarations": 515
+        },
+        "after": {
+          "expression_nodes": 52761,
+          "condition_expression_nodes": 2428,
+          "locals": 1107,
+          "gotos": 238,
+          "c_bytes": 917325,
+          "bare_declarations": 515
+        }
+      },
+      "holdout": {
+        "before": {
+          "expression_nodes": 4016,
+          "condition_expression_nodes": 884,
+          "locals": 106,
+          "gotos": 44,
+          "c_bytes": 86476,
+          "bare_declarations": 54
+        },
+        "after": {
+          "expression_nodes": 4016,
+          "condition_expression_nodes": 884,
+          "locals": 106,
+          "gotos": 44,
+          "c_bytes": 86476,
+          "bare_declarations": 54
+        }
+      }
+    },
+    "regressions": 0,
+    "development_examples": [
+      {
+        "candidate_group": "membership-after-record-gcc-O2-default",
+        "id": "ring-queue-gcc-O2",
+        "before": {
+          "expression_nodes": 412,
+          "condition_expression_nodes": 24,
+          "locals": 12,
+          "gotos": 7,
+          "c_bytes": 6623,
+          "distance_lower": 8,
+          "distance_upper": 8,
+          "bare_declarations": 12
+        },
+        "after": {
+          "expression_nodes": 413,
+          "condition_expression_nodes": 25,
+          "locals": 12,
+          "gotos": 7,
+          "c_bytes": 6623,
+          "distance_lower": 7,
+          "distance_upper": 7,
+          "bare_declarations": 12
+        },
+        "renamed": []
+      },
+      {
+        "candidate_group": "membership-after-record-gcc-O2-selected",
+        "id": "ring-queue-gcc-O2",
+        "before": {
+          "expression_nodes": 388,
+          "condition_expression_nodes": 22,
+          "locals": 13,
+          "gotos": 0,
+          "c_bytes": 6807,
+          "distance_lower": 7,
+          "distance_upper": 7,
+          "bare_declarations": 2
+        },
+        "after": {
+          "expression_nodes": 389,
+          "condition_expression_nodes": 23,
+          "locals": 13,
+          "gotos": 0,
+          "c_bytes": 6807,
+          "distance_lower": 2,
+          "distance_upper": 2,
+          "bare_declarations": 2
+        },
+        "renamed": []
+      }
+    ]
+  },
+  "validation": {
+    "rust_all_targets": {
+      "revision": "d3ad8e120fbc3e3a63f78dd55ded39b3d0538c99",
+      "command": [
+        "python3",
+        "tools/dev.py",
+        "cargo",
+        "test",
+        "--all-targets",
+        "--locked",
+        "--no-fail-fast",
+        "--",
+        "--nocapture"
+      ],
+      "returncode": 0,
+      "seconds": 601.2044048069947,
+      "log_sha256": "d10b1bb0a142e30e24300d800f8a6e7308e9b9994fbe1732ee9a2af8eca352fe",
+      "targets": 26,
+      "passed": 1829,
+      "failed": 0,
+      "ignored": 109,
+      "raw_failed_tests": []
+    },
+    "python_with_pinned_tools": {
+      "command": [
+        "python3",
+        "tools/dev.py",
+        "run",
+        "--",
+        "python3",
+        ".git/nirvana-membership-python.py",
+        "{out}"
+      ],
+      "requested": 281,
+      "seconds": 36.292,
+      "passed": 281,
+      "failed": 0,
+      "skipped": 0,
+      "log_sha256": "083fa03b50746eaf60c215aed58650cac6fe9998bfb96124267050ac3f7bedae",
+      "tools": {
+        "clang": {
+          "path": "target/toolchains/bin/clang-18",
+          "sha256": "5c0565fd5c8eab01c32d164480ddee4f39994f574eee220adbef9abdc68ff9b7"
+        },
+        "z3": {
+          "path": "target/toolchains/z3-toolchain/bin/z3",
+          "sha256": "9e45828cf9255fd83cc5ad1090ef7ddccf199233c35e9c3af2d26766c9be7799"
+        },
+        "module_probe": {
+          "path": "target/debug/examples/evaluation_probe",
+          "sha256": "20466d4aaa6a5fd958823bc12988409feb8f2c00ce863d1b3b319ffc30f6b0aa"
+        },
+        "frame_helper": {
+          "path": "target/debug/examples/inspect_stack_frame",
+          "sha256": "38324fa246e2f199ca03441358f54ddea19ac04893680cd4c0a4c71a7fe4e97f"
+        },
+        "witness_probe": {
+          "path": "target/debug/examples/evaluation_witnesses",
+          "sha256": "c139c04443a207a723c887bc0c46ff10670d825d43ca125d83ea9bed2f238e8c"
+        }
+      }
+    },
+    "rust_source_binding": {
+      "full_suite_revision": "d3ad8e120fbc3e3a63f78dd55ded39b3d0538c99",
+      "candidate_revision": "e455a510dc9252b437e8254563fa0502aa712079",
+      "identical_git_objects": {
+        "src": "aea3a0adde4763b1bb6b048439e0fe963d9e3068",
+        "tests": "69140059aafd021b6805915f85e09c82b424f897",
+        "examples": "440a9a7959a5aafb5a62f1d63977b0614a055b2c",
+        "Cargo.toml": "77258df93415583fbbaba9a73dd3100c2d775ba2",
+        "Cargo.lock": "9ca33c37e6dd725572e58a1950958608481aafc0",
+        "build.rs": "58a18ca7b320f8699d1f632978cf9a9e21b56063"
+      },
+      "changed_paths": [
+        "tools/tests/test_state_value_ranges.py"
+      ],
+      "scope": "The intermediate commit changes only a Python verification test; Rust sources, Rust tests, examples, Cargo configuration and build script remain identical."
+    },
+    "range_harness_repair": {
+      "source_commit": "e455a510dc9252b437e8254563fa0502aa712079",
+      "initial_suite": {
+        "requested": 281,
+        "passed": 280,
+        "solver_timeouts": 1,
+        "timeout_seconds": 20,
+        "log_sha256": "9bfa27f857a8b7fdde862d3af77fa3d3f7c33ca243dcad92f70e3ee28d8b13a6"
+      },
+      "reproduced_query": {
+        "argv": [
+          "/home/hosi/nirvana/target/toolchains/z3-toolchain/bin/z3",
+          "-in",
+          "-smt2"
+        ],
+        "timeout": 20,
+        "script": "query-0.smt2",
+        "sha256": "4ce406098fdbbd971a6135a8ca3ee9c77b3cc9baec08d01500e7158e7768a9ab",
+        "status": "timeout",
+        "seconds": 20.024237247998826
+      },
+      "split": {
+        "source_sha256": "4ce406098fdbbd971a6135a8ca3ee9c77b3cc9baec08d01500e7158e7768a9ab",
+        "split_sha256": "8f696403f420d953a6edc38537b2dae6bed0aaada4e2406f4cf5d5d40f711fdb",
+        "obligations": 149,
+        "timeout": 20,
+        "returncode": 0,
+        "passed": true,
+        "seconds": 1.900069652008824
+      },
+      "negative": {
+        "source_sha256": "8f696403f420d953a6edc38537b2dae6bed0aaada4e2406f4cf5d5d40f711fdb",
+        "negative_sha256": "c41e01e17ad16ed4987ac75fa3bceab464a0c907aca197419445d97fb465f9e3",
+        "mutation": "replace one signed32 upper bound255 with254",
+        "value": "v5",
+        "obligations": 149,
+        "sat": 1,
+        "unknown": 0,
+        "returncode": 0,
+        "seconds": 1.0267562230001204,
+        "rejected_by_all_unsat_check": true,
+        "witness": {
+          "value_id": "v5",
+          "bits": 32,
+          "value": 255,
+          "stdout_sha256": "3f857197627ebb0b94290685138cbdef1bdf64363c27e45bef472b94bff2c71f"
+        }
+      },
+      "property": "Identical graph, interval predicates and definedness predicates. UNSAT of their disjunction is equivalent to UNSAT of every predicate. Keep one solver process and the same20-second deadline.",
+      "result": "All149 predicates prove UNSAT; changing one upper bound255 to254 gives SAT with value255; the complete281-test suite then passes."
+    },
+    "focused_logs": {
+      "library": {
+        "path": "target/membership-lib.log",
+        "sha256": "a9b3d0d857138074d1f11ecd9e4252a0ea9665dbc1709aa11fb03a7516f335eb"
+      },
+      "checked_c": {
+        "path": "target/membership-c-test.log",
+        "sha256": "46feb31df50873e7c1b7a7282c6846300d24fb18795230f4949b8c4cfb797bc0"
+      },
+      "smt_positive_negative": {
+        "path": "target/membership-smt.log",
+        "sha256": "a6e24f6e961ef07cba6d1fece39f625ae7c855bee6ec0b8048515ccb68370f0f"
+      },
+      "clippy_all_targets": {
+        "path": "target/membership-clippy.log",
+        "sha256": "7ae78d7e7272022146e35b72c6bd40534bafbbe01de34dfc98c3454c23dbb426"
+      }
+    },
+    "finite_truth_table": {
+      "bitmaps": 43680,
+      "count_residues": 64,
+      "outer_and_orders": 2,
+      "comparisons": 5591040
+    },
+    "smt": "Representative low/high sparse bitmaps agree for arbitrary u64 counts. A wrong count mask31 instead of63 produces a replayed counterexample.",
+    "c": "All count values0..129 plus large counts, valid/boundary/out-of-range addresses, both checked memory views, compact/noncompact C and O0/O2; exercise eager faults, lazy arms, Boolean shifts and unsigned wraparound."
+  },
+  "findings": [
+    {
+      "claim_id": "C-SPARSE-MEMBERSHIP-001",
+      "source_of_truth": [
+        "docs/equivalence.md",
+        "src/codegen/readable/idioms.rs",
+        "src/codegen/readable/printer.rs"
+      ],
+      "spec_delta": "none; preserve unsigned64 modulo-count expression semantics and existing endpoint observations",
+      "code_delta": "Recognize bounded sparse constant bitmaps and render explicit register equality alternatives, retaining the low-six selector mask when required.",
+      "model_delta": "The selected IR remains unchanged; verify the pure expression identity and C Boolean promotion/effect contexts separately.",
+      "drift_class": "coverage-gap",
+      "domain_wording": "The reader can see which selector values satisfy a compiler-generated bit test.",
+      "current_machine_result": "Every two/three-bit bitmap matches the64-residue truth table; representative arbitrary-u64 SMT checks and generated-C effect contexts pass; fixed paired M0 preserves177 selected IR/storage outputs.",
+      "domain_question": null,
+      "lock_update": "Exhaustive finite bitmap controls, arbitrary-count SMT and wrong-mask negative control, C effect/promotion contexts and strict same-observer M0 comparisons.",
+      "epistemic_status": "machine-confirmed under declared pure-expression models and concrete C profiles; source variable identity and universal generated-C equivalence remain separate claims"
+    },
+    {
+      "claim_id": "EVAL-RANGE-DEADLINE-001",
+      "source_of_truth": [
+        "tools/tests/test_state_value_ranges.py",
+        "tools/evaluation/state_values/terms.py",
+        "tools/evaluation/state_values/definedness.py"
+      ],
+      "spec_delta": "none; every inferred numeric range and definedness predicate must hold for arbitrary input words",
+      "code_delta": "Use149 incremental obligations in one Z3 process instead of one disjunction, with the unchanged20-second overall timeout.",
+      "model_delta": "none; identical graph declarations, input domain and predicates; only the proof partition changes",
+      "drift_class": "harness-drift",
+      "domain_wording": "An overly coupled numeric-range query hit its time budget even though the individual obligations can be checked within the same budget.",
+      "previous_machine_result": "The full suite and an isolated reproduction timed out on the same query.",
+      "current_machine_result": "All149 predicates prove UNSAT; changing one upper bound255 to254 gives SAT with value255; the complete281-test suite then passes.",
+      "domain_question": null,
+      "lock_update": "Require every returned result to be UNSAT, preserve the deadline, retain the original timeout and query hashes, and keep the unsound-bound negative control.",
+      "epistemic_status": "machine-confirmed under the unchanged numeric graph and declared solver limits"
+    }
+  ],
+  "groups": [
+    {
+      "baseline_group": "latch-after-clang18-O0",
+      "candidate_group": "membership-after-clang18-O0",
+      "reports": {
+        "before_sha256": "b6ee6198960b4f96a2d70d9881f930ec8b5dcd6f965e5764e64548cf63ed92cf",
+        "after_sha256": "466ad41698686faae2e1d808c3898b92196d4afe0ebb975cd2c5f8df16900857"
+      }
+    },
+    {
+      "baseline_group": "latch-after-clang18-O2",
+      "candidate_group": "membership-after-clang18-O2",
+      "reports": {
+        "before_sha256": "856bb2a2ec549b3d708dcad6249cecfbedd9b311acc6d76916da922d713f920a",
+        "after_sha256": "94db6284e44bcb5bb6235c98a1d595aa4c3f38f85f095a304d3dd7687ece9141"
+      }
+    },
+    {
+      "baseline_group": "latch-after-default-bits",
+      "candidate_group": "membership-after-default-bits",
+      "reports": {
+        "before_sha256": "635d7aa779f3f9141e3e6e1fcc9f73c2ae866e63aa70b6fc8a1445e14ce7f5e8",
+        "after_sha256": "828bea4f2ca6c8216ca883a10641fc1e717845b218852026e6676169c981b5de"
+      }
+    },
+    {
+      "baseline_group": "latch-after-default-nested",
+      "candidate_group": "membership-after-default-nested",
+      "reports": {
+        "before_sha256": "8454eb29a83ad85f0528ce1b733b296b5e2151ada495aba7a8412bbada7a2995",
+        "after_sha256": "75d77abec605e56cc1b9fcd51a55c56783370f3e02201bd66996d7f85a99432c"
+      }
+    },
+    {
+      "baseline_group": "latch-after-default-pair",
+      "candidate_group": "membership-after-default-pair",
+      "reports": {
+        "before_sha256": "1e2fc33cbbcdd2236f81541bf9a2eadbfe43994d87bf5a254c0b96179aca1ec0",
+        "after_sha256": "a14052804a24ef3db504e5055e981238f327b2685facf77ea4eb3ba85005e492"
+      }
+    },
+    {
+      "baseline_group": "latch-after-default-population",
+      "candidate_group": "membership-after-default-population",
+      "reports": {
+        "before_sha256": "bc10d05b7a066f3e336d2db600e73cc8304be3cfc6b46b0ea28d017822655bf7",
+        "after_sha256": "1faacab2269fc4e8fab5ad9efe747ac43ef05168fd9f79d0ffeeaa7e717d5086"
+      }
+    },
+    {
+      "baseline_group": "latch-after-default-software",
+      "candidate_group": "membership-after-default-software",
+      "reports": {
+        "before_sha256": "581d3198fe66c7831f034f107820a8cedf64d4b80afedce5605bb8e9c6250916",
+        "after_sha256": "a7b19b2f7cc6f83ef001d4e430c29eec9bbf6449806048bc6bf7fb9e69763138"
+      }
+    },
+    {
+      "baseline_group": "latch-after-default-sse",
+      "candidate_group": "membership-after-default-sse",
+      "reports": {
+        "before_sha256": "dbae995923286343a9257c79f3effbe3cf0871c3c9c07c9274e9ef4962d7b730",
+        "after_sha256": "f2a6faf637b5853f9122694c1a2d557c1b85cb9f9af5481b3183082041407162"
+      }
+    },
+    {
+      "baseline_group": "latch-after-default-zero",
+      "candidate_group": "membership-after-default-zero",
+      "reports": {
+        "before_sha256": "6e2908b0ffb93ffd04d392b9b3e25def263001f3e236aa4ec3a47aa5993dc428",
+        "after_sha256": "dabdb5ad628ee2f277992768744d34053d5911c024680c6b28ecef34d855e370"
+      }
+    },
+    {
+      "baseline_group": "latch-after-default32",
+      "candidate_group": "membership-after-default32",
+      "reports": {
+        "before_sha256": "a9e73955baad4061d4a48d1ecc9761362294dc253922261844ad6f2f9aa0356b",
+        "after_sha256": "6b4f40c0ed8f9980440fa60fb5efe68cdab7a89699e0c51c6ae40e17147c5edc"
+      }
+    },
+    {
+      "baseline_group": "latch-after-gcc-O0",
+      "candidate_group": "membership-after-gcc-O0",
+      "reports": {
+        "before_sha256": "5191b506f03c37b6f15e30927567a7ffb702197b989c6a56a4bc7cf912aa1452",
+        "after_sha256": "527cbd17ce42da58c9e811a7b301456f3ea3322e7768be1bc395f0916e894b07"
+      }
+    },
+    {
+      "baseline_group": "latch-after-gcc-O2",
+      "candidate_group": "membership-after-gcc-O2",
+      "reports": {
+        "before_sha256": "6913b8d62223d060535d2895c0cf2d06aae66afc9a4301085e83f8efe3f0d36a",
+        "after_sha256": "8d8a514f68d5c226faff0d46fe681a2d4fa56f1178bf94514a09fd78ddb545fa"
+      }
+    },
+    {
+      "baseline_group": "latch-after-graph-clang18-O0-default",
+      "candidate_group": "membership-after-graph-clang18-O0-default",
+      "reports": {
+        "before_sha256": "20ec2f4152c3752b41c4d641e0b04d46e5f72216cb8159d977eb54d0371610e0",
+        "after_sha256": "40fcfcb11bba111edd5a7a2a2017285ec6afc37816365a844e03623f961563bd"
+      }
+    },
+    {
+      "baseline_group": "latch-after-graph-clang18-O0-selected",
+      "candidate_group": "membership-after-graph-clang18-O0-selected",
+      "reports": {
+        "before_sha256": "ef1bd32ce9a4d989811922c45cda72ddffae01fad2434f30d382887a4afd239e",
+        "after_sha256": "1799709afe21f494b4beacedf2dfba283f3bb33a89b41f2b27bc876350901f85"
+      }
+    },
+    {
+      "baseline_group": "latch-after-graph-clang18-O2-default",
+      "candidate_group": "membership-after-graph-clang18-O2-default",
+      "reports": {
+        "before_sha256": "b36af7c7f38b737836da50294ecc3a832c0e1488b31ab6ecd0b43a405688f6d0",
+        "after_sha256": "51527d58a73fe80d42d6ff72533173fe099602f4801f001aa634b9661ae32f7e"
+      }
+    },
+    {
+      "baseline_group": "latch-after-graph-clang18-O2-selected",
+      "candidate_group": "membership-after-graph-clang18-O2-selected",
+      "reports": {
+        "before_sha256": "1fcf64208bd1d43a8cf31b935c215c02d224963d05c09602ceeadea979d20354",
+        "after_sha256": "c1b0a9c4f9d59deed8e29857f3348427574c7e125a1146d0b0b51e4eff7f48cc"
+      }
+    },
+    {
+      "baseline_group": "latch-after-graph-gcc-O0-default",
+      "candidate_group": "membership-after-graph-gcc-O0-default",
+      "reports": {
+        "before_sha256": "aaea9167f4db0ecc2ceeb5e2926f9f70989b9d4949ff4380577299b5410937fc",
+        "after_sha256": "039f4964785a9d08ea85cc71d497b98cfff69996ee19964c459b137a5f4feb50"
+      }
+    },
+    {
+      "baseline_group": "latch-after-graph-gcc-O0-selected",
+      "candidate_group": "membership-after-graph-gcc-O0-selected",
+      "reports": {
+        "before_sha256": "28fd19637d0cb8d8265ae716dd7927de9509f40e676526f0511ccffaf3ff590a",
+        "after_sha256": "f59355badb44a1db57de1888befef8e92e173c27bec8bf25d6e817ff4e07d5b2"
+      }
+    },
+    {
+      "baseline_group": "latch-after-graph-gcc-O2-default",
+      "candidate_group": "membership-after-graph-gcc-O2-default",
+      "reports": {
+        "before_sha256": "6621d6a24f7d2e031fb77f254204b0f4660fbc9de832103f6346feaf810c1a2a",
+        "after_sha256": "76c887d0e704c392b49e9376d7451d2ea8cee350092e7024f8c8d7feabd325dd"
+      }
+    },
+    {
+      "baseline_group": "latch-after-graph-gcc-O2-selected",
+      "candidate_group": "membership-after-graph-gcc-O2-selected",
+      "reports": {
+        "before_sha256": "8764d257e80184d1d48e343d123c8240b963bf073557616f41994f9450630a31",
+        "after_sha256": "0a00577c9b4e7a85a897eae27705a8a97c3dd2e755b161e44ee3e9303c55e26f"
+      }
+    },
+    {
+      "baseline_group": "latch-after-record-clang18-O0-default",
+      "candidate_group": "membership-after-record-clang18-O0-default",
+      "reports": {
+        "before_sha256": "193f366b89781ee1003a20a78e1e630f7f6650ecbecf79b9d80aba6d4ff31fb5",
+        "after_sha256": "167c33ad3c4aa04be3930900d7355bb9a430e680c010c4d58e28e7499b89f0c6"
+      }
+    },
+    {
+      "baseline_group": "latch-after-record-clang18-O0-selected",
+      "candidate_group": "membership-after-record-clang18-O0-selected",
+      "reports": {
+        "before_sha256": "c75202a0e7154a0bd927251e69ec9b412a4a6c6b706428558e16314798adff99",
+        "after_sha256": "92f94c26232d6e1b88ef84a828c70bc74386ecf0591d931d3ffc24876b62b155"
+      }
+    },
+    {
+      "baseline_group": "latch-after-record-clang18-O2-default",
+      "candidate_group": "membership-after-record-clang18-O2-default",
+      "reports": {
+        "before_sha256": "5b4b1fbb84452d5dbb47cc3a62bea3e6362e59b88a08f96e6d9ad4c17b301467",
+        "after_sha256": "20c31fed55a8ed6adc57a95900268e67e73bf7b3a2e57c1afcbda1f42a6172f4"
+      }
+    },
+    {
+      "baseline_group": "latch-after-record-clang18-O2-selected",
+      "candidate_group": "membership-after-record-clang18-O2-selected",
+      "reports": {
+        "before_sha256": "cb1225141eac29444baed70a6d104cccd608e0cf92cc851d485480767115847a",
+        "after_sha256": "c5eac123139861a34e0e03a65c2ecadb1c98841fb5cfeb9467f17bca7b2383c3"
+      }
+    },
+    {
+      "baseline_group": "latch-after-record-gcc-O0-default",
+      "candidate_group": "membership-after-record-gcc-O0-default",
+      "reports": {
+        "before_sha256": "9ada4f8de162ed683c8ec385dd99678187e7bc6912f4b93918ca33a17a58fbc3",
+        "after_sha256": "64f1fd60d8135dbe5378cb770ee090d3cec60cecd9a8d0683c998e6f1db16c45"
+      }
+    },
+    {
+      "baseline_group": "latch-after-record-gcc-O0-selected",
+      "candidate_group": "membership-after-record-gcc-O0-selected",
+      "reports": {
+        "before_sha256": "5ff5e47e87fddbe589e019c3106463da7b483d9d683d5cd540d9439d926b7aed",
+        "after_sha256": "24402adac56f3812de2f81540652d110f8f323ee9f422008143b95a15c8f2501"
+      }
+    },
+    {
+      "baseline_group": "latch-after-record-gcc-O2-default",
+      "candidate_group": "membership-after-record-gcc-O2-default",
+      "reports": {
+        "before_sha256": "8a69b42d6f2be07276e2e65dc1e91faf747bba374ade2ad5021c972048c3eeb4",
+        "after_sha256": "ba9f0ab0481b20412637c75fefd2d5025bd0e18193bbbbe4426255baff6bca93"
+      }
+    },
+    {
+      "baseline_group": "latch-after-record-gcc-O2-selected",
+      "candidate_group": "membership-after-record-gcc-O2-selected",
+      "reports": {
+        "before_sha256": "f36fb49f3bee27d6b5d8685f6fe3e55932618d234071213627d6e3f0835b29ae",
+        "after_sha256": "19af2e5554fa1b5a5d782eb9cdffcef6ea181969770642d86d0d98b0f47a10b8"
+      }
+    },
+    {
+      "baseline_group": "latch-after-selected-nested",
+      "candidate_group": "membership-after-selected-nested",
+      "reports": {
+        "before_sha256": "56f42bf7af67042f7b5ae455c9fb875affc0964463f7b94100f030035be31108",
+        "after_sha256": "992e7706fa9b5f89c451711fdaf8367c1bb4fcfa710d578fa4712d80fc119208"
+      }
+    },
+    {
+      "baseline_group": "latch-after-selected-pair",
+      "candidate_group": "membership-after-selected-pair",
+      "reports": {
+        "before_sha256": "d8048c2eacd257b0893d7674acb18d3c8e46339a984c51ab2c52011d546843be",
+        "after_sha256": "fcbf2944a33cab6a6d013ec7fb87708c9636fc61866e95c6e329aaf34dc95a69"
+      }
+    },
+    {
+      "baseline_group": "latch-after-selected32",
+      "candidate_group": "membership-after-selected32",
+      "reports": {
+        "before_sha256": "5fa5529d24591957081b8e063f4f91b8b2410839b8cb34cb6d89ed92d51bdfef",
+        "after_sha256": "a58726ec29f110c76c6218e61d1b1edb57acc6cdebb06c2754edb6d63aaf9cca"
+      }
+    }
+  ],
+  "remaining": "Dense/dynamic bitmaps and selectors containing memory reads retain the existing expression view. Other compiler control transformations and source-level variable/type identity remain independent recovery work."
+}
