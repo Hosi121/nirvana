@@ -2,6 +2,9 @@ use crate::support::native;
 use nirvana::object_refs::{Literal, ObjectReferences, ReferenceUse, Target};
 use std::process::Command;
 
+#[path = "object_refs/write_effects.rs"]
+mod write_effects;
+
 fn assemble(body: &str, data: &str) -> Vec<u8> {
     let scratch = native::Scratch::new();
     let source = scratch.0.join("fixture.s");

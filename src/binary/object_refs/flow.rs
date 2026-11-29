@@ -3,13 +3,16 @@ use super::{
     ReferenceError, ReferenceUse, Target,
 };
 use crate::binary::elf::FunctionContext;
-use crate::binary::x86::{self, Alu, DecodedInstruction, Operand, Operation};
+use crate::binary::x86::{self, DecodedInstruction, Operand, Operation};
 use crate::model::ir::Width;
 use std::collections::{BTreeMap, VecDeque};
+
+mod effects;
 
 type State = [Option<usize>; 16];
 struct Node {
     instruction: DecodedInstruction,
+    gpr_writes: u16,
     reference: Option<usize>,
     successors: Vec<u64>,
     call: bool,
@@ -198,6 +201,7 @@ pub(super) fn analyze(context: &FunctionContext<'_>) -> Result<ObjectReferences,
         let symbol = reference.and_then(|id| references[id].relocation.symbol.clone());
         let mut node = Node {
             instruction,
+            gpr_writes: effects::writes(instruction),
             reference,
             successors: Vec::new(),
             call: false,
@@ -371,11 +375,6 @@ pub(super) fn analyze(context: &FunctionContext<'_>) -> Result<ObjectReferences,
 }
 
 fn transfer(state: &mut State, node: &Node, produced: Option<usize>, values: &Values) {
-    let kill = |state: &mut State, operand: Operand| {
-        if let Operand::Register(reg) = operand {
-            state[usize::from(reg.index)] = None;
-        }
-    };
     match node.instruction.operation {
         Operation::Mov {
             destination: Operand::Register(reg),
@@ -398,62 +397,12 @@ fn transfer(state: &mut State, node: &Node, produced: Option<usize>, values: &Va
             state[usize::from(reg.index)] = value;
         }
         Operation::Lea { destination, .. } => state[usize::from(destination.index)] = produced,
-        Operation::Extend { destination, .. }
-        | Operation::PopulationCount { destination, .. }
-        | Operation::ZeroCount { destination, .. }
-        | Operation::ShiftWithoutFlags { destination, .. }
-        | Operation::ZeroHighBits { destination, .. }
-        | Operation::ByteSwap { destination }
-        | Operation::Imul { destination, .. }
-        | Operation::Pop(destination)
-        | Operation::Cmov { destination, .. } => {
-            state[usize::from(destination.index)] = None;
-            if matches!(node.instruction.operation, Operation::Pop(_)) {
-                state[x86::RSP] = None;
+        _ => {
+            for (reg, value) in state.iter_mut().enumerate() {
+                if node.gpr_writes & (1 << reg) != 0 {
+                    *value = None;
+                }
             }
         }
-        Operation::Alu {
-            kind: Alu::Cmp | Alu::Test,
-            ..
-        } => {}
-        Operation::Alu { destination, .. }
-        | Operation::Unary { destination, .. }
-        | Operation::Shift { destination, .. }
-        | Operation::Rotate { destination, .. }
-        | Operation::Set { destination, .. }
-        | Operation::Movbe { destination, .. } => kill(state, destination),
-        Operation::Exchange { left, right } => {
-            kill(state, left);
-            state[usize::from(right.index)] = None;
-        }
-        Operation::Mul { .. } | Operation::SignedMul { .. } => {
-            state[x86::RAX] = None;
-            state[x86::RDX] = None;
-        }
-        Operation::Mulx { high, low, .. } => {
-            state[usize::from(high.index)] = None;
-            state[usize::from(low.index)] = None;
-        }
-        Operation::Push(_) => state[x86::RSP] = None,
-        Operation::Leave => {
-            state[x86::RBP] = None;
-            state[x86::RSP] = None;
-        }
-        Operation::Call(_) | Operation::IndirectCall(_) => {
-            for reg in [
-                x86::RAX,
-                x86::RCX,
-                x86::RDX,
-                x86::RSI,
-                x86::RDI,
-                8,
-                9,
-                10,
-                11,
-            ] {
-                state[reg] = None;
-            }
-        }
-        _ => {}
     }
 }
