@@ -36,6 +36,8 @@ pub struct Locals {
     /// Storage IDs relative to register 80. Includes the two optional temps.
     pub used_locals: Vec<usize>,
     pub steps: BTreeMap<u64, StepLocals>,
+    /// Only the resumable renderer can repair entry into the named subset.
+    pub(crate) register_steps: BTreeSet<u64>,
 }
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
@@ -111,6 +113,23 @@ pub fn recover(
     program: &module_ir::Program,
     values: &module_values::Analysis,
 ) -> Result<Plan, String> {
+    recover_mode(program, values, false)
+}
+
+/// Only this consumer routes incoming edges from register-only blocks
+/// through the checked resume bindings. Keep the public plan all-or-none.
+pub(crate) fn recover_for_render(
+    program: &module_ir::Program,
+    values: &module_values::Analysis,
+) -> Result<Plan, String> {
+    recover_mode(program, values, true)
+}
+
+fn recover_mode(
+    program: &module_ir::Program,
+    values: &module_values::Analysis,
+    allow_register_steps: bool,
+) -> Result<Plan, String> {
     if program.functions().len() > MAX_FUNCTIONS
         || program.register_count() != RAW
         || values.functions.len() != program.functions().len()
@@ -131,7 +150,9 @@ pub fn recover(
                 .result
                 .as_ref()
                 .map_err(Clone::clone)
-                .and_then(|v| function_plan(program, function, v, &mut budget))
+                .and_then(|v| {
+                    function_plan(program, function, v, &mut budget, allow_register_steps)
+                })
         };
         functions.push(FunctionLocals {
             address: function.address,
@@ -146,6 +167,7 @@ fn function_plan(
     function: &module_ir::Function,
     values: &FunctionValues,
     budget: &mut Budget,
+    allow_register_steps: bool,
 ) -> Result<Locals, String> {
     let end = function
         .address
@@ -266,7 +288,9 @@ fn function_plan(
     let cfg = metadata.cfg();
     let reachable = cfg.reachable_blocks();
     budget.spend(cfg.blocks().len())?;
-    if reachable.len() != cfg.blocks().len() || graph.blocks.len() != reachable.len() {
+    if (!allow_register_steps && reachable.len() != cfg.blocks().len())
+        || graph.blocks.len() != reachable.len()
+    {
         return Err("module local requires reachable coverage of every decoded instruction".into());
     }
     let blocks: BTreeMap<_, _> = graph.blocks.iter().map(|b| (b.start, b)).collect();
@@ -281,12 +305,23 @@ fn function_plan(
         || cfg
             .blocks()
             .iter()
+            .filter(|b| reachable.contains(&b.id))
             .any(|b| !blocks.contains_key(&b.start) || !live.contains_key(&b.start))
     {
         return Err("module local CFG/SSA coverage mismatch".into());
     }
     let mut expected_edges = BTreeSet::from([(None, function.address)]);
+    let mut register_steps = BTreeSet::new();
     for block in cfg.blocks() {
+        if !reachable.contains(&block.id) {
+            budget.reserve(block.instructions.len())?;
+            register_steps.extend(
+                source[block.instructions.clone()]
+                    .iter()
+                    .map(Instruction::address),
+            );
+            continue;
+        }
         for edge in &block.successors {
             budget.spend(1)?;
             let crate::control_flow::cfg::Target::Block(to) = edge.target else {
@@ -379,7 +414,7 @@ fn function_plan(
     }
     let mut steps = BTreeMap::new();
     let mut used = BTreeSet::new();
-    for block in cfg.blocks() {
+    for block in cfg.blocks().iter().filter(|b| reachable.contains(&b.id)) {
         let ssa_block = blocks[&block.start];
         let live_block = live[&block.start];
         budget.spend(ssa_block.points.len() + live_block.points.len())?;
@@ -708,7 +743,7 @@ fn function_plan(
             steps.insert(address, step);
         }
     }
-    if steps.len() != source.len() {
+    if steps.len() + register_steps.len() != source.len() {
         return Err("module local incomplete source coverage".into());
     }
     budget.reserve(used.len())?;
@@ -716,6 +751,7 @@ fn function_plan(
         local_count: plan.local_count,
         used_locals: used.into_iter().collect(),
         steps,
+        register_steps,
     };
     dense_names(&mut locals, budget)?;
     Ok(locals)

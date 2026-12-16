@@ -109,7 +109,12 @@ pub(crate) fn expected_with_state(
     assert_eq!(result.len(), 94);
     (result, report.status)
 }
-fn harness(code: &str, module: &Module, initial: Option<&[u64]>, full_memory: bool) -> String {
+pub(crate) fn harness(
+    code: &str,
+    module: &Module,
+    initial: Option<&[u64]>,
+    full_memory: bool,
+) -> String {
     let mut initialization = String::new();
     if let Some(registers) = initial {
         assert_eq!(registers.len(), 80);

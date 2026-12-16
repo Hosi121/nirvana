@@ -62,11 +62,12 @@ case0:
     mov 8(%rdi),%rax
     ret
 case1:
-    addq $2,8(%rdi)
-    mov 8(%rdi),%rax
-    ret
+    mov $2,%eax
+    jmp shared
 bridge:
-    addq $9,8(%rdi)
+    mov $9,%eax
+shared:
+    addq %rax,8(%rdi)
     mov 8(%rdi),%rax
     ret
 .size fixture,.-fixture
@@ -344,6 +345,11 @@ fn guarded_and_residual_tail_paths_match_full_state_at_host_depth_boundaries() {
         });
         let readable = nirvana::module_readable::emit_c(&m).unwrap();
         let locals = nirvana::module_readable::emit_c_with_locals(&m).unwrap();
+        // case1 computes a new RAX in register-only code and rejoins
+        // the directly reachable bridge. The shared add must reload RAX.
+        assert!(locals.report.register_only_steps > 0);
+        assert_eq!(locals.report.local_fallback_functions, 0);
+        assert!(locals.report.resume_bindings > 0);
         for output in [&readable, &locals] {
             assert_eq!(output.report.guarded_tail_transfers, 1);
             assert_eq!(output.report.guarded_tail_cases, 3);

@@ -220,6 +220,12 @@ fn run() -> Result<(), Box<dyn Error>> {
                     output.report.resume_bindings,
                     output.report.call_reloads
                 );
+                if output.report.register_only_steps > 0 {
+                    eprintln!(
+                        "module locals: {} register-only steps outside the direct CFG",
+                        output.report.register_only_steps
+                    );
+                }
             }
             eprintln!(
                 "module structure: {} structured, {} goto; {} direct calls, {} dynamic calls, {} import calls; {} guarded tails, {} key switches",

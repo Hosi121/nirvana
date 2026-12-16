@@ -37,6 +37,7 @@ pub struct Report {
     pub import_calls: usize,
     pub local_functions: usize,
     pub local_fallback_functions: usize,
+    pub register_only_steps: usize,
     pub local_variables: usize,
     pub resume_bindings: usize,
     pub call_reloads: usize,
@@ -57,7 +58,7 @@ pub fn emit_c(module: &Module) -> Result<COutput, String> {
 /// authoritative guest registers at every function entry, reentry and call.
 pub fn emit_c_with_locals(module: &Module) -> Result<COutput, String> {
     let locals = crate::dataflow::module_values::analyze_for_locals(&module.program)
-        .and_then(|values| module_local_plan::recover(&module.program, &values))
+        .and_then(|values| module_local_plan::recover_for_render(&module.program, &values))
         .unwrap_or_else(|reason| module_local_plan::Plan {
             functions: module
                 .program
@@ -109,7 +110,7 @@ fn render(module: &Module, locals: Option<&module_local_plan::Plan>) -> Result<C
                     .iter()
                     .find(|f| f.address == function.function.address)
             })
-            .is_some_and(|f| f.result.is_ok());
+            .is_some_and(|f| f.result.as_ref().is_ok_and(|l| l.register_steps.is_empty()));
         if !active_locals {
             report.selector_snapshots += keys
                 .snapshots
@@ -143,6 +144,7 @@ fn render(module: &Module, locals: Option<&module_local_plan::Plan>) -> Result<C
             {
                 Some(Ok(local)) => {
                     report.local_functions += 1;
+                    report.register_only_steps += local.register_steps.len();
                     report.local_variables += local.used_locals.len();
                     report.resume_bindings +=
                         local.steps.values().map(|s| s.resume.len()).sum::<usize>();
@@ -299,6 +301,18 @@ struct Renderer<'a> {
     keys: &'a crate::codegen::module_switch_keys::Plan,
 }
 
+fn use_guards(local: Option<&Locals>) -> bool {
+    local.is_none_or(|p| !p.register_steps.is_empty())
+}
+
+fn guarded_jump(local: Option<&Locals>, target: u64, label: usize) -> String {
+    if local.is_some_and(|p| p.steps.contains_key(&target)) {
+        "goto nv_resume;".into()
+    } else {
+        format!("goto nv_step_{label};")
+    }
+}
+
 impl Renderer<'_> {
     fn function(&mut self, function: &FunctionPlan, code: &mut String) -> Result<(), String> {
         let expressions = Expressions::new(&function.shape);
@@ -312,7 +326,24 @@ impl Renderer<'_> {
             .map(|f| &f.result);
         let local = local_result.and_then(|result| result.as_ref().ok());
         let mut declarations = String::new();
-        if local.is_none() {
+        if let Some(plan) = local.filter(|p| !p.register_steps.is_empty()) {
+            if function.structured.is_some()
+                || plan.steps.len() + plan.register_steps.len() != function.resumes.len()
+                || function
+                    .resumes
+                    .keys()
+                    .any(|pc| plan.steps.contains_key(pc) == plan.register_steps.contains(pc))
+            {
+                return Err("register-only blocks require complete flat reentry coverage".into());
+            }
+            writeln!(
+                declarations,
+                "    /* {} register-only steps outside the direct CFG */",
+                plan.register_steps.len()
+            )
+            .unwrap();
+        }
+        if use_guards(local) {
             for (id, _) in self
                 .keys
                 .snapshots
@@ -400,12 +431,20 @@ impl Renderer<'_> {
             }
             for site in &function.sites {
                 self.step(site.address, site.label, &expressions, local, 1, code)?;
-                self.goto_control(site.address, function, &expressions, 1, code)?;
+                let from_registers = local.filter(|p| p.register_steps.contains(&site.address));
+                self.goto_control(
+                    site.address,
+                    function,
+                    &expressions,
+                    from_registers,
+                    1,
+                    code,
+                )?;
             }
         }
         code.push_str("    goto nv_exit;\n\nnv_resume: ;\n    switch(s->pc) {\n");
         for (address, label) in &function.resumes {
-            if let Some(local) = local {
+            if let Some(local) = local.filter(|p| !p.register_steps.contains(address)) {
                 let step = local
                     .steps
                     .get(address)
@@ -578,13 +617,14 @@ impl Renderer<'_> {
         line(code, indent, "if(!nv_step(s)) goto nv_exit;");
         line(code, indent, "{");
         let inner = indent + 1;
-        let local_step = local
+        let named = local.filter(|p| !p.register_steps.contains(&address));
+        let local_step = named
             .map(|local| local.steps.get(&address).ok_or("missing local step"))
             .transpose()?;
         let named_expressions =
-            local.map(|local| Expressions::with_locals(REGISTER_COUNT, local.local_count));
+            named.map(|local| Expressions::with_locals(REGISTER_COUNT, local.local_count));
         let body_expressions = named_expressions.as_ref().unwrap_or(expressions);
-        if local.is_none() {
+        if use_guards(local) {
             for (id, snapshot) in self.keys.at(address) {
                 line(code, inner, "{");
                 line(code, inner + 1, &format!("uint64_t nv_key_delta_{id};"));
@@ -694,16 +734,15 @@ impl Renderer<'_> {
                     );
                 }
                 line(code, inner, "s->pc=nv_target;");
-                // Case labels are the same independently checked reentries as
-                // the PC footer. Bindings with recovered locals retain the
-                // existing dispatch path until their repair is planned here.
-                let guarded = if local.is_none() && link.is_none() {
+                // The actual PC is installed before either guard chain.
+                // Destinations with named storage must reload through the footer.
+                let guarded = if use_guards(local) && link.is_none() {
                     self.tails.transfers.get(&address)
                 } else {
                     None
                 };
-                if local.is_none() {
-                    self.selector_cases(address, guarded, inner, code)?;
+                if use_guards(local) {
+                    self.selector_cases(address, guarded, local, inner, code)?;
                 }
                 if let Some(guarded) = guarded {
                     line(code, inner, "switch (nv_target) {");
@@ -711,7 +750,10 @@ impl Renderer<'_> {
                         line(
                             code,
                             inner + 1,
-                            &format!("case UINT64_C({target}): goto nv_step_{label};"),
+                            &format!(
+                                "case UINT64_C({target}): {}",
+                                guarded_jump(local, *target, *label)
+                            ),
                         );
                     }
                     line(code, inner + 1, "default:");
@@ -832,6 +874,7 @@ impl Renderer<'_> {
         &self,
         address: u64,
         guarded: Option<&crate::codegen::module_tail_dispatch::Transfer>,
+        local: Option<&Locals>,
         indent: usize,
         code: &mut String,
     ) -> Result<(), String> {
@@ -872,7 +915,10 @@ impl Renderer<'_> {
                     line(
                         code,
                         indent + 3,
-                        &format!("if(nv_target==UINT64_C({target})) goto nv_step_{label};"),
+                        &format!(
+                            "if(nv_target==UINT64_C({target})) {}",
+                            guarded_jump(local, target, label)
+                        ),
                     );
                 }
                 line(code, indent + 3, "break;");
@@ -889,6 +935,7 @@ impl Renderer<'_> {
         address: u64,
         function: &FunctionPlan,
         expressions: &Expressions,
+        from_registers: Option<&Locals>,
         indent: usize,
         code: &mut String,
     ) -> Result<(), String> {
@@ -897,7 +944,9 @@ impl Renderer<'_> {
             .checked_add(u64::from(instruction.size()))
             .ok_or("instruction end address overflows")?;
         let destination = |target: u64| -> String {
-            if let Some(label) = function.resumes.get(&target) {
+            if let Some(label) = function.resumes.get(&target)
+                && !from_registers.is_some_and(|p| p.steps.contains_key(&target))
+            {
                 format!("goto nv_step_{label};")
             } else {
                 format!("s->pc=UINT64_C({target}); goto nv_resume;")

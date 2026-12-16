@@ -211,3 +211,46 @@ int main(void) {{
         &[obj.to_str().unwrap(), "-lm", "-ldl", "-lpthread"],
     );
 }
+
+#[test]
+#[ignore = "requires pinned SQLite ELF; see docs/evaluation.md"]
+fn sqlite_complete_register_paths_rejoin_named_locals() {
+    use crate::support::{module_fixture as fixture, native};
+    use std::fmt::Write;
+
+    let m = sqlite();
+    let output = nirvana::module_readable::emit_c_with_locals(&m).unwrap();
+    assert_eq!(output.report.local_fallback_functions, 0);
+    assert_eq!(output.report.register_only_steps, 41);
+    assert_eq!(output.report.guarded_tail_cases, 5);
+    assert!(output.report.resume_bindings > 0);
+    let mut rows = Vec::new();
+    let mut data = String::new();
+    for sql in [";", "';';", "\";\";", "';", "--;\n;", "/*;*/;", "!", "$;"] {
+        let mut bytes = [0; 8];
+        bytes[..sql.len()].copy_from_slice(sql.as_bytes());
+        let first = u64::from_le_bytes(bytes);
+        for budget in [30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 512] {
+            let case = fixture::Case {
+                input: [first, 0, 0, 0],
+                pc: m.program.entry(),
+                budget,
+                patch: None,
+            };
+            rows.push(fixture::expected(&m, &case).0);
+            writeln!(data, "{first} 0 0 0 {budget} {} 0 0 0", case.pc).unwrap();
+        }
+    }
+    let scratch = native::Scratch::new();
+    let source = scratch.0.join("locals.c");
+    let exe = scratch.0.join("locals");
+    std::fs::write(&source, fixture::harness(&output.code, &m, None, false)).unwrap();
+    for opt in ["-O0", "-O2"] {
+        native::compile_c(
+            &source,
+            &exe,
+            &[opt, "-fsanitize=undefined", "-fno-sanitize-recover=all"],
+        );
+        assert_eq!(native::run_fields(&exe, &data, rows[0].len()), rows);
+    }
+}
