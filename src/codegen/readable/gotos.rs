@@ -12,7 +12,12 @@ fn statement(transfer: Transfer) -> Option<String> {
 }
 
 impl Printer<'_> {
-    pub(super) fn gotos(&self, code: &mut String, program: &Program) -> Result<(), SequenceError> {
+    pub(super) fn gotos(
+        &self,
+        code: &mut String,
+        program: &Program,
+        returns: Option<&BTreeSet<u64>>,
+    ) -> Result<(), SequenceError> {
         let cfg = program.cfg();
         let layout = GotoLayout::compute(program);
         let original_order = layout
@@ -158,7 +163,19 @@ impl Printer<'_> {
                     }
                 }
                 Control::Return(value) => {
-                    self.value_statement(code, indent, value, None, "return ", ";")?
+                    if let Some(sites) = returns {
+                        let prefix = if sites.contains(&i.address) {
+                            format!(
+                                "return (struct nirvana_result){{.pc = UINT64_C({:#x}), .returned = 1, .rax = ",
+                                i.address
+                            )
+                        } else {
+                            "return (struct nirvana_result){.pc = ".into()
+                        };
+                        self.value_statement(code, indent, value, None, &prefix, "};")?;
+                    } else {
+                        self.value_statement(code, indent, value, None, "return ", ";")?;
+                    }
                 }
             }
         }

@@ -6,15 +6,25 @@ use super::*;
 mod tests;
 
 #[derive(Clone, Copy)]
-struct EmissionContext {
-    region: bool,
+enum View<'a> {
+    Ordinary,
+    ExitPc,
+    Result {
+        source: &'a Program,
+        returns: &'a BTreeSet<u64>,
+    },
+}
+
+#[derive(Clone, Copy)]
+struct EmissionContext<'a> {
+    view: View<'a>,
     options: ReadableOptions,
     capture: CapturePolicy,
 }
-impl EmissionContext {
+impl EmissionContext<'_> {
     fn ordinary(options: ReadableOptions) -> Self {
         Self {
-            region: false,
+            view: View::Ordinary,
             options,
             capture: CapturePolicy::Off,
         }
@@ -22,7 +32,7 @@ impl EmissionContext {
 
     fn with_storage_provenance(options: ReadableOptions) -> Self {
         Self {
-            region: false,
+            view: View::Ordinary,
             options,
             capture: CapturePolicy::On(STORAGE_CAPTURE_LIMITS),
         }
@@ -53,7 +63,7 @@ fn finish(output: ReadableC) -> ReadableC {
 
 fn emit_middle(
     function: &crate::model::middle_ir::Function,
-    context: EmissionContext,
+    context: EmissionContext<'_>,
 ) -> Result<ReadableC, ReadableError> {
     use crate::model::middle_ir::Error;
     let source = function.lower().map_err(ReadableError::Middle)?;
@@ -106,14 +116,23 @@ fn emit_middle(
     Ok(best)
 }
 
-pub(in crate::codegen) fn emit_region(program: &Program) -> Result<ReadableC, ReadableError> {
+pub(in crate::codegen) fn emit_region(
+    program: &Program,
+    returns: Option<&BTreeSet<u64>>,
+) -> Result<ReadableC, ReadableError> {
     let options = ReadableOptions {
         compact_memory: true,
         coalesce_locals: true,
         ..ReadableOptions::default()
     };
     let mut context = EmissionContext::ordinary(options);
-    context.region = true;
+    context.view = match returns {
+        None => View::ExitPc,
+        Some(returns) => View::Result {
+            source: program,
+            returns,
+        },
+    };
     emit_readable(program, context).map(finish)
 }
 
@@ -137,7 +156,10 @@ pub fn emit_readable_c_with_storage_provenance(
     emit_readable(program, EmissionContext::with_storage_provenance(options)).map(finish)
 }
 
-fn emit_readable(program: &Program, context: EmissionContext) -> Result<ReadableC, ReadableError> {
+fn emit_readable(
+    program: &Program,
+    context: EmissionContext<'_>,
+) -> Result<ReadableC, ReadableError> {
     let mut best = emit_readable_base(program, context)?;
     if let Some(plan) = crate::dataflow::predicates::PredicatePlan::analyze(program)
         && let Some((lowered, evidence)) = plan.lower(program)
@@ -153,7 +175,7 @@ fn emit_readable(program: &Program, context: EmissionContext) -> Result<Readable
 
 fn emit_readable_base(
     program: &Program,
-    context: EmissionContext,
+    context: EmissionContext<'_>,
 ) -> Result<ReadableC, ReadableError> {
     let reduced = reduce(program)?;
     let parameters = reduced.parameters().to_vec();
@@ -208,7 +230,7 @@ pub fn emit_readable_c_with_checked_reduction_and_options(
 
 fn emit_reduced_c(
     reduced: ReducedFunction,
-    context: EmissionContext,
+    context: EmissionContext<'_>,
 ) -> Result<ReadableC, ReadableError> {
     use prepare::MemoryRecovery;
     let mut best = emit_reduced_choice(&reduced, context, MemoryRecovery::Disabled);
@@ -251,6 +273,11 @@ pub(super) fn render_cost(output: &ReadableC) -> (usize, usize, usize) {
         output
             .code
             .split_once("uint64_t nirvana_readable(")
+            .or_else(|| {
+                output
+                    .code
+                    .split_once("struct nirvana_result nirvana_readable(")
+            })
             .map_or(output.code.len(), |(_, body)| body.len()),
         output.code.len(),
     )
@@ -258,7 +285,7 @@ pub(super) fn render_cost(output: &ReadableC) -> (usize, usize, usize) {
 
 fn emit_reduced_choice(
     reduced: &ReducedFunction,
-    context: EmissionContext,
+    context: EmissionContext<'_>,
     memory_recovery: prepare::MemoryRecovery,
 ) -> Result<ReadableC, ReadableError> {
     let prepared = prepare::prepare(
@@ -286,9 +313,21 @@ fn emit_reduced_choice(
 
 fn emit_prepared_c(
     reduced: &ReducedFunction,
-    context: EmissionContext,
-    prepared: PreparedFunction,
+    context: EmissionContext<'_>,
+    mut prepared: PreparedFunction,
 ) -> Result<ReadableC, ReadableError> {
+    if let View::Result { source, .. } = context.view {
+        // The compact tree drops empty steps and can merge equal returns.
+        // A result also observes *which* exit was taken. Keep the PC-bearing
+        // CFG through allocation and printing, including natural loop scopes.
+        let cfg = prepared.program.cfg();
+        if cfg.instructions() != source.cfg().instructions() || cfg.entry() != source.cfg().entry()
+        {
+            return Err(ReadableError::ChangedRegionFlow);
+        }
+        prepared.nodes = None;
+        prepared.shared_nodes = None;
+    }
     let options = context.options;
     let try_continuations = prepared
         .nodes
@@ -326,7 +365,7 @@ fn emit_prepared_c(
 
 fn emit_prepared_layout(
     reduced: &ReducedFunction,
-    context: EmissionContext,
+    context: EmissionContext<'_>,
     prepared: PreparedFunction,
     share_continuations: Option<continuations::Strategy>,
     prefer_updates: bool,
@@ -471,7 +510,14 @@ fn emit_prepared_layout(
     } else {
         arguments.join(", ")
     };
-    writeln!(code, "\nuint64_t nirvana_readable({arguments}) {{").unwrap();
+    let result_type = if matches!(context.view, View::Result { .. }) {
+        code.push_str("\nstruct nirvana_result { uint64_t pc, rax; int returned; };\n");
+        "struct nirvana_result"
+    } else {
+        "uint64_t"
+    };
+    let declaration = format!("{result_type} nirvana_readable(");
+    writeln!(code, "\n{declaration}{arguments}) {{").unwrap();
     for reg in reduced.parameters() {
         if !read.contains(&reg.0) {
             line(&mut code, 1, &format!("(void){};", names[&reg.0]));
@@ -618,7 +664,7 @@ fn emit_prepared_layout(
         }
     }
     let mut printer = Printer {
-        region: context.region,
+        region: !matches!(context.view, View::Ordinary),
         source_program: program,
         context_remainders: context_remainders.as_ref(),
         graph_remainders: graph_remainders.as_ref(),
@@ -685,8 +731,12 @@ fn emit_prepared_layout(
     let mut finite_regions = Vec::new();
     let mut affine_regions = Vec::new();
     let continuation_evidence = recovered.as_ref().map(|(_, evidence)| *evidence);
-    let (fallback_reason, display_structure_evidence) = match structured {
-        Ok(function) => {
+    let (fallback_reason, display_structure_evidence) = match (context.view, structured) {
+        (View::Result { returns, .. }, structure) => {
+            printer.gotos(&mut code, program, Some(returns))?;
+            (structure.err(), None)
+        }
+        (_, Ok(function)) => {
             let nonlocal = LoopLabels::analyze(function.body())
                 .ok_or(ReadableError::LoopLabelsUnavailable)?
                 .has_transfers();
@@ -731,8 +781,8 @@ fn emit_prepared_layout(
             code.push_str(&body);
             (None, Some(function.evidence()))
         }
-        Err(reason) => {
-            printer.gotos(&mut code, program)?;
+        (_, Err(reason)) => {
+            printer.gotos(&mut code, program, None)?;
             (Some(reason), None)
         }
     };
@@ -744,9 +794,7 @@ fn emit_prepared_layout(
     // candidates and metadata rendering must not add unused definitions.
     let bit_helpers = idioms::definitions(&code);
     if !bit_helpers.is_empty() {
-        let start = code
-            .find("uint64_t nirvana_readable(")
-            .expect("function declaration");
+        let start = code.find(&declaration).expect("function declaration");
         code.insert_str(start, &bit_helpers);
     }
     super::late_names::annotate(

@@ -1,5 +1,5 @@
 //! Entry-only projection for reading scalar module regions. The observable
-//! result is the exit PC and guest memory. This is not a resumable frame.
+//! result is the exit PC and guest memory, optionally also RAX before RET. This is not a resumable frame.
 //! Each indirect transfer evaluates the original target once, then dispatches
 //! by that value. Hints only choose which continuations we try to inline.
 use crate::codegen::module_tail_dispatch::MAX_CASES_PER_TRANSFER;
@@ -15,6 +15,7 @@ pub struct Region {
     guards: BTreeMap<u64, Vec<u64>>,
     /// Exit before executing these instructions (including RET).
     boundaries: BTreeMap<u64, &'static str>,
+    returns: BTreeSet<u64>,
     // Table address, computed PC -> initial-image indices (display only).
     slots: BTreeMap<(u64, u64), Vec<u64>>,
 }
@@ -27,9 +28,36 @@ impl Region {
         &self.guards
     }
     pub fn emit(&self) -> Result<ReadableC, String> {
-        let mut rendered = emit_region(&self.program).map_err(|e| e.to_string())?;
-        let mut header = String::from(
-            "/* Entry-only region. Result = exit PC, not the function result.\n   Observes RAM; no register writeback or PC resumption.\n",
+        let rendered = emit_region(&self.program, None).map_err(|e| e.to_string())?;
+        Ok(self.describe(rendered, "Result = exit PC, not the function result."))
+    }
+
+    /// Observe RAX at RET as well as the stopping PC. Keep the distinction
+    /// between reaching a RET and computing its address as an unknown target.
+    pub fn emit_result(&self) -> Result<ReadableC, String> {
+        let mut code = self.program.instructions().to_vec();
+        for i in &mut code {
+            if self.returns.contains(&i.address) {
+                i.control = Control::Return(Expr::Register(Reg(crate::x86::RAX)));
+            }
+        }
+        let cfg = self.program.cfg();
+        let projected = Program::new(
+            cfg.block(cfg.entry()).start,
+            self.program.register_count(),
+            code,
+        )
+        .map_err(|e| e.to_string())?;
+        let rendered = emit_region(&projected, Some(&self.returns)).map_err(|e| e.to_string())?;
+        Ok(self.describe(
+            rendered,
+            "Result = exit PC and, only when returned is set, RAX before RET.",
+        ))
+    }
+
+    fn describe(&self, mut rendered: ReadableC, result: &str) -> ReadableC {
+        let mut header = format!(
+            "/* Entry-only region. {result}\n   Observes RAM; no register writeback or PC resumption.\n"
         );
         for (exit, kind) in &self.boundaries {
             header.push_str(&format!("   Stop before {kind} at {exit:#x} ({exit}).\n"));
@@ -41,7 +69,7 @@ impl Region {
         }
         header.push_str("   Other exits retain the actual transfer target. */\n");
         rendered.code.insert_str(0, &header);
-        Ok(rendered)
+        rendered
     }
 }
 
@@ -112,6 +140,7 @@ pub fn recover(module: &Module) -> Result<Region, String> {
     let mut code = Vec::new();
     let mut guards = BTreeMap::new();
     let mut boundaries = BTreeMap::new();
+    let mut returns = BTreeSet::new();
     let capture = Reg(src.register_count());
     for (&address, &source) in &body {
         let size = source.size();
@@ -172,7 +201,10 @@ pub fn recover(module: &Module) -> Result<Region, String> {
             }
             _ => {
                 let kind = match source {
-                    Instruction::Return { .. } => "RET",
+                    Instruction::Return { .. } => {
+                        returns.insert(address);
+                        "RET"
+                    }
                     Instruction::Transfer { link: Some(_), .. } => "CALL",
                     Instruction::InvalidOpcode { .. } => "UD2",
                     _ => "module effect",
@@ -196,6 +228,7 @@ pub fn recover(module: &Module) -> Result<Region, String> {
         program,
         guards,
         boundaries,
+        returns,
         slots,
     };
     validate_guards(module, &region)?;

@@ -245,7 +245,7 @@ fn capture_budget_omission_preserves_normal_render_and_candidate_choice() {
     let observed = emit_readable(
         &source,
         EmissionContext {
-            region: false,
+            view: View::Ordinary,
             options,
             capture: CapturePolicy::On(StorageCaptureLimits {
                 retained_bytes: 0,

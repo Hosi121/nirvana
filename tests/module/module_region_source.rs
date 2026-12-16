@@ -235,7 +235,7 @@ int main(void) {{
     check_region(&src, &exe, &m);
 }
 
-fn check_region(src: &std::path::Path, exe: &std::path::Path, m: &Module) {
+pub(super) fn check_region(src: &std::path::Path, exe: &std::path::Path, m: &Module) {
     for opt in ["-O0", "-O2"] {
         native::compile_c(
             src,
@@ -318,8 +318,21 @@ table:
         .address();
     let source = scratch.0.join("dispatch.c");
     let test = scratch.0.join("check");
-    let harness = format!(
-        r#"
+    let result = region.emit_result().unwrap();
+    assert_eq!(result.parameters, c.parameters);
+    for (output, call) in [
+        (c, "assert(nirvana_readable(PTR,observed,BASE,SIZE)==pc);"),
+        (
+            result,
+            r#"struct nirvana_result r = nirvana_readable(PTR,observed,BASE,SIZE);
+            assert(r.pc==pc && r.returned==(i<3));
+            if(r.returned) assert(r.rax==0);"#,
+        ),
+    ] {
+        // A patched target can equal the RET address without passing the
+        // guard. The returned bit must remain clear in that case.
+        let harness = format!(
+            r#"
 #include <stdio.h>
 #include <assert.h>
 #include <string.h>
@@ -329,26 +342,28 @@ table:
 static uint8_t start[SIZE], expected[SIZE], observed[SIZE];
 int main(void) {{
     assert(fread(start,1,SIZE,stdin)==SIZE);
-    uint64_t targets[]={{{a},{b},{c},17}};
-    for(unsigned i=0;i<4;i++) {{
+    uint64_t targets[]={{{a},{b},{c},17,{ret}}};
+    for(unsigned i=0;i<5;i++) {{
         memcpy(expected,start,SIZE);
         memset(expected+(PTR-BASE),0,32);
         memcpy(expected+{table_offset},&targets[i],8);
         memcpy(observed,expected,SIZE);
         if(i<3) expected[PTR-BASE+8*(i+1)]=123;
-        assert(nirvana_readable(PTR,observed,BASE,SIZE)==(i==3?17:{ret}));
+        uint64_t pc=i==3?17:{ret};
+        {call}
         assert(!memcmp(observed,expected,SIZE));
     }}
 }}
 "#,
-        base = m.image.memory_base,
-        size = m.image.memory.len(),
-        ptr = fixture::state_address(&m),
-        table_offset = m.image.memory_offset(table.table, 8).unwrap(),
-        a = table.entries[0].target,
-        b = table.entries[1].target,
-        c = table.entries[2].target
-    );
-    std::fs::write(&source, c.code + &harness).unwrap();
-    check_region(&source, &test, &m);
+            base = m.image.memory_base,
+            size = m.image.memory.len(),
+            ptr = fixture::state_address(&m),
+            table_offset = m.image.memory_offset(table.table, 8).unwrap(),
+            a = table.entries[0].target,
+            b = table.entries[1].target,
+            c = table.entries[2].target
+        );
+        std::fs::write(&source, output.code + &harness).unwrap();
+        check_region(&source, &test, &m);
+    }
 }

@@ -67,6 +67,7 @@ pub enum ReadableError {
     Reduction(ReductionError),
     Sequencing(SequenceError),
     LoopLabelsUnavailable,
+    ChangedRegionFlow,
 }
 impl std::fmt::Display for ReadableError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -74,6 +75,7 @@ impl std::fmt::Display for ReadableError {
             Self::Middle(error) => error.fmt(f),
             Self::Reduction(error) => error.fmt(f),
             Self::Sequencing(error) => error.fmt(f),
+            Self::ChangedRegionFlow => f.write_str("region display changed exit control flow"),
             Self::LoopLabelsUnavailable => {
                 f.write_str("loop transfer labels exceed display limits")
             }
