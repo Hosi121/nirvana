@@ -4,6 +4,8 @@
 
 x86-64の機械語からCを生成するデコンパイラです。命令デコーダ、IR、CFG解析、C出力をRustの標準ライブラリで実装しています。
 
+長い関数でも、分岐の条件とデータの更新を人が追えるCへの自動復元を目指しています。[現在の出力と限界](docs/research/source-recovery-audit.md)と[開発ロードマップ](docs/x86-64-roadmap.md)を参照してください。
+
 ## 使い方
 
 Linux x86-64、Rust stable、C11コンパイラ（`cc`）を使います。ビルド管理コマンドにはPython 3.9以降と、procfs・pidfdを備えたLinuxを使います。
