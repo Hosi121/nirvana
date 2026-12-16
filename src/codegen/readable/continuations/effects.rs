@@ -136,6 +136,7 @@ mod tests {
         )
         .unwrap();
         let printer = Printer {
+            region: false,
             source_program: &program,
             context_remainders: None,
             graph_remainders: None,

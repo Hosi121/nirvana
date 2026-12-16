@@ -2,6 +2,7 @@
 use super::*;
 
 pub(super) struct Printer<'a> {
+    pub(super) region: bool,
     pub(super) source_program: &'a Program,
     pub(super) context_remainders:
         Option<&'a crate::transform::context_remainder::ContextRemainders>,
@@ -1113,6 +1114,44 @@ impl Printer<'_> {
                     taken,
                     not_taken,
                 } => {
+                    if self.region
+                        && let Some(dispatch) = dispatch::recover(node)
+                    {
+                        let selector = self.expression(&Expr::Register(dispatch.selector));
+                        line(
+                            code,
+                            indent,
+                            &format!("switch ((uint64_t){}) {{", selector.child(12)),
+                        );
+                        for (key, body) in dispatch.cases {
+                            line(code, indent, &format!("case {key:#x}ULL: {{"));
+                            self.nodes_with_facts(
+                                code,
+                                body,
+                                indent + 1,
+                                nonlocal,
+                                &facts,
+                                labels,
+                            )?;
+                            if !matches!(body.last(), Some(Node::Return(_))) {
+                                line(code, indent + 1, "break;");
+                            }
+                            line(code, indent, "}");
+                        }
+                        line(code, indent, "default: {");
+                        self.nodes_with_facts(
+                            code,
+                            dispatch.default,
+                            indent + 1,
+                            nonlocal,
+                            &facts,
+                            labels,
+                        )?;
+                        line(code, indent, "}");
+                        line(code, indent, "}");
+                        facts.observe(node, |reg| self.slots.get(&reg.0).copied());
+                        continue;
+                    }
                     if !nonlocal
                         && let Some(loop_view) = crate::transform::guarded_loop::recover(
                             condition,

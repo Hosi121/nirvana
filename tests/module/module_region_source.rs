@@ -182,6 +182,7 @@ fn lua_region_projection() {
     }
     let c = region.emit().unwrap();
     assert!(c.structure_evidence.is_some());
+    assert!(c.code.contains("switch ("), "{}", c.code);
     assert_eq!(c.parameters, [nirvana::ir::Reg(6), nirvana::ir::Reg(7)]);
     let scratch = native::Scratch::new();
     let src = scratch.0.join("region.c");
@@ -231,14 +232,18 @@ int main(void) {{
         obj = fixture::state_address(&m)
     );
     std::fs::write(&src, c.code + &harness).unwrap();
+    check_region(&src, &exe, &m);
+}
+
+fn check_region(src: &std::path::Path, exe: &std::path::Path, m: &Module) {
     for opt in ["-O0", "-O2"] {
         native::compile_c(
-            &src,
-            &exe,
+            src,
+            exe,
             &[opt, "-fsanitize=undefined", "-fno-sanitize-recover=all"],
         );
         let result = native::run_output_bytes(
-            &exe,
+            exe,
             Some(&m.image.memory),
             std::time::Duration::from_secs(5),
         );
@@ -248,4 +253,102 @@ int main(void) {{
             String::from_utf8_lossy(&result.stderr)
         );
     }
+}
+
+#[test]
+fn region_c_tests_the_loaded_target_and_shares_the_store() {
+    let scratch = native::Scratch::new();
+    let asm = scratch.0.join("dispatch.S");
+    let binary = scratch.0.join("dispatch");
+    std::fs::write(
+        &asm,
+        r#"
+.text
+.globl fixture
+.type fixture,@function
+fixture:
+    mov (%rdi),%rax
+    and $3,%eax
+    lea table(%rip),%rdx
+    jmp *(%rdx,%rax,8)
+.Lfirst:
+    lea 8(%rdi),%rcx
+    jmp .Lwrite
+.Lsecond:
+    lea 16(%rdi),%rcx
+    jmp .Lwrite
+.Lthird:
+    lea 24(%rdi),%rcx
+.Lwrite:
+    movq $123,(%rcx)
+    ret
+.size fixture,.-fixture
+.data
+.align 8
+table:
+    .quad .Lfirst,.Lsecond,.Lthird,.Lfirst
+.section .note.GNU-stack,"",@progbits
+"#,
+    )
+    .unwrap();
+    fixture::build("cc", &asm, &binary, "-O2", false);
+    let m = module_ir::lift_elf(
+        &std::fs::read(binary).unwrap(),
+        "fixture",
+        LinkedOptions {
+            load_bias: 0,
+            stack_size: 4096,
+        },
+    )
+    .unwrap();
+    let table = &m.jump_tables[0];
+    let region = nirvana::codegen::module_region::recover(&m).unwrap();
+    let c = region.emit().unwrap();
+    assert_eq!(c.parameters, [nirvana::ir::Reg(7)]);
+    let body = c.code.split_once("uint64_t nirvana_readable(").unwrap().1;
+    assert!(body.contains("switch ("), "{body}");
+    assert_eq!(body.matches("write64(").count(), 1, "{body}");
+    let entry = m.program.entry();
+    let ret = m
+        .program
+        .instructions()
+        .iter()
+        .find(|i| matches!(i, module_ir::Instruction::Return { .. }) && i.address() >= entry)
+        .unwrap()
+        .address();
+    let source = scratch.0.join("dispatch.c");
+    let test = scratch.0.join("check");
+    let harness = format!(
+        r#"
+#include <stdio.h>
+#include <assert.h>
+#include <string.h>
+#define BASE UINT64_C({base})
+#define SIZE {size}
+#define PTR UINT64_C({ptr})
+static uint8_t start[SIZE], expected[SIZE], observed[SIZE];
+int main(void) {{
+    assert(fread(start,1,SIZE,stdin)==SIZE);
+    uint64_t targets[]={{{a},{b},{c},17}};
+    for(unsigned i=0;i<4;i++) {{
+        memcpy(expected,start,SIZE);
+        memset(expected+(PTR-BASE),0,32);
+        memcpy(expected+{table_offset},&targets[i],8);
+        memcpy(observed,expected,SIZE);
+        if(i<3) expected[PTR-BASE+8*(i+1)]=123;
+        assert(nirvana_readable(PTR,observed,BASE,SIZE)==(i==3?17:{ret}));
+        assert(!memcmp(observed,expected,SIZE));
+    }}
+}}
+"#,
+        base = m.image.memory_base,
+        size = m.image.memory.len(),
+        ptr = fixture::state_address(&m),
+        table_offset = m.image.memory_offset(table.table, 8).unwrap(),
+        a = table.entries[0].target,
+        b = table.entries[1].target,
+        c = table.entries[2].target
+    );
+    std::fs::write(&source, c.code + &harness).unwrap();
+    check_region(&source, &test, &m);
 }

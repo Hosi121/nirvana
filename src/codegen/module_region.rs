@@ -3,7 +3,7 @@
 //! Each indirect transfer evaluates the original target once, then dispatches
 //! by that value. Hints only choose which continuations we try to inline.
 use crate::codegen::module_tail_dispatch::MAX_CASES_PER_TRANSFER;
-use crate::codegen::readable::{ReadableC, emit_readable_c};
+use crate::codegen::readable::{ReadableC, emit_region};
 use crate::model::ir::{Assignment, BinaryOp, Control, Expr, IrInstruction, Program, Reg};
 use crate::model::module_ir::{Instruction, Module, Target};
 use std::collections::{BTreeMap, BTreeSet};
@@ -14,7 +14,9 @@ pub struct Region {
     /// Source branch -> local target PCs in comparison order.
     guards: BTreeMap<u64, Vec<u64>>,
     /// Exit before executing these instructions (including RET).
-    boundaries: BTreeSet<u64>,
+    boundaries: BTreeMap<u64, &'static str>,
+    // Table address, computed PC -> initial-image indices (display only).
+    slots: BTreeMap<(u64, u64), Vec<u64>>,
 }
 
 impl Region {
@@ -25,12 +27,17 @@ impl Region {
         &self.guards
     }
     pub fn emit(&self) -> Result<ReadableC, String> {
-        let mut rendered = emit_readable_c(&self.program).map_err(|e| e.to_string())?;
+        let mut rendered = emit_region(&self.program).map_err(|e| e.to_string())?;
         let mut header = String::from(
             "/* Entry-only region. Result = exit PC, not the function result.\n   Observes RAM; no register writeback or PC resumption.\n",
         );
-        for exit in &self.boundaries {
-            header.push_str(&format!("   Stop before {exit:#x} ({exit}).\n"));
+        for (exit, kind) in &self.boundaries {
+            header.push_str(&format!("   Stop before {kind} at {exit:#x} ({exit}).\n"));
+        }
+        for ((base, target), indices) in &self.slots {
+            header.push_str(&format!(
+                "   Initial table {base}, slots {indices:?} -> {target:#x} ({target}).\n"
+            ));
         }
         header.push_str("   Other exits retain the actual transfer target. */\n");
         rendered.code.insert_str(0, &header);
@@ -60,10 +67,33 @@ pub fn recover(module: &Module) -> Result<Region, String> {
     if body.len() > 2048 {
         return Err("region source instruction limit".into());
     }
+    if module.jump_tables.len() > 8192 {
+        return Err("region table count limit".into());
+    }
+    let mut slots = BTreeMap::<(u64, u64), Vec<u64>>::new();
     let mut hints = BTreeMap::<u64, BTreeSet<u64>>::new();
+    let mut table_count = 0;
     for table in &module.jump_tables {
         if !body.contains_key(&table.branch) {
             continue;
+        }
+        table_count += 1;
+        if table_count > 16 {
+            return Err("region table count limit".into());
+        }
+        if table.entries.len() > crate::jump_tables::MAX_ENTRIES {
+            return Err("region table entry limit".into());
+        }
+        let stride = table.width.bytes() as u64;
+        for e in &table.entries {
+            if let Some(bytes) = e.address.checked_sub(table.table)
+                && bytes % stride == 0
+            {
+                slots
+                    .entry((table.table, e.target))
+                    .or_default()
+                    .push(bytes / stride);
+            }
         }
         let targets = hints.entry(table.branch).or_default();
         for e in &table.entries {
@@ -81,7 +111,7 @@ pub fn recover(module: &Module) -> Result<Region, String> {
     let mut next = end;
     let mut code = Vec::new();
     let mut guards = BTreeMap::new();
-    let mut boundaries = BTreeSet::new();
+    let mut boundaries = BTreeMap::new();
     let capture = Reg(src.register_count());
     for (&address, &source) in &body {
         let size = source.size();
@@ -141,7 +171,13 @@ pub fn recover(module: &Module) -> Result<Region, String> {
                 Control::Jump(start)
             }
             _ => {
-                boundaries.insert(address);
+                let kind = match source {
+                    Instruction::Return { .. } => "RET",
+                    Instruction::Transfer { link: Some(_), .. } => "CALL",
+                    Instruction::InvalidOpcode { .. } => "UD2",
+                    _ => "module effect",
+                };
+                boundaries.insert(address, kind);
                 Control::Return(Expr::Const(address))
             }
         };
@@ -160,6 +196,7 @@ pub fn recover(module: &Module) -> Result<Region, String> {
         program,
         guards,
         boundaries,
+        slots,
     };
     validate_guards(module, &region)?;
     Ok(region)

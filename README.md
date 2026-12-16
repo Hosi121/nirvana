@@ -38,6 +38,7 @@ python3 tools/dev.py cargo run --release -- ./program --symbol main --emit modul
 | --- | --- |
 | `readable-c` | 単一関数の制御構造・局所変数・メモリ参照を読む |
 | `module-readable-c` / `module-locals-c` | 呼出しとゲスト状態を保って複数関数を読む |
+| `module-region-c` | 選択した入口から、分岐で選ばれる書込み先とRAMの更新を読む。戻り値は領域の出口PC |
 | `types` / `record-types` | 整数幅・フィールド配置・構造体の候補を調べる |
 | `references` / `module-values` / `module-jumps` | 文字列・値の寿命・書込み元・分岐先を調べる |
 

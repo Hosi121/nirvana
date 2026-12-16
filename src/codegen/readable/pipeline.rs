@@ -7,12 +7,14 @@ mod tests;
 
 #[derive(Clone, Copy)]
 struct EmissionContext {
+    region: bool,
     options: ReadableOptions,
     capture: CapturePolicy,
 }
 impl EmissionContext {
     fn ordinary(options: ReadableOptions) -> Self {
         Self {
+            region: false,
             options,
             capture: CapturePolicy::Off,
         }
@@ -20,6 +22,7 @@ impl EmissionContext {
 
     fn with_storage_provenance(options: ReadableOptions) -> Self {
         Self {
+            region: false,
             options,
             capture: CapturePolicy::On(STORAGE_CAPTURE_LIMITS),
         }
@@ -101,6 +104,17 @@ fn emit_middle(
         }
     }
     Ok(best)
+}
+
+pub(in crate::codegen) fn emit_region(program: &Program) -> Result<ReadableC, ReadableError> {
+    let options = ReadableOptions {
+        compact_memory: true,
+        coalesce_locals: true,
+        ..ReadableOptions::default()
+    };
+    let mut context = EmissionContext::ordinary(options);
+    context.region = true;
+    emit_readable(program, context).map(finish)
 }
 
 pub fn emit_readable_c(program: &Program) -> Result<ReadableC, ReadableError> {
@@ -472,6 +486,7 @@ fn emit_prepared_layout(
     }
     if let Some(views) = &views {
         let printer = Printer {
+            region: false,
             source_program: program,
             context_remainders: None,
             graph_remainders: None,
@@ -523,6 +538,7 @@ fn emit_prepared_layout(
     }
     if let Some(views) = &views {
         let printer = Printer {
+            region: false,
             source_program: program,
             context_remainders: None,
             graph_remainders: None,
@@ -602,6 +618,7 @@ fn emit_prepared_layout(
         }
     }
     let mut printer = Printer {
+        region: context.region,
         source_program: program,
         context_remainders: context_remainders.as_ref(),
         graph_remainders: graph_remainders.as_ref(),

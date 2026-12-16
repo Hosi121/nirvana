@@ -21,6 +21,7 @@ use crate::verification::verify::Solver;
 
 mod continuations;
 mod declarations;
+mod dispatch;
 pub use continuations::{
     ContinuationEvidence, EFFECT_ORDER_MODEL_ID as CONTINUATION_EFFECT_ORDER_MODEL_ID,
     EffectOrderEvidence, MODEL_ID as CONTINUATION_MODEL_ID,
@@ -46,6 +47,7 @@ mod views;
 mod webs;
 use declarations::DeclarationPlan;
 use locals::LocalPlan;
+pub(super) use pipeline::emit_region;
 pub use pipeline::{
     emit_middle_c_with_options, emit_middle_c_with_storage_provenance, emit_readable_c,
     emit_readable_c_with_checked_reduction, emit_readable_c_with_checked_reduction_and_options,

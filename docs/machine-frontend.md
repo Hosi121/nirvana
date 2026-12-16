@@ -29,6 +29,7 @@ FDEは関数の一部の場合もあるため、合成名`sub_ADDRESS`を持つ�
 デコーダは入口から直接辺と継続先をたどり、命令先頭・範囲・必要byteを検査します。
 表の初期値から追加命令を発見し、動的移転は現在のRAMから評価します。
 `module-jumps`は候補・読取り位置・範囲のヒントと未知の残余を表示し、探索上限に達した分岐を`context_limited_branches`へ記録します。
+下位8 bitの範囲検査は同じ値をゼロ拡張した添字にも使います。比較の範囲外へ進む直接分岐が別領域を指す場合、探索上限内で範囲が分かっていれば、表の途中で同じ行先が現れても走査を続けます。別領域の命令は所属先でデコードします。
 
 ## 命令
 
@@ -106,6 +107,7 @@ cargo run -- STRIPPED_ELF --entry 0x401200 --emit module-readable-c
 | `--emit module-jumps` | 初期画像のジャンプテーブル候補、範囲のヒント、残る未知の分岐先をJSONで出力 |
 | `--emit module-readable-c` | 名前付きC関数・構造化した制御・検査付きの途中再開を持つ複数関数C |
 | `--emit module-locals-c` | 生存範囲を共有する局所変数・φコピー・途中再開用の値復元を加えた複数関数C |
+| `--emit module-region-c` | 入口からのスカラー処理を、出口PCとゲストRAMを観測する読解用のC関数として出力 |
 | `--emit module-values` | レジスタSSA・生存範囲・MemorySSAの世代とLoadへの書込み候補をJSONで出力 |
 | `--run-effects RESULTS` | 指定したint返り値列でモデルを実行し、出力byte列を標準出力へ送る |
 | `--emit ir` / `decoded` | IR／デコード済み命令のテキスト |
@@ -123,6 +125,10 @@ cargo run -- STRIPPED_ELF --entry 0x401200 --emit module-readable-c
 `module-readable-c`は名前付き関数と構造AST、`module-locals-c`はさらに生存範囲で共有した`v_N`の局所変数を使います。
 途中PCからの再入、成功したCALL/DIV/STOS/MOVS後の値復元、レジスタ形式への関数単位のfallbackは[設計](architecture.md#cの描画と途中再開)にあります。
 変数数・復元数を標準エラーへ、fallback理由をCのコメントへ出力します。
+
+`module-region-c`は、例えば `python3 tools/dev.py cargo run -- ./lua --symbol genlink --emit module-region-c` で利用できます。出力関数 `nirvana_readable` の引数は生成Cのコメントにある入口レジスタと、必要な場合は配置済みのゲストRAM・基点・サイズです。表の初期値と実行時の行先を区別します。実際に読み込んだ行先が候補に一致した場合だけ、その先の処理を本文へ取り込みます。
+
+戻り値はゲストの**出口PC**です。RET、CALL、未対応の効果の手前ではその命令のPCを返し、領域を出る分岐や候補外の間接移転では行先を返します。RAXの返り値、全レジスタ、途中再開、実行予算を必要とする場合は既存のmodule実行経路を使います。通常の `readable-c` と同様に範囲外のメモリアクセスでCの支援関数はabortします。連続RAMと入口領域の最大2,048命令に限定しています。
 
 strip入力の範囲読取りはCIE v1/v3、32-bitレコード長、絶対／PC相対の対応ポインタ表現を扱います。
 範囲の重なり、実行可能なファイルbyteとの対応、逆参照と整数overflowを検査し、位置付きのエラーを返します。
