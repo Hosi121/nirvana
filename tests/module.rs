@@ -41,3 +41,6 @@ mod module_tail_dispatch;
 mod module_trap;
 #[path = "module/module_values.rs"]
 mod module_values;
+
+#[path = "module/module_region_source.rs"]
+mod module_region_source;
