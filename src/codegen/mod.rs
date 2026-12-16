@@ -13,3 +13,4 @@ pub mod module_switch_keys;
 pub mod module_tail_dispatch;
 pub mod presentation;
 pub mod readable;
+pub mod module_region;

@@ -453,3 +453,71 @@ fn selector_witnesses_require_purity_owned_producers_and_checked_case_labels() {
     use_.cases.insert((99, key.1), label);
     nirvana::module_switch_keys::validate(&m.program, &outline, &tail, &stale).unwrap();
 }
+
+#[test]
+fn region_guard_keeps_mutated_targets_and_rejects_erased_tests() {
+    use nirvana::{
+        codegen::module_region,
+        ir::{Expr, Program},
+        structure::StructuredFunction,
+        structure_verify,
+    };
+    let scratch = native::Scratch::new();
+    for pie in [false, true] {
+        let m = module(&scratch, pie);
+        let region = module_region::recover(&m).unwrap();
+        let p = region.program();
+        let table = &m.jump_tables[0];
+        let branch = table.branch;
+        let mut instructions = p.instructions().to_vec();
+        let Control::Jump(test) = instructions
+            .iter()
+            .find(|i| i.address == branch)
+            .unwrap()
+            .control
+        else {
+            panic!()
+        };
+        let Control::Branch { condition, .. } = &mut instructions
+            .iter_mut()
+            .find(|i| i.address == test)
+            .unwrap()
+            .control
+        else {
+            panic!()
+        };
+        *condition = Expr::Const(1);
+        let broken = Program::new(m.program.entry(), p.register_count(), instructions).unwrap();
+        let tree = StructuredFunction::recover(&broken).unwrap();
+        assert!(structure_verify::validate(p, tree.body()).is_err());
+        let outside = state_address(&m);
+        for target in [table.entries[0].target, table.entries[1].target, outside] {
+            let case = Case {
+                pc: m.program.entry(),
+                input: [0, 8, 0, 0],
+                budget: 256,
+                patch: Some((table.table, target, 8)),
+            };
+            let (mut regs, mem) = module_fixture::prepare_with_state(&m, &case, None);
+            regs.push(0);
+            let result = p
+                .execute_with_memory(&regs, m.image.memory_base, &mem, 256)
+                .unwrap();
+            let slot = m.image.memory_offset(outside + 8, 8).unwrap();
+            let updated = u64::from_le_bytes(result.memory[slot..slot + 8].try_into().unwrap());
+            if target == outside {
+                assert_eq!(result.value, outside);
+                assert_eq!(result.memory, mem);
+            } else {
+                assert_eq!(
+                    updated,
+                    if target == table.entries[0].target {
+                        9
+                    } else {
+                        10
+                    }
+                );
+            }
+        }
+    }
+}

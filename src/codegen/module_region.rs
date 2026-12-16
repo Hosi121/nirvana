@@ -1,0 +1,234 @@
+//! Entry-only projection for reading scalar module regions. The observable
+//! result is the exit PC and guest memory. This is not a resumable frame.
+//! Each indirect transfer evaluates the original target once, then dispatches
+//! by that value. Hints only choose which continuations we try to inline.
+use crate::codegen::module_tail_dispatch::MAX_CASES_PER_TRANSFER;
+use crate::codegen::readable::{ReadableC, emit_readable_c};
+use crate::model::ir::{Assignment, BinaryOp, Control, Expr, IrInstruction, Program, Reg};
+use crate::model::module_ir::{Instruction, Module, Target};
+use std::collections::{BTreeMap, BTreeSet};
+
+#[derive(Debug)]
+pub struct Region {
+    program: Program,
+    /// Source branch -> local target PCs in comparison order.
+    guards: BTreeMap<u64, Vec<u64>>,
+    /// Exit before executing these instructions (including RET).
+    boundaries: BTreeSet<u64>,
+}
+
+impl Region {
+    pub fn program(&self) -> &Program {
+        &self.program
+    }
+    pub fn guards(&self) -> &BTreeMap<u64, Vec<u64>> {
+        &self.guards
+    }
+    pub fn emit(&self) -> Result<ReadableC, String> {
+        let mut rendered = emit_readable_c(&self.program).map_err(|e| e.to_string())?;
+        let mut header = String::from(
+            "/* Entry-only region. Result = exit PC, not the function result.\n   Observes RAM; no register writeback or PC resumption.\n",
+        );
+        for exit in &self.boundaries {
+            header.push_str(&format!("   Stop before {exit:#x} ({exit}).\n"));
+        }
+        header.push_str("   Other exits retain the actual transfer target. */\n");
+        rendered.code.insert_str(0, &header);
+        Ok(rendered)
+    }
+}
+
+pub fn recover(module: &Module) -> Result<Region, String> {
+    let src = &module.program;
+    if src.memory_layout().is_some() {
+        return Err("region requires contiguous guest RAM".into());
+    }
+    let entry = src.entry();
+    let root = src
+        .functions()
+        .iter()
+        .find(|f| f.address == entry)
+        .ok_or("missing entry region")?;
+    let end = entry.checked_add(root.size).ok_or("region overflow")?;
+    let owns = |pc: &u64| (entry..end).contains(pc);
+    let body: BTreeMap<_, _> = src
+        .instructions()
+        .iter()
+        .filter(|i| owns(&i.address()))
+        .map(|i| (i.address(), i))
+        .collect();
+    if body.len() > 2048 {
+        return Err("region source instruction limit".into());
+    }
+    let mut hints = BTreeMap::<u64, BTreeSet<u64>>::new();
+    for table in &module.jump_tables {
+        if !body.contains_key(&table.branch) {
+            continue;
+        }
+        let targets = hints.entry(table.branch).or_default();
+        for e in &table.entries {
+            if targets.len() >= MAX_CASES_PER_TRANSFER {
+                break;
+            }
+            if body.contains_key(&e.target) {
+                targets.insert(e.target);
+            }
+        }
+    }
+
+    // Allocate synthetic test sites beyond the physical region. They have no
+    // guest effect and their addresses never escape as return values.
+    let mut next = end;
+    let mut code = Vec::new();
+    let mut guards = BTreeMap::new();
+    let mut boundaries = BTreeSet::new();
+    let capture = Reg(src.register_count());
+    for (&address, &source) in &body {
+        let size = source.size();
+        let mut assignments = Vec::new();
+        let control = match source {
+            Instruction::Core(i) => {
+                code.push(i.clone());
+                continue;
+            }
+            Instruction::ConditionalTransfer {
+                condition, target, ..
+            } => {
+                let exit = next;
+                next = next.checked_add(1).ok_or("region exit overflow")?;
+                code.push(site(exit, Control::Return(Expr::Const(*target))));
+                Control::Branch {
+                    condition: condition.clone(),
+                    target: exit,
+                }
+            }
+            Instruction::Transfer {
+                target: Target::Value(target),
+                link: None,
+                ..
+            } => {
+                let Some(cases) = hints.remove(&address).filter(|s| !s.is_empty()) else {
+                    code.push(IrInstruction {
+                        address,
+                        size,
+                        assignments,
+                        control: Control::Return(target.clone()),
+                    });
+                    continue;
+                };
+                let start = next;
+                let cases: Vec<_> = cases.into_iter().collect();
+                next = next
+                    .checked_add(cases.len() as u64 + 1)
+                    .ok_or("region guard overflow")?;
+                assignments.push(Assignment {
+                    destination: capture.into(),
+                    value: target.clone(),
+                });
+                for (i, &pc) in cases.iter().enumerate() {
+                    let condition =
+                        Expr::binary(BinaryOp::Eq, Expr::Register(capture), Expr::Const(pc));
+                    code.push(site(
+                        start + i as u64,
+                        Control::Branch {
+                            condition,
+                            target: pc,
+                        },
+                    ));
+                }
+                code.push(site(next - 1, Control::Return(Expr::Register(capture))));
+                guards.insert(address, cases);
+                Control::Jump(start)
+            }
+            _ => {
+                boundaries.insert(address);
+                Control::Return(Expr::Const(address))
+            }
+        };
+        code.push(IrInstruction {
+            address,
+            size,
+            assignments,
+            control,
+        });
+        if code.len() > 4096 {
+            return Err("region guard site limit".into());
+        }
+    }
+    let program = Program::new(entry, src.register_count() + 1, code).map_err(|e| e.to_string())?;
+    let region = Region {
+        program,
+        guards,
+        boundaries,
+    };
+    validate_guards(module, &region)?;
+    Ok(region)
+}
+
+fn site(address: u64, control: Control) -> IrInstruction {
+    IrInstruction {
+        address,
+        size: 1,
+        assignments: vec![],
+        control,
+    }
+}
+
+fn validate_guards(module: &Module, region: &Region) -> Result<(), String> {
+    let code = region.program.instructions();
+    let at = |pc: u64| {
+        code.binary_search_by_key(&pc, |i| i.address)
+            .map(|k| &code[k])
+            .map_err(|_| "missing guard site")
+    };
+    let saved = Reg(module.program.register_count());
+    for (&pc, cases) in &region.guards {
+        let Some(Instruction::Transfer {
+            link: None,
+            target: Target::Value(target),
+            ..
+        }) = module
+            .program
+            .instructions()
+            .iter()
+            .find(|i| i.address() == pc)
+        else {
+            return Err("guard source mismatch".into());
+        };
+        let first = at(pc)?;
+        let Control::Jump(mut cursor) = first.control else {
+            return Err("missing guard entry".into());
+        };
+        if !matches!(first.assignments.as_slice(), [a] if a.destination==saved.into() && &a.value==target)
+        {
+            return Err("guard target evaluation changed".into());
+        }
+        for &destination in cases {
+            let test = at(cursor)?;
+            let Control::Branch {
+                condition: Expr::Binary(BinaryOp::Eq, a, b),
+                target,
+            } = &test.control
+            else {
+                return Err("missing target guard".into());
+            };
+            if *target != destination
+                || **a != Expr::Register(saved)
+                || **b != Expr::Const(destination)
+                || !test.assignments.is_empty()
+            {
+                return Err("guard does not match actual target".into());
+            }
+            cursor = cursor
+                .checked_add(u64::from(test.size))
+                .ok_or("guard overflow")?;
+        }
+        let residual = at(cursor)?;
+        if residual.control != Control::Return(Expr::Register(saved))
+            || !residual.assignments.is_empty()
+        {
+            return Err("lost residual transfer".into());
+        }
+    }
+    Ok(())
+}

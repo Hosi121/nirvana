@@ -131,3 +131,107 @@ fn lua_table_state_and_resume() {
         cases.len() * 6
     );
 }
+
+#[test]
+#[ignore = "requires pinned Lua 5.4.7 ELF; see docs/evaluation.md"]
+fn lua_region_projection() {
+    use nirvana::{
+        codegen::module_region,
+        ssa::{Site, SsaFunction},
+        structure::StructuredFunction,
+        structure_verify::{FlowGraph, FlowNode},
+    };
+    let m = lua();
+    let region = module_region::recover(&m).unwrap();
+    let p = region.program();
+    let targets = &region.guards()[&0x25b18];
+    assert_eq!(targets, &[0x25b20, 0x25b35, 0x25b3b, 0x25b41]);
+    let ssa = SsaFunction::build(p).unwrap();
+    let tree = StructuredFunction::recover(p).unwrap();
+    let flow = FlowGraph::from_nodes(tree.body()).unwrap();
+    for &pc in targets {
+        assert!(
+            flow.nodes()
+                .iter()
+                .any(|n| matches!(n,FlowNode::Step{address,..} if *address==pc))
+        );
+        assert!(
+            ssa.point(Site {
+                instruction: pc,
+                assignment: Some(0)
+            })
+            .unwrap()
+            .definition
+            .is_some()
+        );
+    }
+    let c = region.emit().unwrap();
+    assert!(c.structure_evidence.is_some());
+    assert_eq!(c.parameters, [nirvana::ir::Reg(6), nirvana::ir::Reg(7)]);
+    let scratch = native::Scratch::new();
+    let src = scratch.0.join("region.c");
+    let exe = scratch.0.join("region");
+    let harness = format!(
+        r#"
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+#define SIZE {size}
+#define BASE UINT64_C({base})
+#define OBJ UINT64_C({obj})
+static uint8_t start[SIZE], observed[SIZE], expected[SIZE];
+static void put(uint64_t address, uint64_t value) {{
+    for (unsigned i=0;i<8;i++) expected[address-BASE+i]=(uint8_t)(value>>(8*i));
+}}
+int main(void) {{
+    assert(fread(start,1,SIZE,stdin)==SIZE);
+    static const unsigned link[256] = {{[5]=48,[6]=16,[7]=32,[8]=72,[10]=120,[38]=16}};
+    for(unsigned t=0;t<256;t++) for(unsigned a=0;a<8;a++) {{
+        uint64_t ctx = OBJ + (t%2 ? 160 : 0);
+        memcpy(expected,start,SIZE);
+        put(ctx+144,123456);
+        expected[OBJ-BASE+8]=(uint8_t)t;
+        expected[OBJ-BASE+9]=(uint8_t)(a|0xb8);
+        memcpy(observed,expected,SIZE);
+        uint64_t pc=0x25ae3;
+        if(a==6) {{
+            expected[OBJ-BASE+9]^=2;
+            pc=0x25aee;
+        }} else if(a==5) {{
+            if(t==10) pc=0x25b47; /* missing target in the baseline */
+            else if(!link[t]) pc=0x15b45;
+            else {{
+                put(OBJ+link[t],123456);
+                put(ctx+144,OBJ);
+                expected[OBJ-BASE+9]&=0xc7;
+                pc=0x25b34;
+            }}
+        }}
+        assert(nirvana_readable(OBJ,ctx,observed,BASE,SIZE)==pc);
+        assert(!memcmp(observed,expected,SIZE));
+    }}
+}}
+"#,
+        size = m.image.memory.len(),
+        base = m.image.memory_base,
+        obj = fixture::state_address(&m)
+    );
+    std::fs::write(&src, c.code + &harness).unwrap();
+    for opt in ["-O0", "-O2"] {
+        native::compile_c(
+            &src,
+            &exe,
+            &[opt, "-fsanitize=undefined", "-fno-sanitize-recover=all"],
+        );
+        let result = native::run_output_bytes(
+            &exe,
+            Some(&m.image.memory),
+            std::time::Duration::from_secs(5),
+        );
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+    }
+}
