@@ -71,8 +71,9 @@ fn sqlite_complete_result_and_memory() {
         .unwrap()
         .1;
     assert!(body.contains("    for (;;) {") && body.contains("        for (;;) {"));
-    assert!(body.contains("* 8 + 1205248 + "));
-    assert!(body.contains(".rax = 0}") && body.contains(" == 1}"));
+    assert!(body.contains("state = read8((uint64_t)state * 8 + 1205248 + token)"));
+    assert!(body.contains(" >= 60 && ") && body.contains(" <= 127)"));
+    assert!(body.contains(".rax = 0}") && body.contains(".rax = state == 1}"));
 
     let base = m.image.memory_base;
     let mut regs = m.initial_registers();
@@ -94,6 +95,7 @@ fn sqlite_complete_result_and_memory() {
 #include <stdio.h>
 #include <string.h>
 #include <assert.h>
+extern int sqlite3_complete(const char *);
 #define SIZE {size}
 static unsigned char start[SIZE], expected[SIZE], observed[SIZE];
 static void check(const char *sql, uint64_t pc, uint64_t answer) {{
@@ -106,6 +108,7 @@ static void check(const char *sql, uint64_t pc, uint64_t answer) {{
     }}
     struct nirvana_result r=nirvana_readable({args},observed,{base},SIZE);
     assert(r.returned && r.pc==pc && r.rax==answer);
+    assert(r.rax==(uint64_t)sqlite3_complete(sql));
     assert(memcmp(observed,expected,SIZE)==0);
 }}
 int main(void) {{
@@ -168,9 +171,43 @@ int main(void) {{
         assert!(report.state.memory == expected, "{sql:?}");
         writeln!(harness, "    check({sql:?},{pc},{answer});").unwrap();
     }
-    harness.push_str("}\n");
+    // Exercise both signed byte boundaries and every table slot in
+    // statement, quoted, comment and trailing-token contexts.
+    writeln!(
+        harness,
+        r#"
+    for (unsigned b=0;b<256;++b) {{
+        unsigned char inputs[][8]={{
+            {{b,';',0}}, {{39,b,39,';',0}},
+            {{'/','*',b,'*','/',';',0}}, {{';',b,0}}
+        }};
+        for (unsigned j=0;j<4;++j) {{
+            memcpy(observed+{input},inputs[j],8);
+            struct nirvana_result r=nirvana_readable({args},observed,{base},SIZE);
+            assert(r.returned && r.rax==(uint64_t)sqlite3_complete((const char *)inputs[j]));
+        }}
+    }}
+}}
+"#
+    )
+    .unwrap();
     let scratch = native::Scratch::new();
     let src = scratch.0.join("complete.c");
     std::fs::write(&src, c.code + &harness).unwrap();
-    super::module_region_source::check_region(&src, &scratch.0.join("complete"), &m);
+    // Compile the unmodified amalgamation separately from generated C.
+    let reference = std::env::var_os("NIRVANA_SQLITE_SOURCE").expect("set NIRVANA_SQLITE_SOURCE");
+    let obj = scratch.0.join("reference.o");
+    native::compile(
+        std::process::Command::new("cc")
+            .args(["-O0", "-c"])
+            .arg(reference)
+            .arg("-o")
+            .arg(&obj),
+    );
+    super::module_region_source::check_region(
+        &src,
+        &scratch.0.join("complete"),
+        &m,
+        &[obj.to_str().unwrap(), "-lm", "-ldl", "-lpthread"],
+    );
 }

@@ -221,6 +221,8 @@ impl Roles {
                 | ValueRole::BitCount
                 | ValueRole::LeadingZeros
                 | ValueRole::TrailingZeros
+                | ValueRole::State
+                | ValueRole::Token
                 | ValueRole::Remainder => continue,
             };
             if target.replace(reg).is_some() {

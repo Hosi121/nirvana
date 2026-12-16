@@ -4,6 +4,7 @@ use super::*;
 use crate::dataflow::stored_roles::StoredRoles;
 
 mod c_identifiers;
+pub(super) mod transitions;
 
 pub(super) fn annotate(
     source: &Program,

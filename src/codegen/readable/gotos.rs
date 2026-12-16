@@ -12,6 +12,36 @@ fn statement(transfer: Transfer) -> Option<String> {
 }
 
 impl Printer<'_> {
+    fn branch_guard(
+        &self,
+        code: &mut String,
+        indent: usize,
+        condition: &Expr,
+        invert: bool,
+    ) -> Result<String, SequenceError> {
+        let mut temporary = self.first_temporary;
+        if self.region {
+            if let Some(text) = byte_guard::render(self, condition, invert) {
+                return Ok(text);
+            }
+            if invert && matches!(condition, Expr::Binary(BinaryOp::Eq | BinaryOp::Ne, ..)) {
+                return Ok(self
+                    .ordered_expression(
+                        code,
+                        indent,
+                        &prepare::invert(condition),
+                        None,
+                        &mut temporary,
+                    )?
+                    .text);
+            }
+        }
+        let value = self
+            .ordered_expression(code, indent, condition, None, &mut temporary)?
+            .text;
+        Ok(if invert { format!("!({value})") } else { value })
+    }
+
     pub(super) fn gotos(
         &self,
         code: &mut String,
@@ -144,19 +174,18 @@ impl Printer<'_> {
                         line(code, indent, "{");
                     }
                     let inner = indent + usize::from(scoped);
-                    let mut temporary = self.first_temporary;
-                    let value =
-                        self.ordered_expression(code, inner, condition, None, &mut temporary)?;
                     let taken_transfer = transfer(id, taken);
-                    if taken_transfer == Transfer::Fallthrough {
-                        let text = statement(transfer(id, not_taken)).expect("distinct successor");
-                        line(code, inner, &format!("if (!({})) {text}", value.text));
+                    let invert = taken_transfer == Transfer::Fallthrough;
+                    let guard = self.branch_guard(code, inner, condition, invert)?;
+                    let first = if invert {
+                        transfer(id, not_taken)
                     } else {
-                        let text = statement(taken_transfer).expect("non-fallthrough");
-                        line(code, inner, &format!("if ({}) {text}", value.text));
-                        if let Some(text) = statement(transfer(id, not_taken)) {
-                            line(code, inner, &text);
-                        }
+                        taken_transfer
+                    };
+                    let text = statement(first).expect("non-fallthrough");
+                    line(code, inner, &format!("if ({guard}) {text}"));
+                    if !invert && let Some(text) = statement(transfer(id, not_taken)) {
+                        line(code, inner, &text);
                     }
                     if scoped {
                         line(code, indent, "}");

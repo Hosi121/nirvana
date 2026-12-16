@@ -19,6 +19,7 @@ use crate::transform::sequence::{Evaluation, SequenceError, sequence};
 use crate::verification::block_verify::Validation;
 use crate::verification::verify::Solver;
 
+mod byte_guard;
 mod continuations;
 mod declarations;
 mod dispatch;

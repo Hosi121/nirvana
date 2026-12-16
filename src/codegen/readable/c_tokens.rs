@@ -101,7 +101,11 @@ pub(super) fn tokens(code: &str) -> Option<Vec<Token>> {
 
 pub(super) fn function_body(code: &str, tokens: &[Token]) -> Option<Range<usize>> {
     for start in 0..tokens.len().saturating_sub(2) {
-        if tokens[start].text(code) != "uint64_t"
+        let scalar = tokens[start].text(code) == "uint64_t";
+        let result = start > 0
+            && tokens[start - 1].text(code) == "struct"
+            && tokens[start].text(code) == "nirvana_result";
+        if !(scalar || result)
             || tokens[start + 1].text(code) != "nirvana_readable"
             || tokens[start + 2].text(code) != "("
         {

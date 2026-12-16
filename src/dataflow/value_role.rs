@@ -26,6 +26,8 @@ pub enum ValueRole {
     LeadingZeros,
     TrailingZeros,
     Remainder,
+    State,
+    Token,
 }
 
 impl ValueRole {
@@ -40,6 +42,8 @@ impl ValueRole {
             Self::LeadingZeros => "leading_zeros",
             Self::TrailingZeros => "trailing_zeros",
             Self::Remainder => "remainder",
+            Self::State => "state",
+            Self::Token => "token",
         }
     }
 }

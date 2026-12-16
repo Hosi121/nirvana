@@ -804,6 +804,9 @@ fn emit_prepared_layout(
         stack_roles.as_ref(),
         options,
     );
+    if printer.region {
+        super::late_names::transitions::annotate(program, &mut locals);
+    }
     Ok(ReadableC {
         selection_cost: None,
         storage_provenance,

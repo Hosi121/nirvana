@@ -232,16 +232,19 @@ int main(void) {{
         obj = fixture::state_address(&m)
     );
     std::fs::write(&src, c.code + &harness).unwrap();
-    check_region(&src, &exe, &m);
+    check_region(&src, &exe, &m, &[]);
 }
 
-pub(super) fn check_region(src: &std::path::Path, exe: &std::path::Path, m: &Module) {
+pub(super) fn check_region(
+    src: &std::path::Path,
+    exe: &std::path::Path,
+    m: &Module,
+    link: &[&str],
+) {
     for opt in ["-O0", "-O2"] {
-        native::compile_c(
-            src,
-            exe,
-            &[opt, "-fsanitize=undefined", "-fno-sanitize-recover=all"],
-        );
+        let mut flags = vec![opt, "-fsanitize=undefined", "-fno-sanitize-recover=all"];
+        flags.extend_from_slice(link);
+        native::compile_c(src, exe, &flags);
         let result = native::run_output_bytes(
             exe,
             Some(&m.image.memory),
@@ -364,6 +367,6 @@ int main(void) {{
             c = table.entries[2].target
         );
         std::fs::write(&source, output.code + &harness).unwrap();
-        check_region(&source, &test, &m);
+        check_region(&source, &test, &m, &[]);
     }
 }
