@@ -107,6 +107,38 @@ python3 tools/dev.py cargo build --locked --bin nirvana
 python3 tools/dev.py run --keep -- python3 tools/audit_module_entries.py --inputs INPUTS --manifest tools/corpora/cold-regions-v1.json --output '{out}'
 ```
 
+### Luaの分岐表と書込み先
+
+2026-12-16、[固定Lua入口](../tools/corpora/cold-regions-v1.json)の `genlink` を使った開発集合の比較。[変更前の観測](research/source-recovery-audit.md)と[実際の生成C](research/genlink-region.c)を保存しました。生成Cは `74294c5` の `module-region-c` を無編集で保存したものです。SHA-256は `f09bf740cfe0fcd09885b53db1de3ecb0ad65fa20680d7651c4f499d50ad9ccd` です。
+
+| 観測 | 変更前 | 変更後 |
+| --- | ---: | ---: |
+| 初期画像とのキー対応 | 4/34 | 34/34、行先の誤り0 |
+| 異なる行先 | 4/6 | 6/6（領域内5、cold側1） |
+| module実行IRの正常復帰 | 1,797/2,048 | 1,798/2,048 |
+| cold側のアドレス0への書込みfault | 250 | 250 |
+| 未発見の行先で停止 | 1 | 0 |
+| 再開可能な `module-locals-c` のhot側本文 | 419行 | 441行。関数単位の退避は継続 |
+
+`97b1140` で先に実行比較を固定し、`7ce81e7` で既存4行先がSSAと構造木へ届くことを確認しました。`7eea335` で下位byteの範囲とcold出口を追跡し、tag=10、下位3 bit=5のときの未発見PC `0x25b47` が正常側に加わりました。`74294c5` はその5行先の実target比較をswitchへまとめます。返すのは領域の出口PCです。入口からの読解用Cの本文は46行で、共通の3書込みを1か所に保持します。再開可能なCとは契約が違うため行数の改善率を計算しません。
+
+- [実行とCの検査](../tests/module/module_region_source.rs)では、全256タグ × 8状態、高位bitを含む印、引数の同一基点を使いました。module実行IRでは期待する終了種別とRAM全体を検査しています。領域用Cはcold側に入る直前で区切り、同一基点と別基点を含む2,048入力をO0/O2・UBSanで実行し、全RAMと出口を独立の期待値に照合しました。4,096比較の不一致は0です。独立の期待値は固定ELFの表と命令から手で作りました。Lua本体をnative実行した結果との比較ではありません。
+- 従来の3種類のmodule Cも同じELFで、通常・fault・命令予算の38ケース × O0/O2を実行しました。module実行IRの全レジスタ・PC・予算・fault・RAM digestとの228比較に不一致はありませんでした。テスト時はstackを4,096 bytesに設定し、保存例はCLI既定の65,536 bytesを使います。
+- 専用fixtureでは、同じ表の枠を別の行先や未知のPCへ書き換えたときに、領域用Cが実targetを使うことを検査します。[ガードを消す負例](../tests/module/module_tail_dispatch.rs)は構造対応検査が拒否します。全PC再開は従来のmodule実行側の契約です。
+- [固定11入口](../tools/corpora/large-module-entries-v2.json)では各段30秒・1 GiB・出力16 MiBの条件でmodule IR/C生成8/11、O0成功8/11、O2成功6/11でした。以前の8/11からbzip2の2入口がO2で時間切れとなりました。生成済み8件のCは[従来の記録](../tools/corpora/cold-regions-v1.m5.json)と同じhashです。時間変動の原因は未分離です。追加Lua入口はO0/O2に成功しました。再コンパイル測定には `7ce81e7` に表探索の変更を加えた作業版（生成器SHA-256 `fa89bee11cf3d8028430fbc4018ad9892557b4690b2f3f986dcf0aaea983477d`）を使い、`74294c5` のクリーンビルドでも全11入口の生成可否と8件のCのhash、追加Lua入口のCのhashを再確認しました。
+
+[大きい入力の準備](#simdを含む大きい関数)で作成したディレクトリを `INPUTS` に指定します。
+
+```sh
+NIRVANA_LUA_ELF="$INPUTS/lua/lua" python3 tools/dev.py cargo test --locked --test module -- module_region_source region_guard_keeps --include-ignored
+python3 tools/dev.py cargo build --locked --bin nirvana
+python3 tools/dev.py run -- sh -ec '
+  mkdir -p "$1"
+  target/debug/nirvana "$2/lua/lua" --symbol genlink --emit module-region-c > "$1/region.c"
+  cmp docs/research/genlink-region.c "$1/region.c"
+' sh '{out}' "$INPUTS"
+```
+
 ## 観測と指標
 
 指標`nirvana-control-topology-v1`は、入口・出口・return・分岐・残るflowをラベルにした有向多重グラフを使います。式・名前・分岐の極性を捨て、明示的に剪定された辺と入口から届かないblockを除きます。出口は保持し、単一後続のflowを縮約します。自己循環は残します。関数内のdispatcherも同じ規則で比較します。
