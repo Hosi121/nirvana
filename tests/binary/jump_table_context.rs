@@ -311,3 +311,49 @@ fn depth_path_and_graph_limits_bound_adversarial_contexts() {
     let oversized = vec![i(0x1000, Operation::Nop); 16_385];
     assert!(search(&oversized, 0x1000).reached_limit);
 }
+
+#[test]
+fn loop_paths_cannot_starve_a_short_entry_context() {
+    // Both a low and a high layout of the preheader must work. Seven
+    // diamonds on the backedge can exhaust the entire path budget.
+    for preheader in [0x1001, 0x1070] {
+        let mut graph = vec![
+            i(0x1000, Operation::Jump(preheader)),
+            i(
+                preheader,
+                Operation::Mov {
+                    destination: Operand::Register(reg(2)),
+                    source: Operand::Immediate(0x2000),
+                },
+            ),
+            i(preheader + 1, Operation::Jump(0x1010)),
+            i(
+                0x1010,
+                Operation::Branch {
+                    condition: 5,
+                    target: 0x1020,
+                },
+            ),
+            i(0x1011, jump(Some(2), 0)),
+        ];
+        for n in 0..7 {
+            let pc = 0x1020 + 2 * n;
+            graph.push(i(
+                pc,
+                Operation::Branch {
+                    condition: 5,
+                    target: pc + 2,
+                },
+            ));
+            graph.push(i(pc + 1, Operation::Nop));
+        }
+        graph.push(i(0x102e, Operation::Jump(0x1010)));
+        let result = search(&graph, 0x1011);
+        assert!(result.reached_limit);
+        assert_eq!(result.paths, MAX_CONTEXT_PATHS);
+        assert_eq!(result.candidates.len(), 1);
+        assert_eq!(result.candidates[0].table, 0x2000);
+        graph.reverse();
+        assert_eq!(search(&graph, 0x1011), result);
+    }
+}

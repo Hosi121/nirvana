@@ -1,7 +1,7 @@
 //! Bounded predecessor paths keep alternative table bases separate at joins.
 
 use super::{Candidate, DecodedInstruction, Operation, discover_path};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::ops::Range;
 
 pub const MAX_CONTEXT_INSTRUCTIONS: usize = 64;
@@ -72,7 +72,22 @@ pub fn discover_cfg_mapped(
         return result;
     }
     let mut predecessors: BTreeMap<u64, Vec<u64>> = BTreeMap::new();
-    for i in graph.values() {
+    // Build predecessor lists in breadth-first order from the function
+    // entry. The first incoming edge then lies on a shortest entry path,
+    // even when a loop's preheader is laid out after its latch. Keep
+    // disconnected decoded components for alternative contexts too.
+    let mut seen = BTreeSet::new();
+    let mut queue = VecDeque::new();
+    if graph.contains_key(&function.start) {
+        queue.push_back(function.start);
+        seen.insert(function.start);
+    }
+    let mut remaining = graph.keys().copied();
+    while let Some(pc) = queue
+        .pop_front()
+        .or_else(|| remaining.find(|pc| seen.insert(*pc)))
+    {
+        let i = &graph[&pc];
         let next = i.address + u64::from(i.size);
         let targets = match i.operation {
             Operation::Jump(target) => [Some(target), None],
@@ -83,6 +98,9 @@ pub fn discover_cfg_mapped(
         for target in targets.into_iter().flatten() {
             if graph.contains_key(&target) {
                 predecessors.entry(target).or_default().push(i.address);
+                if seen.insert(target) {
+                    queue.push_back(target);
+                }
             }
         }
     }
@@ -96,6 +114,7 @@ pub fn discover_cfg_mapped(
         let previous = predecessors.get(path.last().unwrap());
         let mut extended = false;
         if path.len() < MAX_CONTEXT_INSTRUCTIONS {
+            let start = pending.len();
             for &pc in previous.into_iter().flatten() {
                 if result.work == MAX_CONTEXT_WORK {
                     result.reached_limit = true;
@@ -115,6 +134,9 @@ pub fn discover_cfg_mapped(
                 pending.push(context);
                 extended = true;
             }
+            // Pop the shortest predecessor first. Even a high fan-in
+            // join cannot crowd it out of the bounded stack.
+            pending[start..].reverse();
         } else if previous.is_some() {
             result.reached_limit = true;
         }

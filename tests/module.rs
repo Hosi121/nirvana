@@ -44,3 +44,5 @@ mod module_values;
 
 #[path = "module/module_region_source.rs"]
 mod module_region_source;
+#[path = "module/sqlite_complete.rs"]
+mod sqlite_complete;
