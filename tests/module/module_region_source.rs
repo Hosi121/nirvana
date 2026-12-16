@@ -53,7 +53,7 @@ fn lua_table_state_and_resume() {
         budget: 64,
         patch: Some((obj + 144, 0xdead_beef, 8)),
     };
-    let mut counts = [0; 3];
+    let mut counts = [0; 2];
     for tag in 0..=255 {
         for age in 0..8 {
             let (r, mut expected) =
@@ -79,9 +79,6 @@ fn lua_table_state_and_resume() {
                     );
                     counts[1] += 1;
                 }
-                (5, Some(_)) if tag == 10 && report.status == Status::UnknownTarget(0x25b47) => {
-                    counts[2] += 1
-                }
                 (5, Some(field)) => {
                     let link = m.image.memory_offset(obj + field, 8).unwrap();
                     let head = m.image.memory_offset(obj + 144, 8).unwrap();
@@ -102,8 +99,8 @@ fn lua_table_state_and_resume() {
             assert!(report.state.memory == expected, "tag {tag} age {age}");
         }
     }
-    println!("normal, cold fault, missing: {counts:?}");
-    assert_eq!(counts, [1797, 250, 1]);
+    println!("normal, cold fault: {counts:?}");
+    assert_eq!(counts, [1798, 250]);
 
     let mut cases: Vec<_> = [0, 5, 6, 7, 8, 9, 10, 38, 255]
         .into_iter()
@@ -142,10 +139,28 @@ fn lua_region_projection() {
         structure_verify::{FlowGraph, FlowNode},
     };
     let m = lua();
+    let [table] = m.jump_tables.as_slice() else {
+        panic!("expected one jump table")
+    };
+    assert_eq!(table.entry_limit_hint, Some(34));
+    assert_eq!(table.entries.len(), 34);
+    assert_eq!(table.targets().len(), 6);
+    for (k, slot) in table.entries.iter().enumerate() {
+        assert_eq!(slot.address, 0x45b18 + 4 * k as u64);
+        let expected = match k {
+            0 => 0x25b35,
+            1 | 33 => 0x25b20,
+            2 => 0x25b3b,
+            3 => 0x25b41,
+            5 => 0x25b47,
+            _ => 0x15b45,
+        };
+        assert_eq!(slot.target, expected);
+    }
     let region = module_region::recover(&m).unwrap();
     let p = region.program();
     let targets = &region.guards()[&0x25b18];
-    assert_eq!(targets, &[0x25b20, 0x25b35, 0x25b3b, 0x25b41]);
+    assert_eq!(targets, &[0x25b20, 0x25b35, 0x25b3b, 0x25b41, 0x25b47]);
     let ssa = SsaFunction::build(p).unwrap();
     let tree = StructuredFunction::recover(p).unwrap();
     let flow = FlowGraph::from_nodes(tree.body()).unwrap();
@@ -198,8 +213,7 @@ int main(void) {{
             expected[OBJ-BASE+9]^=2;
             pc=0x25aee;
         }} else if(a==5) {{
-            if(t==10) pc=0x25b47; /* missing target in the baseline */
-            else if(!link[t]) pc=0x15b45;
+            if(!link[t]) pc=0x15b45;
             else {{
                 put(OBJ+link[t],123456);
                 put(ctx+144,OBJ);

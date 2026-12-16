@@ -193,9 +193,13 @@ impl Word {
 struct Values {
     registers: [Word; 16],
     low32: [Word; 16],
+    low8: [Word; 16],
     fresh: u32,
     bounds: BTreeMap<u32, u64>,
-    entry_limits: BTreeMap<(u64, u32), usize>,
+    // Bind extent and optional out-of-range exit to the actual load,
+    // even when another load from the same table intervenes.
+    entry_limits: BTreeMap<u64, (usize, Option<u64>)>,
+    guard_exits: BTreeMap<u32, u64>,
     comparison: Option<(Word, u64)>,
     spills: Vec<Spill>,
     current_pc: u64,
@@ -239,14 +243,17 @@ impl Values {
                 term: Some((i as u32, 1)),
             }),
             low32: [Word::constant(0); 16],
+            low8: [Word::constant(0); 16],
             fresh: 16,
             bounds: BTreeMap::new(),
             entry_limits: BTreeMap::new(),
+            guard_exits: BTreeMap::new(),
             comparison: None,
             spills: Vec::new(),
             current_pc: 0,
         };
         for r in 0..16 {
+            values.low8[r] = values.bounded_unknown(Width::U8.mask());
             values.low32[r] = values.bounded_unknown(u64::from(u32::MAX));
         }
         values
@@ -290,6 +297,11 @@ impl Values {
         }
         if r.width == Width::U32 && r.shift == 0 {
             return self.low32[r.index as usize];
+        }
+        if r.width == Width::U8 && r.shift == 0 {
+            // A byte guard constrains only that projection. A subsequent
+            // MOVZX can promote the fact, a full-width read cannot.
+            return self.low8[r.index as usize];
         }
         self.unknown()
     }
@@ -348,16 +360,14 @@ impl Values {
                 }) = effective
                     && stride == width.bytes() as u64
                 {
-                    let key = (table, width.bits());
                     if let Some(limit) = self
                         .bounds
                         .get(&id)
                         .and_then(|n| n.checked_add(1))
                         .and_then(|n| usize::try_from(n).ok())
                     {
-                        self.entry_limits.insert(key, limit);
-                    } else {
-                        self.entry_limits.remove(&key);
+                        self.entry_limits
+                            .insert(self.current_pc, (limit, self.guard_exits.get(&id).copied()));
                     }
                     Word::Entry {
                         table,
@@ -430,6 +440,12 @@ impl Values {
             self.unknown()
         };
         self.registers[r.index as usize] = value;
+        self.low8[r.index as usize] = if self.maximum(value).is_some_and(|n| n <= Width::U8.mask())
+        {
+            value
+        } else {
+            self.bounded_unknown(Width::U8.mask())
+        };
         self.low32[r.index as usize] = if let Some(n) = value.number() {
             Word::constant(n & Width::U32.mask())
         } else if self.fits_u32(value) {
@@ -523,6 +539,9 @@ impl Values {
                         },
                     ) = (bound, value)
                     {
+                        if successor == next {
+                            self.guard_exits.insert(id, target);
+                        }
                         self.bounds
                             .entry(id)
                             .and_modify(|n| *n = (*n).min(bound))
@@ -841,7 +860,9 @@ fn discover_path(
     else {
         return None;
     };
-    let entry_limit_hint = values.entry_limits.get(&(table, width.bits())).copied();
+    let hint = values.entry_limits.get(&read.instruction);
+    let entry_limit_hint = hint.map(|h| h.0);
+    let guarded_exit = hint.and_then(|h| h.1);
     let limit = entry_limit_hint.unwrap_or(MAX_ENTRIES).min(MAX_ENTRIES);
     let mut entries = Vec::new();
     for index in 0..limit {
@@ -861,7 +882,12 @@ fn discover_path(
             raw
         };
         let target = bias.wrapping_add(value);
-        if !function.contains(&target) {
+        // Cross a nonlocal default only within a bounded index range and
+        // only for an exit already observed on this predecessor path. Never
+        // let a speculative table value cause foreign code to be lifted.
+        let known_exit =
+            guarded_exit == Some(target) && entry_limit_hint.is_some_and(|n| n <= MAX_ENTRIES);
+        if !function.contains(&target) && !known_exit {
             break;
         }
         entries.push(Entry { address, target });

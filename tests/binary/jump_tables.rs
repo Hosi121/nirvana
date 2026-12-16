@@ -409,3 +409,29 @@ fn clobbers_invalid_entries_truncation_and_malformed_windows_decline() {
     assert!(jump_tables::discover(&bad, 0x2000, &memory, 0x1000..0x1100).is_none());
     assert!(jump_tables::discover(&good, u64::MAX - 4, &memory, 0x1000..0x1100).is_none());
 }
+
+#[test]
+fn byte_bounds_cross_a_known_default_only_after_zero_extension() {
+    // cmp dil, 3; ja 0x1100; movzx edi, dil; jmp [rdi*8 + table]
+    let guard = [0x40, 0x80, 0xff, 3, 0x0f, 0x87, 0xf6, 0, 0, 0];
+    let zx = [0x40, 0x0f, 0xb6, 0xff];
+    let inspect = |prefix: &[u8], exit: u64| {
+        let mut bytes = prefix.to_vec();
+        bytes.extend(absolute());
+        let memory: Vec<_> = [0x1050, 0x1060, exit, 0x1070, 0x1080]
+            .into_iter()
+            .flat_map(u64::to_le_bytes)
+            .collect();
+        jump_tables::discover(&window(&bytes), 0x2000, &memory, 0x1000..0x1100).unwrap()
+    };
+    let checked = [&guard[..], &zx].concat();
+    let table = inspect(&checked, 0x1100);
+    assert_eq!(table.entry_limit_hint, Some(4));
+    assert_eq!(table.entries.len(), 4);
+    assert_eq!(table.entries[3].target, 0x1070);
+    assert_eq!(inspect(&checked, 0x1200).entries.len(), 2);
+    assert_eq!(inspect(&guard, 0x1100).entry_limit_hint, None);
+    assert_eq!(inspect(&guard, 0x1100).entries.len(), 2);
+    let clobbered = [&guard[..], &[0x89, 0xf7], &zx].concat();
+    assert_ne!(inspect(&clobbered, 0x1100).entry_limit_hint, Some(4));
+}

@@ -673,7 +673,13 @@ fn lift_function_inner(
                 *nodes = nodes
                     .checked_sub((after - before) * 2)
                     .ok_or_else(|| error("jump table metadata limit exceeded"))?;
-                for target in table.targets() {
+                // A bounded table may repeat a directly discovered cold
+                // exit. Its own region owns decoding and flag validation.
+                for target in table
+                    .targets()
+                    .into_iter()
+                    .filter(|pc| (base..end).contains(pc))
+                {
                     roots.insert(target);
                     if !decoded.contains_key(&target) {
                         pending.push(target);
