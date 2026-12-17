@@ -139,6 +139,64 @@ python3 tools/dev.py run -- sh -ec '
 ' sh '{out}' "$INPUTS"
 ```
 
+### SQLiteの引用符走査と状態表
+
+[固定SQLite 3.46.1](../tools/corpora/large-module-entries-v2.json) の `sqlite3_complete` は1,331 bytesです。[無編集の生成C](research/sqlite-complete-result.c)の入口は `nirvana_readable` です。元ソースは検証だけに使いました。
+
+#### 分岐表を見落とした理由
+
+`f551e09` では[初期表](research/source-recovery-audit.md#長い関数で試す二つの反例)の検出が0件でした。直接辺で到達する281命令で旧探索順を再現すると、ループ側だけで64経路を使い切りました。39経路で深さ64に達し、基点を設定するゲストPC `0x5d570` は一度も通りませんでした。
+
+`a31ccb4` では入口から幅優先で先行辺を並べ、間接分岐から最短の入口経路を先にたどります。探索上限は同じです。`0x5d5ca` の符号付き相対表は26/26枠、5/5行先、[初期画像との不一致](../tests/module/sqlite_complete.rs)は0件です。未探索の経路があるので `context_limited_branches` と未知行先への出口は残します。
+
+#### 生成Cを読む
+
+`2c10bbd` でRET直前のRAXを観測できるようにし、`8ba146d` で状態表の役割名と1 byteの範囲判定を復元しました。
+
+- 文字から34を引いたキーの0と5が二重引用符と単一引用符です。初期画像ではどちらも行先が `382512` です。実際の行先が一致すると [bb12](research/sqlite-complete-result.c#L151) に進み、同じ引用符が現れるまで内側のループで読み進めます。途中のセミコロンは外側の判定に戻りません。閉じる前にNULが来ると [bb38](research/sqlite-complete-result.c#L369) でRAXが0になります。
+- 引用符が閉じた後は `token = 2`、外側のセミコロンは `token = 0` です。[bb10](research/sqlite-complete-result.c#L111) で `state = read8((uint64_t)state * 8 + 1205248 + token)` を実行します。行先を決める分岐表とは別のデータ表です。通常終了では `state == 1` を返します。
+- `returned` が0なら `pc` は移転先または停止位置です。[表を書き換えるテスト](../tests/module/module_region_source.rs)では、未解決の行先がRETと同じ番地でも正常終了として扱いません。
+
+#### 実行比較
+
+[固定入力の検査](../tests/module/sqlite_complete.rs)で、同版の未変更の `sqlite3.c` を別にO0でコンパイルし、生成CをO0/O2・UBSanで実行しました。
+
+- 引用符、コメント、空文字列、複文、トリガーを含む23件で、生成Cの終了PC・戻り値・RAM全体と、module実行IRの戻り値・RAM全体が期待値に一致しました。
+- 同じ23件に加え、全256バイトを文頭、引用符内、コメント内、セミコロン後の4か所に置いた1,024件を使い、元ソースの戻り値との2,094比較で不一致0件でした。NULを置くとそこで入力が終わるため重複があります。
+
+#### 再開可能なCの回帰検査
+
+分岐表を復元した直後は新しい41命令が直接辺のSSAに含まれず、関数全体で局所変数を失いました。`69bbad5` では[再開時の値の復元](architecture.md#再開可能なcでの部分的な局所変数復元)を利用し、直接辺で到達する範囲の局所変数を維持します。
+
+| `module-locals-c` の入口本文 | 変更前 | 変更後 |
+| --- | ---: | ---: |
+| 元命令のstep検査 | 281 | 322 |
+| 局所変数 | 45 | 45 |
+| 再開時の値の対応 | 3,526 | 3,526 |
+| レジスタのみの命令 | 0 | 41 |
+| 本文の行数 | 8,190 | 8,758 |
+| 構造化の複製予算 | 562超過 | 644超過 |
+
+8入力 × 12通りの命令予算 × O0/O2の192比較で、実行IRと生成Cの全レジスタ、PC、終了状態、残予算、fault情報、RAMのダイジェストが一致しました。[合流テスト](../tests/module/module_tail_dispatch.rs)では、レジスタ側でRAXを書き換えてから共通処理へ戻ります。
+
+[固定11入口](../tools/corpora/large-module-entries-v2.json)のmodule IRと再開可能なCの生成成功は8/11のままです。7件は[以前のC](../tools/corpora/cold-regions-v1.m5.json)と同一hashです。変化したSQLiteと別枠のLua `genlink` はO0/O2再コンパイル成功、Luaの `module-region-c` は保存例と一致しました。測定には `69bbad5` コミット直前の実行ファイル（SHA-256 `2e26a7a313b4c5581760697b754b9355069ac837b9e8f9f1ac9fc208ccddb7b5`）を使用し、中断後の最後の2入口も同一ファイルで再測定しました。
+
+SQLiteの `module-result-c` 保存例のSHA-256は `7611736440e22334e7690e5fd9e9d4cde195ed0cd4e7e3a37302fdd7e699ea1f`。支援コードを含め395行、ループ12個、goto 63個です。他のテストとの並行実行で一度30秒を超え、同じ上限で単独実行した際は27.73秒で生成できました。読者の理解度は未測定です。
+
+[大きい入力の準備](#simdを含む大きい関数)で作成したディレクトリを `INPUTS` に指定します。テストのスタックは4,096 bytes、CLIは既定の65,536 bytesです。
+
+```sh
+NIRVANA_SQLITE_ELF="$INPUTS/sqlite/sqlite3" \
+NIRVANA_SQLITE_SOURCE="$INPUTS/sqlite/sqlite-amalgamation-3460100/sqlite3.c" \
+  python3 tools/dev.py cargo test --locked --test module -- sqlite_complete --include-ignored --test-threads=1
+python3 tools/dev.py cargo build --locked --bin nirvana
+python3 tools/dev.py run -- sh -ec '
+  mkdir -p "$1"
+  target/debug/nirvana "$2/sqlite/sqlite3" --symbol sqlite3_complete --emit module-result-c > "$1/result.c"
+  cmp docs/research/sqlite-complete-result.c "$1/result.c"
+' sh '{out}' "$INPUTS"
+```
+
 ## 観測と指標
 
 指標`nirvana-control-topology-v1`は、入口・出口・return・分岐・残るflowをラベルにした有向多重グラフを使います。式・名前・分岐の極性を捨て、明示的に剪定された辺と入口から届かないblockを除きます。出口は保持し、単一後続のflowを縮約します。自己循環は残します。関数内のdispatcherも同じ規則で比較します。
