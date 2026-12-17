@@ -94,6 +94,22 @@ nv_resume: ;
         self.assertEqual(big["resume_cases"], 1)
         self.assertEqual(big["duplicate_steps"], 1)
 
+    def test_body_transfers_exclude_the_resume_switch(self):
+        source = SOURCE.replace("    nv_step_1: ; /* 0x11 */", """    goto nv_resume;
+    for (;;) {
+        nv_step_1: ; /* 0x11 */
+        if (r[1]) { goto nv_step_0; }
+        if (r[2]) { goto nv_exit; }
+    }""")
+        result = profile(source.encode())
+        big, small = result["functions"]
+        self.assertEqual(big["partial_loop_heads"], ["0x11"])
+        self.assertEqual(small["partial_loop_heads"], [])
+        for name in ("body_step_gotos", "body_resume_gotos", "body_exit_gotos"):
+            self.assertEqual(big[name], 1)
+            self.assertEqual(small[name], 0)
+            self.assertEqual(result["totals"][name], 1)
+
     def test_invalid_or_truncated(self):
         for source in ("int main(void) {}", PREFIX + MAIN, SOURCE[:-3],
                        SOURCE.replace("nv_resume: ;", "resume:"),
