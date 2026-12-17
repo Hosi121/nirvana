@@ -271,6 +271,13 @@ fn irreducible_function_uses_one_local_goto_body_and_safe_symbol_names() {
 .type main,@function
 main:
     mov $3,%ecx
+    jmp loop_test
+loop_body:
+    sub $1,%ecx
+loop_test:
+    test %ecx,%ecx
+    jnz loop_body
+    mov $3,%ecx
     test %edi,%edi
     jz right
 left:
@@ -311,6 +318,41 @@ all_done:
     );
     let output = compare(&module, &scratch);
     assert!(output.report.goto_functions >= 1);
+    // A backward body and a forward test form a natural loop before
+    // two irreducible regions. Preserve every jump PC, including the empty
+    // jump to the test, and check resumption *inside* the recovered loop.
+    let named = nirvana::module_readable::emit_c_with_locals(&module).unwrap();
+    for rendered in [&output, &named] {
+        let body = rendered
+            .code
+            .split("/* goto fallback:")
+            .nth(1)
+            .unwrap()
+            .split("nv_resume: ;")
+            .next()
+            .unwrap();
+        assert_eq!(body.matches("for (;;) {").count(), 1);
+        assert!(body.contains("break;"));
+        assert!(body.contains("goto nv_step_"));
+        assert!(!body.contains("goto nv_step_1;"));
+    }
+    use crate::support::module_fixture::{self, Case};
+    let mut cases = Vec::new();
+    for instruction in module.program.instructions() {
+        for budget in [0, 1, 2, 7, 64] {
+            cases.push(Case {
+                pc: instruction.address(),
+                input: [0; 4],
+                budget,
+                patch: None,
+            });
+        }
+    }
+    let rows: Vec<_> = cases
+        .iter()
+        .map(|c| module_fixture::expected(&module, c).0)
+        .collect();
+    module_fixture::check_generated(&module, &cases, &rows, &scratch.0, true);
     assert!(output.code.contains("goto fallback"));
     assert!(!output.code.contains("function*/??/name"));
     assert!(!output.code.contains("??/"));

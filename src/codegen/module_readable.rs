@@ -5,6 +5,7 @@
 //! the outer dispatcher resumes the same guest PC. Labels at every original
 //! step also permit entry in either arm of a branch or in the middle of a loop.
 
+mod partial;
 mod resume;
 use resume::resume_defaults;
 
@@ -402,12 +403,12 @@ impl Renderer<'_> {
         }
         // Structured recovery may duplicate a tail. All occurrences need a
         // source label, even though the resume map intentionally picks one.
-        for site in &function.sites {
-            if !function.resumes.values().any(|label| *label == site.label) {
-                line(code, 1, &format!("if(0) goto nv_step_{};", site.label));
-            }
-        }
         if let Some(structured) = &function.structured {
+            for site in &function.sites {
+                if function.resumes.get(&site.address) != Some(&site.label) {
+                    line(code, 1, &format!("if(0) goto nv_step_{};", site.label));
+                }
+            }
             let labels = LoopLabels::analyze(structured.body())
                 .ok_or("module outline supplied unavailable loop labels")?;
             let mut site = 0;
@@ -432,18 +433,7 @@ impl Renderer<'_> {
                     &format!("/* goto fallback: {} */", comment(reason)),
                 );
             }
-            for site in &function.sites {
-                self.step(site.address, site.label, &expressions, local, 1, code)?;
-                let from_registers = local.filter(|p| p.register_steps.contains(&site.address));
-                self.goto_control(
-                    site.address,
-                    function,
-                    &expressions,
-                    from_registers,
-                    1,
-                    code,
-                )?;
-            }
+            self.partial(function, &expressions, local, code)?;
         }
         code.push_str("    goto nv_exit;\n\nnv_resume: ;\n");
         let defaults = local.map(resume_defaults).unwrap_or_default();
@@ -940,59 +930,6 @@ impl Renderer<'_> {
             line(code, indent + 2, "default: break;");
             line(code, indent + 1, "}");
             line(code, indent, "}");
-        }
-        Ok(())
-    }
-
-    fn goto_control(
-        &self,
-        address: u64,
-        function: &FunctionPlan,
-        expressions: &Expressions,
-        from_registers: Option<&Locals>,
-        indent: usize,
-        code: &mut String,
-    ) -> Result<(), String> {
-        let instruction = self.instructions[&address];
-        let next = address
-            .checked_add(u64::from(instruction.size()))
-            .ok_or("instruction end address overflows")?;
-        let destination = |target: u64| -> String {
-            if let Some(label) = function.resumes.get(&target)
-                && !from_registers.is_some_and(|p| p.steps.contains_key(&target))
-            {
-                format!("goto nv_step_{label};")
-            } else {
-                format!("s->pc=UINT64_C({target}); goto nv_resume;")
-            }
-        };
-        match instruction {
-            Instruction::Core(instruction) => match &instruction.control {
-                Control::Next => line(code, indent, &destination(next)),
-                Control::Jump(target) => line(code, indent, &destination(*target)),
-                Control::Branch { condition, target } => {
-                    expressions
-                        .statement(
-                            code,
-                            indent,
-                            condition,
-                            "if (",
-                            &format!(") {{ {} }}", destination(*target)),
-                        )
-                        .map_err(|e| e.to_string())?;
-                    line(code, indent, &destination(next));
-                }
-                Control::Return(_) => return Err("module Core cannot contain Return".to_owned()),
-            },
-            Instruction::Vector(_)
-            | Instruction::StoreString { .. }
-            | Instruction::MoveString { .. }
-            | Instruction::Divide { .. }
-            | Instruction::ConditionalTransfer { .. }
-            | Instruction::Transfer { link: Some(_), .. } => line(code, indent, &destination(next)),
-            Instruction::Return { .. }
-            | Instruction::Transfer { link: None, .. }
-            | Instruction::InvalidOpcode { .. } => line(code, indent, "goto nv_exit;"),
         }
         Ok(())
     }
