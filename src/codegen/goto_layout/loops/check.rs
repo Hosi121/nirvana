@@ -155,6 +155,27 @@ pub(super) fn validate(program: &Program, flat: &GotoLayout, layout: &LoopLayout
     {
         return false;
     }
+    validate_events(program, flat, layout)
+}
+
+pub(super) fn validate_steps(program: &Program, layout: &LoopLayout) -> bool {
+    let flat = all_steps(program);
+    // The module planner emits disjoint scopes. Check depth before recursion.
+    let mut inside = false;
+    for event in &layout.events {
+        match event {
+            Event::Open(_) if inside => return false,
+            Event::Open(_) => inside = true,
+            Event::Close(_) => inside = false,
+            Event::Block(_) => (),
+        }
+    }
+    layout.entry == flat.entry()
+        && layout.events.len() <= 3 * flat.blocks.len()
+        && validate_events(program, &flat, layout)
+}
+
+fn validate_events(program: &Program, flat: &GotoLayout, layout: &LoopLayout) -> bool {
     let Some(items) = parse(&layout.events, &mut 0, None) else {
         return false;
     };

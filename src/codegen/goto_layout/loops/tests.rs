@@ -222,3 +222,44 @@ fn a_foreign_routing_projection_cannot_hide_source_effects() {
             .contains(&Event::Block(changed.cfg().block_at(3).unwrap()))
     );
 }
+
+#[test]
+fn step_layout_keeps_empty_jumps_and_reentry_only_blocks() {
+    let mut instructions = nested().instructions().to_vec();
+    // The inner loop has an extra entry from a block invisible to dominance.
+    // Neither enclosing scope is single-entry. Keep the separate, unreachable
+    // self-loop out of the entry-based dominance analysis as well.
+    instructions.push(IrInstruction {
+        address: 5,
+        size: 1,
+        assignments: vec![],
+        control: Control::Jump(4),
+    });
+    instructions.push(IrInstruction {
+        address: 6,
+        size: 1,
+        assignments: vec![],
+        control: Control::Jump(6),
+    });
+    let program = Program::new(0, 3, instructions).unwrap();
+    assert!(LoopLayout::for_steps(&program).is_none());
+
+    let mut retained = nested().instructions().to_vec();
+    retained.push(IrInstruction {
+        address: 5,
+        size: 1,
+        assignments: vec![],
+        control: Control::Return(Expr::Const(0)),
+    });
+    let program = Program::new(0, 3, retained).unwrap();
+    let mut layout = LoopLayout::for_steps(&program).unwrap();
+    let at = |pc| program.cfg().block_at(pc).unwrap();
+    assert_eq!(layout.loop_count(), 1);
+    assert!(layout.events.contains(&Event::Open(at(2))));
+    assert!(layout.events.contains(&Event::Block(at(3))));
+    assert!(layout.events.contains(&Event::Block(at(5))));
+    assert_eq!(layout.transfer(at(2), at(3)), Some(Transfer::Break));
+    assert!(check::validate_steps(&program, &layout));
+    layout.edges.insert((at(2), at(3)), Transfer::Fallthrough);
+    assert!(!check::validate_steps(&program, &layout));
+}

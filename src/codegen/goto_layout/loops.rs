@@ -1,7 +1,7 @@
 //! Partial natural-loop layout over the checked assignment-preserving goto view.
 //! Blocks stay unique; edges retain explicit local transfers where needed.
 //! The underlying routing projection observes return, memory and first fault.
-//! Original instruction traces and budget cutoffs use the executable structurer.
+//! Resumable module C uses a separate identity layout preserving every PC.
 use super::GotoLayout;
 use crate::control_flow::analysis::ControlFlowAnalysis;
 use crate::control_flow::cfg::BlockId;
@@ -87,8 +87,66 @@ impl LoopLayout {
                 }
             }
         }
+        let layout = Self::arrange(program, flat, &kept, &regions)?;
+        check::validate(program, flat, &layout).then_some(layout)
+    }
+
+    /// Module shapes include reentry-only blocks and jumps with no assignment.
+    /// Keep all of them: even a bare jump consumes a step. Pick small disjoint
+    /// loops first so an irreducible region cannot veto an unrelated loop.
+    pub(crate) fn for_steps(program: &Program) -> Option<Self> {
+        const MAX_STEP_BLOCKS: usize = 1024;
+        const MAX_SCOPES: usize = 64;
+        let cfg = program.cfg();
+        if cfg.blocks().len() > MAX_STEP_BLOCKS {
+            return None;
+        }
+        let analysis = ControlFlowAnalysis::compute(cfg).ok()?;
+        let mut candidates: Vec<_> = analysis.natural_loops().iter().collect();
+        candidates.sort_by_key(|l| (l.body.len(), l.header));
+        let mut used = BTreeSet::new();
+        let mut regions = Vec::new();
+        for candidate in candidates {
+            // Dominance ignores unreachable predecessors. A resumed path
+            // through one of those must not enter the middle of a scope.
+            if !candidate.body.is_disjoint(&used)
+                || candidate.body.iter().any(|&id| {
+                    id != candidate.header
+                        && cfg
+                            .block(id)
+                            .predecessors
+                            .iter()
+                            .any(|pred| !candidate.body.contains(pred))
+                })
+            {
+                continue;
+            }
+            used.extend(candidate.body.iter().copied());
+            regions.push(Region {
+                header: candidate.header,
+                members: candidate.body.clone(),
+            });
+            if regions.len() == MAX_SCOPES {
+                break;
+            }
+        }
+        if regions.is_empty() {
+            return None;
+        }
+        let flat = all_steps(program);
+        let kept = flat.blocks.iter().copied().collect();
+        let layout = Self::arrange(program, &flat, &kept, &regions)?;
+        check::validate_steps(program, &layout).then_some(layout)
+    }
+
+    fn arrange(
+        program: &Program,
+        flat: &GotoLayout,
+        kept: &BTreeSet<BlockId>,
+        regions: &[Region],
+    ) -> Option<Self> {
         let mut events = Vec::new();
-        schedule(flat.blocks(), &kept, None, &regions, &mut events);
+        schedule(flat.blocks(), kept, None, regions, &mut events);
         let mut closing = BTreeMap::new();
         for (index, event) in events.iter().enumerate() {
             if let Event::Close(header) = event {
@@ -128,12 +186,11 @@ impl LoopLayout {
                 }
             }
         }
-        let result = Self {
+        Some(Self {
             events,
             edges,
             entry: flat.entry(),
-        };
-        check::validate(program, flat, &result).then_some(result)
+        })
     }
 
     pub fn events(&self) -> &[Event] {
@@ -156,6 +213,20 @@ impl LoopLayout {
             .values()
             .filter(|e| matches!(e, Transfer::Goto(_)))
             .count()
+    }
+}
+
+fn all_steps(program: &Program) -> GotoLayout {
+    let blocks: Vec<_> = program
+        .cfg()
+        .blocks()
+        .iter()
+        .map(|block| block.id)
+        .collect();
+    GotoLayout {
+        resolved: blocks.clone(),
+        blocks,
+        entry: program.cfg().entry(),
     }
 }
 
