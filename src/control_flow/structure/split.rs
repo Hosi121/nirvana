@@ -293,7 +293,7 @@ impl Search<'_> {
     }
 }
 
-fn bounded(source: &Program) -> bool {
+pub(super) fn bounded(source: &Program) -> bool {
     if source.cfg().blocks().len() > MAX_BLOCKS
         || source.instructions().len() > MAX_STEPS
         || source.register_count() > 4096

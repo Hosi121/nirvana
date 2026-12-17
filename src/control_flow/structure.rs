@@ -114,6 +114,14 @@ pub enum StructureError {
     Validation(ValidationError),
 }
 
+impl StructureError {
+    /// A larger copy allowance cannot change the source-size gate on
+    /// multi-entry splitting. Other failures can depend on placement.
+    pub(crate) fn can_retry_with_more_copies(&self, program: &Program) -> bool {
+        !matches!(self, Self::Irreducible) || split::bounded(program)
+    }
+}
+
 impl fmt::Display for StructureError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {

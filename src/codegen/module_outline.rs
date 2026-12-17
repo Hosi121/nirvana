@@ -122,7 +122,13 @@ fn recover_structured(
     let step_limit = shape.instructions().len() * 2;
     let mut reason = String::new();
     for copy_limit in [2, 4, 8, 16, 32] {
-        let checked = StructuredFunction::recover_with_step_limit(shape, copy_limit, step_limit)
+        let candidate = StructuredFunction::recover_with_step_limit(shape, copy_limit, step_limit);
+        if let Err(error) = &candidate
+            && !error.can_retry_with_more_copies(shape)
+        {
+            return Err(error.to_string());
+        }
+        let checked = candidate
             .map_err(|error| error.to_string())
             .and_then(|structured| {
                 let evidence = structure_verify::validate_reentries(shape, structured.body())
