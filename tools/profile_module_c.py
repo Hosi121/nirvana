@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Rank functions in unedited --emit module-locals-c output by physical lines.
+
+Function lines include the identifying comment through the closing brace.
+Steps count emitted sites, resume_cases count distinct PCs. register_only_steps
+counts explicitly marked sites in partially recovered functions only.
+Resume lines span nv_resume through the switch close. Reloads count emitted
+assignments there (including defaults), with repetitions counted after the
+first identical assignment in each function. These static counts measure
+the size of emitted code. Dynamic costs and live bindings are separate.
+"""
+import argparse
+from collections import Counter
+import hashlib
+import json
+from pathlib import Path
+import re
+
+
+HEADER = re.compile(r"/\* function (.*) at (0x[0-9a-f]+), size \d+ \*/")
+STEP = re.compile(r"nv_step_(\d+): ; /\* (0x[0-9a-f]+) \*/")
+CASE = re.compile(r"case UINT64_C\((\d+)\):(?: goto nv_step_(\d+);)?")
+RELOAD = re.compile(r"(?:v_\d+|phi_tmp|phi_condition) = r\[\d+\];")
+EXIT = ["default: s->status=2; goto nv_exit;", "}", "", "nv_exit: ;", "--f->depth;", "}"]
+
+
+def unescape(comment):
+    # module_emit::comment escapes every nonprintable byte and slash.
+    return re.sub(rb"\\x([0-9a-f]{2})", lambda m: bytes([int(m[1], 16)]),
+                  comment.encode("ascii")).decode("utf-8")
+
+
+def profile_function(lines, start_line):
+    header = HEADER.fullmatch(lines[0])
+    if not header or not re.fullmatch(r"static void nv_fn_\w+\(struct nv_frame \*f\) \{", lines[1]):
+        raise ValueError("invalid function header")
+    resume = lines.index("nv_resume: ;")
+    if lines[-len(EXIT):] != EXIT:
+        raise ValueError("invalid resume footer")
+
+    sites = {}
+    steps = register_only = 0
+    reasons = {"goto": None, "locals": None}
+    for line in lines[2:resume]:
+        if match := STEP.fullmatch(line):
+            sites.setdefault(int(match[2], 16), match[1])
+            steps += 1
+        elif match := re.fullmatch(r"/\* (goto|locals) fallback: (.*) \*/", line):
+            reasons[match[1]] = unescape(match[2])
+        elif match := re.fullmatch(r"/\* (\d+) register-only steps outside the direct CFG \*/", line):
+            register_only = int(match[1])
+        elif line.startswith(("nv_step_", "/*")):
+            raise ValueError(f"unsupported function marker {line!r}")
+
+    reloads = Counter()
+    i = resume + 1
+    while RELOAD.fullmatch(lines[i]):
+        reloads[lines[i]] += 1
+        i += 1
+    defaults = i - resume - 1
+    if lines[i] != "switch(s->pc) {":
+        raise ValueError("missing resume switch")
+    i += 1
+    cases = {}
+    inline = []
+    while i < len(lines) - len(EXIT):
+        case = CASE.fullmatch(lines[i])
+        if not case or int(case[1]) in cases:
+            raise ValueError("invalid or repeated resume case")
+        label = case[2]
+        i += 1
+        if label is None:
+            while RELOAD.fullmatch(lines[i]):
+                reloads[lines[i]] += 1
+                i += 1
+            jump = re.fullmatch(r"goto nv_step_(\d+);", lines[i])
+            if not jump:
+                raise ValueError("expected resume jump")
+            label = jump[1]
+            i += 1
+        else:
+            inline.append(hex(int(case[1])))
+        cases[int(case[1])] = label
+    if not sites or sites != cases:
+        raise ValueError("step sites and resume cases disagree")
+    if len(inline) != (len(cases) if reasons["locals"] is not None else register_only):
+        raise ValueError("register-only case count disagrees with fallback markers")
+    count = sum(reloads.values())
+    hottest = [{"assignment": text, "copies": n}
+               for text, n in reloads.most_common(5) if n > 1]
+    return dict(name=unescape(header[1]), pc=header[2], start_line=start_line,
+                locals_fallback=reasons["locals"], goto_fallback=reasons["goto"],
+                lines=len(lines), steps=steps, duplicate_steps=steps - len(cases),
+                register_only_steps=register_only, resume_cases=len(cases),
+                register_only_pcs=inline if register_only else [],
+                resume_start_line=start_line + resume, resume_lines=i + 2 - resume,
+                resume_defaults=defaults, most_repeated_reloads=hottest,
+                resume_reloads=count, repeated_resume_reloads=count - len(reloads))
+
+
+def profile(source):
+    lines = source.decode("utf-8").splitlines()
+    if ("#define _POSIX_C_SOURCE 200809L" not in lines[:1]
+            or not any(line.startswith("#define NV_LOCAL_FRAME_DEPTH_CAP ") for line in lines)
+            or not source.rstrip().endswith(b"    return result;\n}")):
+        raise ValueError("expected complete module-locals-c output")
+    functions = []
+    for i, line in enumerate(lines):
+        if line.startswith("/* function "):
+            try:
+                end = lines.index("}", i + 1)
+                functions.append(profile_function([s.strip() for s in lines[i:end + 1]], i + 1))
+            except (ValueError, IndexError) as error:
+                raise ValueError(f"line {i + 1}: {error}") from error
+    if not functions or len(functions) != lines.count("nv_resume: ;"):
+        raise ValueError("missing function or resume marker")
+    functions.sort(key=lambda row: -row["lines"])
+    totals = {key: sum(row[key] for row in functions)
+              for key in ("lines", "steps", "duplicate_steps", "register_only_steps",
+                          "resume_cases", "resume_lines", "resume_defaults",
+                          "resume_reloads", "repeated_resume_reloads")}
+    return dict(schema="nirvana-module-c-profile-v1", sha256=hashlib.sha256(source).hexdigest(),
+                file_lines=len(lines), support_lines=len(lines) - totals["lines"],
+                totals=totals, functions=functions)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", type=Path)
+    args = parser.parse_args()
+    try:
+        result = profile(args.source.read_bytes())
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
+    print(json.dumps(result, indent=2))
+
+
+if __name__ == "__main__":
+    main()

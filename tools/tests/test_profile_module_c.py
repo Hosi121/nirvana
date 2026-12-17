@@ -1,0 +1,105 @@
+"""Synthetic controls for the module_readable.rs text format."""
+from pathlib import Path
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from profile_module_c import profile
+
+
+PREFIX = """#define _POSIX_C_SOURCE 200809L
+#define NV_LOCAL_FRAME_DEPTH_CAP 256
+"""
+EXIT = """    default: s->status=2; goto nv_exit;
+    }
+
+nv_exit: ;
+    --f->depth;
+}
+"""
+FALLBACK = r"""/* function a\x2fb at 0x1, size 2 */
+static void nv_fn_a_b_1(struct nv_frame *f) {
+    /* locals fallback: value\x2flimit */
+    /* goto fallback: budget */
+    nv_step_0: ; /* 0x1 */
+nv_resume: ;
+    switch(s->pc) {
+    case UINT64_C(1): goto nv_step_0;
+""" + EXIT
+BODY = """/* function long at 0x10, size 4 */
+static void nv_fn_long_10(struct nv_frame *f) {
+    /* 1 register-only steps outside the direct CFG */
+    /* goto fallback: loop */
+    nv_step_0: ; /* 0x10 */
+    v_1 = r[3];
+    nv_step_1: ; /* 0x11 */
+    nv_step_2: ; /* 0x12 */
+nv_resume: ;
+    v_1 = r[2];
+    switch(s->pc) {
+    case UINT64_C(16):
+        v_1 = r[3];
+        phi_tmp = r[0];
+        goto nv_step_0;
+    case UINT64_C(17):
+        phi_tmp = r[0];
+        goto nv_step_1;
+    case UINT64_C(18): goto nv_step_2;
+""" + EXIT
+MAIN = """int main(void) {
+    return result;
+}
+"""
+SOURCE = PREFIX + FALLBACK + BODY + MAIN
+
+
+class ProfileTests(unittest.TestCase):
+    def test_defaults_override_and_fallback(self):
+        report = profile(SOURCE.encode())
+        big, small = report["functions"]
+        self.assertEqual(big["name"], "long")
+        self.assertEqual(big["pc"], "0x10")
+        self.assertEqual(big["lines"], BODY.count("\n"))
+        self.assertEqual(big["start_line"], (PREFIX + FALLBACK).count("\n") + 1)
+        self.assertIsNone(big["locals_fallback"])
+        self.assertEqual(big["register_only_steps"], 1)
+        self.assertEqual(big["register_only_pcs"], ["0x12"])
+        self.assertEqual(SOURCE.splitlines()[big["resume_start_line"] - 1], "nv_resume: ;")
+        self.assertEqual(big["most_repeated_reloads"],
+                         [{"assignment": "phi_tmp = r[0];", "copies": 2}])
+        self.assertEqual(big["resume_lines"], 13)
+        self.assertEqual(big["resume_defaults"], 1)
+        self.assertEqual(big["resume_reloads"], 4)
+        self.assertEqual(big["repeated_resume_reloads"], 1)
+        self.assertEqual(small["name"], "a/b")
+        self.assertEqual(small["locals_fallback"], "value/limit")
+        self.assertEqual(small["goto_fallback"], "budget")
+        self.assertEqual(small["register_only_steps"], 0)
+        self.assertEqual(report["totals"]["steps"], 4)
+        self.assertEqual(report["support_lines"], (PREFIX + MAIN).count("\n"))
+
+    def test_duplicate_body_site_has_one_resume_case(self):
+        source = PREFIX + """/* function duplicate at 0x1, size 2 */
+static void nv_fn_duplicate_1(struct nv_frame *f) {
+    nv_step_0: ; /* 0x1 */
+    nv_step_1: ; /* 0x1 */
+nv_resume: ;
+    switch(s->pc) {
+    case UINT64_C(1):
+        v_0 = r[3];
+        goto nv_step_0;
+""" + EXIT + MAIN
+        big = profile(source.encode())["functions"][0]
+        self.assertEqual(big["steps"], 2)
+        self.assertEqual(big["resume_cases"], 1)
+        self.assertEqual(big["duplicate_steps"], 1)
+
+    def test_invalid_or_truncated(self):
+        for source in ("int main(void) {}", PREFIX + MAIN, SOURCE[:-3],
+                       SOURCE.replace("nv_resume: ;", "resume:"),
+                       SOURCE.replace("v_1 = r[2];", "v_1 = other;"),
+                       SOURCE.replace("goto nv_step_1;", "goto nv_step_0;"),
+                       SOURCE.replace("case UINT64_C(17):", "case UINT64_C(16):"),
+                       SOURCE.replace(EXIT, "", 1)):
+            with self.subTest(source=source), self.assertRaises(ValueError):
+                profile(source.encode())
