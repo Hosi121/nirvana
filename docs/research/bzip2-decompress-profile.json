@@ -1,0 +1,210 @@
+{
+  "schema": "nirvana-module-c-profile-v1",
+  "sha256": "fb770e88b3482f45855884b8289d44c3310e9cdd37d43454e568e5bf4898bbdb",
+  "file_lines": 66368,
+  "support_lines": 6981,
+  "totals": {
+    "lines": 59387,
+    "steps": 2829,
+    "duplicate_steps": 2,
+    "register_only_steps": 30,
+    "resume_cases": 2827,
+    "resume_lines": 12936,
+    "resume_defaults": 143,
+    "resume_reloads": 7296,
+    "repeated_resume_reloads": 6305
+  },
+  "functions": [
+    {
+      "name": "BZ2_decompress",
+      "pc": "0x19bd0",
+      "start_line": 3900,
+      "locals_fallback": null,
+      "goto_fallback": "irreducible control flow",
+      "lines": 55571,
+      "steps": 2686,
+      "duplicate_steps": 0,
+      "register_only_steps": 30,
+      "resume_cases": 2686,
+      "register_only_pcs": [
+        "0x19f28",
+        "0x1a580",
+        "0x1aa88",
+        "0x1ab00",
+        "0x1ab80",
+        "0x1acb0",
+        "0x1ad30",
+        "0x1adb0",
+        "0x1ae30",
+        "0x1aea0",
+        "0x1af10",
+        "0x1af80",
+        "0x1aff8",
+        "0x1b068",
+        "0x1b0e0",
+        "0x1b150",
+        "0x1b1c0",
+        "0x1b1c3",
+        "0x1b1d0",
+        "0x1b340",
+        "0x1b3c0",
+        "0x1b440",
+        "0x1b4b0",
+        "0x1b528",
+        "0x1b5a0",
+        "0x1b628",
+        "0x1b6a0",
+        "0x1b810",
+        "0x1b880",
+        "0x1b900"
+      ],
+      "resume_start_line": 48011,
+      "resume_lines": 11456,
+      "resume_defaults": 143,
+      "most_repeated_reloads": [
+        {
+          "assignment": "v_2 = r[32];",
+          "copies": 93
+        },
+        {
+          "assignment": "v_3 = r[7];",
+          "copies": 78
+        },
+        {
+          "assignment": "v_9 = r[13];",
+          "copies": 72
+        },
+        {
+          "assignment": "v_11 = r[0];",
+          "copies": 70
+        },
+        {
+          "assignment": "v_3 = r[6];",
+          "copies": 70
+        }
+      ],
+      "resume_reloads": 6110,
+      "repeated_resume_reloads": 5248
+    },
+    {
+      "name": "BZ2_hbCreateDecodeTables",
+      "pc": "0x15690",
+      "start_line": 930,
+      "locals_fallback": null,
+      "goto_fallback": null,
+      "lines": 2969,
+      "steps": 105,
+      "duplicate_steps": 0,
+      "register_only_steps": 0,
+      "resume_cases": 105,
+      "register_only_pcs": [],
+      "resume_start_line": 2708,
+      "resume_lines": 1187,
+      "resume_defaults": 0,
+      "most_repeated_reloads": [
+        {
+          "assignment": "v_0 = r[4];",
+          "copies": 101
+        },
+        {
+          "assignment": "v_11 = r[9];",
+          "copies": 100
+        },
+        {
+          "assignment": "v_9 = r[11];",
+          "copies": 97
+        },
+        {
+          "assignment": "v_1 = r[10];",
+          "copies": 96
+        },
+        {
+          "assignment": "v_10 = r[8];",
+          "copies": 91
+        }
+      ],
+      "resume_reloads": 973,
+      "repeated_resume_reloads": 900
+    },
+    {
+      "name": "BZ2_bz__AssertH__fail",
+      "pc": "0x1cf80",
+      "start_line": 59472,
+      "locals_fallback": null,
+      "goto_fallback": null,
+      "lines": 438,
+      "steps": 22,
+      "duplicate_steps": 2,
+      "register_only_steps": 0,
+      "resume_cases": 20,
+      "register_only_pcs": [],
+      "resume_start_line": 59749,
+      "resume_lines": 157,
+      "resume_defaults": 0,
+      "most_repeated_reloads": [
+        {
+          "assignment": "v_0 = r[4];",
+          "copies": 10
+        },
+        {
+          "assignment": "v_1 = r[1];",
+          "copies": 7
+        },
+        {
+          "assignment": "v_3 = r[0];",
+          "copies": 6
+        },
+        {
+          "assignment": "v_2 = r[3];",
+          "copies": 6
+        },
+        {
+          "assignment": "v_4 = r[7];",
+          "copies": 5
+        }
+      ],
+      "resume_reloads": 113,
+      "repeated_resume_reloads": 76
+    },
+    {
+      "name": "BZ2_indexIntoF",
+      "pc": "0x1d750",
+      "start_line": 59911,
+      "locals_fallback": null,
+      "goto_fallback": null,
+      "lines": 409,
+      "steps": 16,
+      "duplicate_steps": 0,
+      "register_only_steps": 0,
+      "resume_cases": 16,
+      "register_only_pcs": [],
+      "resume_start_line": 60180,
+      "resume_lines": 136,
+      "resume_defaults": 0,
+      "most_repeated_reloads": [
+        {
+          "assignment": "v_0 = r[2];",
+          "copies": 16
+        },
+        {
+          "assignment": "v_1 = r[6];",
+          "copies": 14
+        },
+        {
+          "assignment": "v_2 = r[7];",
+          "copies": 14
+        },
+        {
+          "assignment": "v_3 = r[1];",
+          "copies": 12
+        },
+        {
+          "assignment": "v_9 = r[0];",
+          "copies": 7
+        }
+      ],
+      "resume_reloads": 100,
+      "repeated_resume_reloads": 81
+    }
+  ]
+}
