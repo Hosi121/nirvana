@@ -5,6 +5,9 @@
 //! the outer dispatcher resumes the same guest PC. Labels at every original
 //! step also permit entry in either arm of a branch or in the middle of a loop.
 
+mod resume;
+use resume::resume_defaults;
+
 use std::collections::BTreeMap;
 use std::fmt::Write;
 
@@ -442,7 +445,15 @@ impl Renderer<'_> {
                 )?;
             }
         }
-        code.push_str("    goto nv_exit;\n\nnv_resume: ;\n    switch(s->pc) {\n");
+        code.push_str("    goto nv_exit;\n\nnv_resume: ;\n");
+        let defaults = local.map(resume_defaults).unwrap_or_default();
+        if let Some(local) = local {
+            for (&index, &register) in &defaults {
+                let name = local_name(index, local.local_count);
+                writeln!(code, "    {name} = r[{register}];").unwrap();
+            }
+        }
+        code.push_str("    switch(s->pc) {\n");
         for (address, label) in &function.resumes {
             if let Some(local) = local.filter(|p| !p.register_steps.contains(address)) {
                 let step = local
@@ -451,6 +462,9 @@ impl Renderer<'_> {
                     .ok_or("missing local resume site")?;
                 writeln!(code, "    case UINT64_C({address}):").unwrap();
                 for binding in &step.resume {
+                    if defaults.get(&binding.local) == Some(&binding.register.0) {
+                        continue;
+                    }
                     line(
                         code,
                         2,
