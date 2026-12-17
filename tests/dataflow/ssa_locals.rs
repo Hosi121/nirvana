@@ -480,3 +480,26 @@ fn source_ssa_and_liveness_limits_decline_atomically() {
         Err(SsaError::Unavailable("liveness memberships"))
     );
 }
+
+#[test]
+fn long_live_ranges_do_not_duplicate_interference_at_adjacent_points() {
+    // 210 live inputs survive 2,250 dead writes. Storing both sides of
+    // every point exceeds the grouping work limit despite fitting liveness.
+    let program = source(
+        211,
+        vec![ins(
+            0,
+            (0..2250).map(|i| set(210, c(i))).collect(),
+            Control::Return(sum(0, 210)),
+        )],
+    );
+    let graph = SsaFunction::build(&program).unwrap();
+    let plan = analyze(&program, &graph);
+    let dead = definition(&graph, 0, 1200);
+    let live = phi(&graph, 0, 42);
+    let unsafe_plan = merge(&plan, dead, live);
+    assert!(matches!(
+        ssa_locals::validate(&program, &graph, &unsafe_plan),
+        Err(SsaError::Malformed("local definition clobbers live value"))
+    ));
+}

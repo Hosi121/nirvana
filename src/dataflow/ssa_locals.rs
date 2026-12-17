@@ -164,12 +164,14 @@ pub fn analyze(
                 groups.member(event, phi, &mut budget)?;
             }
         }
-        groups.live_event(&block.live_out, &mut budget)?;
+        // A point's before set is the previous after set (or live_in).
+        // Between definitions liveness can only shrink. Record just the
+        // writes, including dead ones, against their simultaneous values.
+        // This covers live_out and its subsets on all real outgoing edges.
         for (point, raw_point) in block.points.iter().zip(&raw.points) {
             budget.spend(1)?;
-            groups.live_event(&point.before, &mut budget)?;
-            let event = groups.live_event(&point.after, &mut budget)?;
             if let Some(value) = raw_point.definition {
+                let event = groups.live_event(&point.after, &mut budget)?;
                 points[value.0] = Some(raw_point);
                 budget.spend(tree_work(point.after.len()))?;
                 if point.after.binary_search(&value).is_err() {
@@ -178,9 +180,7 @@ pub fn analyze(
             }
         }
     }
-    for edge in &live.edges {
-        groups.live_event(&edge.live, &mut budget)?;
-    }
+    // The virtual entry edge contains only permanently private initials.
     // Definition order is stable under block/phi/input-list permutations.
     for register_copies in [true, false] {
         for (index, definition) in graph.values.iter().enumerate() {
