@@ -137,6 +137,27 @@ fn header_wait_and_instruction_suspension() {
     assert_eq!(output.report.register_only_steps, 30);
     assert_eq!(output.report.guarded_tail_cases, 40);
     assert!(output.report.resume_bindings > 60_000);
+    // The wait for Z starts with a register-only table target. It must
+    // flow directly to the state store and the loop testing bsLive.
+    let body = output
+        .code
+        .split_once("/* function BZ2_decompress at ")
+        .unwrap()
+        .1
+        .split_once("nv_resume: ;")
+        .unwrap()
+        .0;
+    let start = body.split_once("/* 0x1b150 */").unwrap().1;
+    let (prefix, rest) = start.split_once("/* 0x1b19c */").unwrap();
+    assert!(prefix.contains("/* 0x1b153 */"));
+    assert!(!prefix.contains("goto nv_resume;"));
+    assert!(!prefix.contains("goto nv_step_"));
+    assert!(prefix.contains("for (;;) {"));
+    let (iteration, _) = rest.split_once("/* 0x1b1a1 */").unwrap();
+    assert!(iteration.contains("break;"));
+    assert!(iteration.contains("/* 0x1b166 */"));
+    assert!(iteration.contains("/* 0x1bd50 */"));
+    assert!(body.matches("goto nv_step_").count() < 500);
     assert!(
         output
             .code
