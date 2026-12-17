@@ -14,6 +14,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 /// Includes working sets and returned live-set/live-block memberships. Sparse
 /// sets are bounded before insertion or copying; no value-pair matrix is built.
 pub const MAX_LIVE_MEMBERS: usize = 1_000_000;
+pub(super) const MEMBERSHIP_LIMIT: SsaError = SsaError::Unavailable("liveness memberships");
 pub const MAX_WORK: usize = 8_000_000;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -89,7 +90,7 @@ impl Budget {
             .members
             .checked_add(amount)
             .filter(|&next| next <= MAX_LIVE_MEMBERS)
-            .ok_or(SsaError::Unavailable("liveness memberships"))?;
+            .ok_or(MEMBERSHIP_LIMIT)?;
         self.members = next;
         Ok(())
     }

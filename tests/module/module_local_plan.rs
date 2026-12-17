@@ -705,3 +705,38 @@ fn string_store_contract_rejects_stale_width_and_repeat_analysis() {
         );
     }
 }
+
+#[test]
+fn mirrored_renderer_can_recover_when_inspection_cannot_track_all_exit_inputs() {
+    // The opaque call reads every register for inspection. The renderer
+    // executes it against canonical state and needs a fresh RAX afterwards.
+    let (module, values, _) = fixture(
+        r#"
+.globl main
+.type main,@function
+main:
+    .rept 6500
+    mov %rdi,%rax
+    .endr
+    call *%rsi
+    mov %rax,%rdx
+    ret
+.size main,.-main
+"#,
+    );
+    let main = values
+        .functions
+        .iter()
+        .find(|f| f.function.name == "main")
+        .unwrap();
+    assert!(
+        main.result
+            .as_ref()
+            .unwrap_err()
+            .contains("liveness memberships")
+    );
+    let output = nirvana::module_readable::emit_c_with_locals(&module).unwrap();
+    assert_eq!(output.report.local_fallback_functions, 0);
+    assert!(output.report.call_reloads > 0);
+    assert!(output.report.local_variables > 0);
+}

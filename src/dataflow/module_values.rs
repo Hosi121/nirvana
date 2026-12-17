@@ -408,7 +408,20 @@ impl Projection<'_> {
         Ok(())
     }
 
-    fn instruction(&mut self, instruction: &Instruction) -> Result<(), String> {
+    fn observe_exit(
+        &mut self,
+        address: u64,
+        out: &mut Vec<Assignment>,
+        mirrored: bool,
+    ) -> Result<(), String> {
+        if mirrored {
+            return Ok(());
+        }
+        let all: Vec<_> = (0..self.guest_registers).map(Reg).collect();
+        self.observe(address, out, &all)
+    }
+
+    fn instruction(&mut self, instruction: &Instruction, mirrored: bool) -> Result<(), String> {
         let address = instruction.address();
         let mut assignments = Vec::new();
         let control = match instruction {
@@ -539,8 +552,7 @@ impl Projection<'_> {
                     condition.clone(),
                     PointRole::TransferCondition,
                 )?;
-                let all: Vec<_> = (0..self.guest_registers).map(Reg).collect();
-                self.observe(address, &mut assignments, &all)?;
+                self.observe_exit(address, &mut assignments, mirrored)?;
                 let continuation = address
                     .checked_add(u64::from(instruction.size()))
                     .ok_or("conditional continuation overflow")?;
@@ -595,7 +607,9 @@ impl Projection<'_> {
                     PointRole::Target,
                 )?;
                 if let Some(continuation) = link {
-                    self.observe(address, &mut assignments, &reads)?;
+                    if !mirrored {
+                        self.observe(address, &mut assignments, &reads)?;
+                    }
                     self.call_contracts.insert(address, contract);
                     // These are fresh opaque definitions. The placeholder RHS
                     // only allows SSA numbering; it supplies no constant fact.
@@ -620,15 +634,13 @@ impl Projection<'_> {
                 } else {
                     // Tail exits expose the entire guest register state, even
                     // when the target itself has a closed call contract.
-                    let all: Vec<_> = (0..self.guest_registers).map(Reg).collect();
-                    self.observe(address, &mut assignments, &all)?;
+                    self.observe_exit(address, &mut assignments, mirrored)?;
                     self.boundaries.push((address, BoundaryKind::Tail));
                     Control::Return(Expr::Const(0))
                 }
             }
             Instruction::InvalidOpcode { .. } => {
-                let all: Vec<_> = (0..self.guest_registers).map(Reg).collect();
-                self.observe(address, &mut assignments, &all)?;
+                self.observe_exit(address, &mut assignments, mirrored)?;
                 self.boundaries.push((address, BoundaryKind::InvalidOpcode));
                 Control::Return(Expr::Const(0))
             }
@@ -639,8 +651,7 @@ impl Projection<'_> {
                     Expr::load(Expr::Register(Reg(crate::binary::x86::RSP)), Width::U64),
                     PointRole::Target,
                 )?;
-                let all: Vec<_> = (0..self.guest_registers).map(Reg).collect();
-                self.observe(address, &mut assignments, &all)?;
+                self.observe_exit(address, &mut assignments, mirrored)?;
                 self.boundaries.push((address, BoundaryKind::Return));
                 Control::Return(Expr::Const(0))
             }
@@ -675,27 +686,39 @@ fn analyze_function(
     if source.len() > ssa::MAX_INSTRUCTIONS {
         return Err("module value instruction limit".into());
     }
-    let mut projection = Projection {
-        instructions: Vec::new(),
-        roles: BTreeMap::new(),
-        boundaries: Vec::new(),
-        assignments: 0,
-        nodes: 0,
-        guest_registers: program.register_count(),
-        summaries,
-        call_contracts: BTreeMap::new(),
+    // Only the resumable C renderer mirrors every write into the canonical
+    // registers. If full liveness overflows, retry once without inspection-only
+    // call/exit reads. Keep target expressions, real operands and all clobbers.
+    // Each attempt has the same limits and drops its graph before retrying.
+    let mut mirrored = false;
+    let (mut projection, event_program, graph, lifetimes) = loop {
+        let mut projection = Projection {
+            instructions: Vec::new(),
+            roles: BTreeMap::new(),
+            boundaries: Vec::new(),
+            assignments: 0,
+            nodes: 0,
+            guest_registers: program.register_count(),
+            summaries,
+            call_contracts: BTreeMap::new(),
+        };
+        for instruction in source {
+            projection.instruction(instruction, mirrored)?;
+        }
+        let event_program = Program::new(
+            function.address,
+            program.register_count() + 1,
+            std::mem::take(&mut projection.instructions),
+        )
+        .map_err(|e| e.to_string())?;
+        let graph = SsaFunction::build(&event_program)
+            .ok_or("module value SSA unavailable: control or resource limit")?;
+        match value_liveness::analyze(&event_program, &graph) {
+            Ok(live) => break (projection, event_program, graph, live),
+            Err(value_liveness::MEMBERSHIP_LIMIT) if !memory && !mirrored => mirrored = true,
+            Err(e) => return Err(e.to_string()),
+        }
     };
-    for instruction in source {
-        projection.instruction(instruction)?;
-    }
-    let event_program = Program::new(
-        function.address,
-        program.register_count() + 1,
-        projection.instructions,
-    )
-    .map_err(|e| e.to_string())?;
-    let graph = SsaFunction::build(&event_program)
-        .ok_or("module value SSA unavailable: control or resource limit")?;
     let (memory, memory_projection) = if memory {
         match memory_values(source, &event_program, &graph, &projection.roles, summaries) {
             Ok((analysis, evidence)) => (Some(Ok(analysis)), Some(evidence)),
@@ -704,28 +727,31 @@ fn analyze_function(
     } else {
         (None, None)
     };
-    let lifetimes = value_liveness::analyze(&event_program, &graph).map_err(|e| e.to_string())?;
-    let excluded_copies = projection
-        .roles
-        .iter()
-        .filter_map(|(site, role)| {
-            (!matches!(
-                role,
-                PointRole::Assignment { .. } | PointRole::VectorAssignment { .. }
-            ))
-            .then_some(*site)
-        })
-        .collect();
     // This remains analysis metadata: opaque module outputs have no executable
     // numeric interpretation. Only real source copies introduce affinities.
-    let locals = crate::dataflow::ssa_locals::analyze(&event_program, &graph, &excluded_copies)
-        .map_err(|e| e.to_string())
-        .and_then(|groups| {
-            let plan = crate::dataflow::ssa_storage::reuse(&event_program, &graph, &groups)
-                .unwrap_or(groups);
-            crate::dataflow::ssa_destroy::lower_with_plan(&event_program, &graph, plan)
-                .map(|f| f.into_recovery())
-        });
+    let locals = if mirrored {
+        crate::dataflow::ssa_locals::phi_groups(&event_program, &graph)
+    } else {
+        let excluded_copies = projection
+            .roles
+            .iter()
+            .filter_map(|(site, role)| {
+                (!matches!(
+                    role,
+                    PointRole::Assignment { .. } | PointRole::VectorAssignment { .. }
+                ))
+                .then_some(*site)
+            })
+            .collect();
+        crate::dataflow::ssa_locals::analyze(&event_program, &graph, &excluded_copies)
+    }
+    .map_err(|e| e.to_string())
+    .and_then(|groups| {
+        let plan =
+            crate::dataflow::ssa_storage::reuse(&event_program, &graph, &groups).unwrap_or(groups);
+        crate::dataflow::ssa_destroy::lower_with_plan(&event_program, &graph, plan)
+            .map(|f| f.into_recovery())
+    });
     let mut boundaries: BTreeMap<_, _> = projection
         .boundaries
         .into_iter()

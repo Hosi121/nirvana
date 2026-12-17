@@ -138,6 +138,49 @@ impl Groups {
         self.parent[b] = a;
         Ok(())
     }
+    fn plan(&mut self, budget: &mut Budget) -> Result<Plan, SsaError> {
+        budget.spend(self.parent.len() * 2)?;
+        let mut locals = vec![None; self.parent.len()];
+        let mut plan = Plan {
+            by_value: Vec::with_capacity(self.parent.len()),
+            local_count: 0,
+        };
+        for value in 0..self.parent.len() {
+            let root = self.root(value, budget)?;
+            let local = *locals[root].get_or_insert_with(|| {
+                let local = plan.local_count;
+                plan.local_count += 1;
+                local
+            });
+            plan.by_value.push(local);
+        }
+        Ok(plan)
+    }
+}
+
+/// A cheaper candidate for large, already validated module graphs. Each
+/// phi connects versions of a single register. With no cross-register copy
+/// affinities we can propose the entire web without constructing event sets.
+/// The independent checker still has to accept every simultaneous write.
+pub(super) fn phi_groups(source: &Program, graph: &SsaFunction) -> Result<Plan, SsaError> {
+    let mut budget = Budget::new();
+    let mut groups = Groups::new(graph.values.len(), &mut budget)?;
+    for (index, definition) in graph.values.iter().enumerate() {
+        if let Definition::Phi { inputs, .. } = definition {
+            budget.spend(inputs.len())?;
+            for input in inputs {
+                match graph.values.get(input.value.0) {
+                    Some(Definition::Initial { .. }) => (),
+                    Some(_) => groups.merge(index, input.value.0, &mut budget)?,
+                    None => return Err(SsaError::Malformed("phi input")),
+                }
+            }
+        }
+    }
+    let plan = groups.plan(&mut budget)?;
+    drop(groups);
+    validate(source, graph, &plan)?;
+    Ok(plan)
 }
 
 /// Produce deterministic dense locals, with IDs ordered by first ValueId.
@@ -220,21 +263,7 @@ pub fn analyze(
             }
         }
     }
-    budget.spend(graph.values.len() * 2)?;
-    let mut locals = vec![None; graph.values.len()];
-    let mut plan = Plan {
-        by_value: Vec::with_capacity(graph.values.len()),
-        local_count: 0,
-    };
-    for value in 0..graph.values.len() {
-        let root = groups.root(value, &mut budget)?;
-        let local = *locals[root].get_or_insert_with(|| {
-            let local = plan.local_count;
-            plan.local_count += 1;
-            local
-        });
-        plan.by_value.push(local);
-    }
+    let plan = groups.plan(&mut budget)?;
     // Release producer memberships before recomputing the checking evidence.
     drop(groups);
     drop(points);
