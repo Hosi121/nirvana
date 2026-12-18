@@ -78,7 +78,8 @@ impl fmt::Display for AllocationError {
 impl std::error::Error for AllocationError {}
 
 type Result<T> = std::result::Result<T, AllocationError>;
-type Facts = BTreeSet<usize>;
+mod facts;
+use facts::Facts;
 fn unavailable(resource: &'static str) -> AllocationError {
     AllocationError::Unavailable { resource }
 }
@@ -241,8 +242,8 @@ pub fn validate(program: &Program, mapping: &[(Reg, usize)]) -> Result<Allocatio
     }
     offsets.push(operations.len());
 
-    let top: Facts = (0..mapping.registers.len()).collect();
-    let mut incoming = vec![Facts::new(); cfg.blocks().len()];
+    let top = Facts::full(mapping.registers.len());
+    let mut incoming = vec![Facts::default(); cfg.blocks().len()];
     let mut outgoing = incoming.clone();
     for &id in &reachable {
         incoming[id.index()] = top.clone();
@@ -262,7 +263,7 @@ pub fn validate(program: &Program, mapping: &[(Reg, usize)]) -> Result<Allocatio
         work.spend(1)?;
         let block = cfg.block(id);
         let mut before = if id == cfg.entry() {
-            Facts::new()
+            Facts::empty(mapping.registers.len())
         } else {
             work.spend(top.len())?;
             top.clone()
@@ -271,7 +272,7 @@ pub fn validate(program: &Program, mapping: &[(Reg, usize)]) -> Result<Allocatio
         for pred in block.predecessors.iter().filter(|p| reachable.contains(p)) {
             predecessors += 1;
             work.spend(before.len() + outgoing[pred.index()].len())?;
-            before.retain(|reg| outgoing[pred.index()].contains(reg));
+            before.intersect(&outgoing[pred.index()]);
         }
         if id != cfg.entry() && predecessors == 0 {
             return Err(malformed(None, "reachable block without predecessor"));
@@ -308,7 +309,7 @@ pub fn validate(program: &Program, mapping: &[(Reg, usize)]) -> Result<Allocatio
         {
             for &reg in &operation.reads {
                 work.spend(1)?;
-                if !facts.contains(&reg) {
+                if !facts.contains(reg) {
                     return Err(AllocationError::ReadCorrespondence {
                         instruction: operation.instruction,
                         assignment: operation.assignment,
@@ -338,7 +339,7 @@ fn transfer(
         if !write.same_slot_copy {
             let peers = &mapping.groups[mapping.group_of[write.destination]];
             work.spend(peers.len())?;
-            for peer in peers {
+            for &peer in peers {
                 facts.remove(peer);
             }
         }

@@ -7,6 +7,7 @@
 use crate::control_flow::cfg::Target;
 use crate::model::ir::{Assignment, Control, Expr, IrInstruction, Place, Program, Reg};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::rc::Rc;
 
 const MAX_DEPTH: usize = 128;
 const MAX_EXPRESSION_NODES: usize = 200_000;
@@ -245,7 +246,10 @@ fn validate(program: &Program) -> Option<()> {
     Some(())
 }
 
-type State = Vec<BTreeSet<usize>>;
+// Most registers pass through a block unchanged. Share their definition
+// sets until a join actually adds an element. Budgets still charge each
+// logical copy and member, including the shared ones.
+type State = Vec<Rc<BTreeSet<usize>>>;
 struct Model {
     indices: BTreeMap<usize, usize>,
     definitions: Vec<usize>,
@@ -327,8 +331,11 @@ impl Model {
             }
         }
         let mut incoming = vec![None; program.cfg().blocks().len()];
-        incoming[program.cfg().entry().index()] =
-            Some((0..indices.len()).map(|id| BTreeSet::from([id])).collect());
+        incoming[program.cfg().entry().index()] = Some(
+            (0..indices.len())
+                .map(|id| Rc::new(BTreeSet::from([id])))
+                .collect(),
+        );
         let retained = indices.len();
         Some(Self {
             indices,
@@ -344,7 +351,7 @@ impl Model {
     fn start(&mut self, block: usize) -> Option<State> {
         let state = self.incoming[block].as_ref()?;
         self.work.spend(state.len())?;
-        let members: usize = state.iter().map(BTreeSet::len).sum();
+        let members: usize = state.iter().map(|set| set.len()).sum();
         if self.retained.checked_add(members)? > MAX_MEMBERS {
             return None;
         }
@@ -355,7 +362,7 @@ impl Model {
     fn write(&mut self, instruction: usize, assignment: usize, state: &mut State) -> Option<()> {
         self.work.spend(1)?;
         if let Some(&id) = self.ids.get(&(instruction, assignment)) {
-            state[self.indices[&self.definitions[id]]] = BTreeSet::from([id]);
+            state[self.indices[&self.definitions[id]]] = Rc::new(BTreeSet::from([id]));
         }
         Some(())
     }
@@ -376,7 +383,7 @@ impl Model {
                 }
             }
             self.work.spend(state.len())?;
-            let members: usize = state.iter().map(BTreeSet::len).sum();
+            let members: usize = state.iter().map(|set| set.len()).sum();
             for edge in &program.cfg().blocks()[block].successors {
                 let Target::Block(target) = edge.target else {
                     return None;
@@ -386,14 +393,17 @@ impl Model {
                     let mut changed = false;
                     for (before, after) in previous.iter_mut().zip(&state) {
                         self.work.spend(1)?;
-                        for &id in after {
-                            self.work.spend(1)?;
+                        self.work.spend(after.len())?;
+                        if Rc::ptr_eq(before, after) {
+                            continue;
+                        }
+                        for &id in after.iter() {
                             if !before.contains(&id) {
                                 if self.retained.checked_add(members)?.checked_add(1)? > MAX_MEMBERS
                                 {
                                     return None;
                                 }
-                                before.insert(id);
+                                Rc::make_mut(before).insert(id);
                                 self.retained += 1;
                                 changed = true;
                             }
@@ -452,7 +462,7 @@ fn read(
     visit(expr, work, |reg, work| {
         let reaching = &state[*indices.get(&reg.0)?];
         let first = *reaching.first()?;
-        for &id in reaching {
+        for &id in reaching.iter() {
             if definitions[id] != reg.0 {
                 return None;
             }
@@ -559,7 +569,7 @@ fn rename(
         Expr::Register(reg) => {
             let reaching = &state[*indices.get(&reg.0)?];
             let target = names[*reaching.first()?];
-            for &id in reaching {
+            for &id in reaching.iter() {
                 work.spend(1)?;
                 if names[id] != target {
                     return None;
