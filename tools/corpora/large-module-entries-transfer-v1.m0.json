@@ -1,0 +1,3335 @@
+{
+  "schema": "nirvana-module-recovery-comparison-v1",
+  "contract": {
+    "manifest_sha256": "1e1d301bccd03105f876083bde780ec3eb357f8b9e7da3b2df3dd5533d64daee",
+    "collector_sha256": "8a4ddf5b8e13a1f4b2f00f6dc5f5807a21d8b617621fb8fe6249943afcf647b4",
+    "compiler": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+    "limits": {
+      "stage_seconds": 30,
+      "address_space_bytes": 1073741824,
+      "output_file_bytes": 16777216
+    }
+  },
+  "before": {
+    "nirvana_version": "nirvana 0.1.0 git=cefd5fe6d297d2536db14b7b93ed8bb28a47f722 source_dirty=false",
+    "nirvana_sha256": "833b78956e0b6e42d1f8e8667c4880b36eadb3e34a7f8e63a0aa950b27ab1749"
+  },
+  "after": {
+    "nirvana_version": "nirvana 0.1.0 git=11f8ee6e14aeca657c804de56d7a8128105f9a23 source_dirty=false",
+    "nirvana_sha256": "47c27fa4c59250a534b2649fb055105552554b1da839dee09176139d55b810e8"
+  },
+  "summary": {
+    "total": 12,
+    "module-ir": {
+      "generate": {
+        "before": 9,
+        "after": 9,
+        "both": 9
+      }
+    },
+    "module-locals-c": {
+      "generate": {
+        "before": 8,
+        "after": 8,
+        "both": 8
+      },
+      "measured": {
+        "before": 8,
+        "after": 8,
+        "both": 8
+      },
+      "O0": {
+        "before": 8,
+        "after": 8,
+        "both": 8
+      },
+      "O2": {
+        "before": 6,
+        "after": 6,
+        "both": 6
+      },
+      "compiled_pair": {
+        "before": 6,
+        "after": 6,
+        "both": 6
+      }
+    },
+    "module-result-c": {
+      "generate": {
+        "before": 8,
+        "after": 8,
+        "both": 8
+      },
+      "measured": {
+        "before": 8,
+        "after": 8,
+        "both": 8
+      },
+      "O0": {
+        "before": 8,
+        "after": 8,
+        "both": 8
+      },
+      "O2": {
+        "before": 8,
+        "after": 8,
+        "both": 8
+      },
+      "compiled_pair": {
+        "before": 8,
+        "after": 8,
+        "both": 8
+      }
+    }
+  },
+  "projects": {
+    "libyaml": {
+      "total": 6,
+      "module-ir": {
+        "generate": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        }
+      },
+      "module-locals-c": {
+        "generate": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        },
+        "measured": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        },
+        "O0": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        },
+        "O2": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        },
+        "compiled_pair": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        }
+      },
+      "module-result-c": {
+        "generate": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        },
+        "measured": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        },
+        "O0": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        },
+        "O2": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        },
+        "compiled_pair": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        }
+      }
+    },
+    "zlib": {
+      "total": 6,
+      "module-ir": {
+        "generate": {
+          "before": 6,
+          "after": 6,
+          "both": 6
+        }
+      },
+      "module-locals-c": {
+        "generate": {
+          "before": 5,
+          "after": 5,
+          "both": 5
+        },
+        "measured": {
+          "before": 5,
+          "after": 5,
+          "both": 5
+        },
+        "O0": {
+          "before": 5,
+          "after": 5,
+          "both": 5
+        },
+        "O2": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        },
+        "compiled_pair": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        }
+      },
+      "module-result-c": {
+        "generate": {
+          "before": 5,
+          "after": 5,
+          "both": 5
+        },
+        "measured": {
+          "before": 5,
+          "after": 5,
+          "both": 5
+        },
+        "O0": {
+          "before": 5,
+          "after": 5,
+          "both": 5
+        },
+        "O2": {
+          "before": 5,
+          "after": 5,
+          "both": 5
+        },
+        "compiled_pair": {
+          "before": 5,
+          "after": 5,
+          "both": 5
+        }
+      }
+    }
+  },
+  "strata": {
+    "small": {
+      "total": 3,
+      "module-ir": {
+        "generate": {
+          "before": 2,
+          "after": 2,
+          "both": 2
+        }
+      },
+      "module-locals-c": {
+        "generate": {
+          "before": 1,
+          "after": 1,
+          "both": 1
+        },
+        "measured": {
+          "before": 1,
+          "after": 1,
+          "both": 1
+        },
+        "O0": {
+          "before": 1,
+          "after": 1,
+          "both": 1
+        },
+        "O2": {
+          "before": 1,
+          "after": 1,
+          "both": 1
+        },
+        "compiled_pair": {
+          "before": 1,
+          "after": 1,
+          "both": 1
+        }
+      },
+      "module-result-c": {
+        "generate": {
+          "before": 2,
+          "after": 2,
+          "both": 2
+        },
+        "measured": {
+          "before": 2,
+          "after": 2,
+          "both": 2
+        },
+        "O0": {
+          "before": 2,
+          "after": 2,
+          "both": 2
+        },
+        "O2": {
+          "before": 2,
+          "after": 2,
+          "both": 2
+        },
+        "compiled_pair": {
+          "before": 2,
+          "after": 2,
+          "both": 2
+        }
+      }
+    },
+    "medium": {
+      "total": 6,
+      "module-ir": {
+        "generate": {
+          "before": 4,
+          "after": 4,
+          "both": 4
+        }
+      },
+      "module-locals-c": {
+        "generate": {
+          "before": 4,
+          "after": 4,
+          "both": 4
+        },
+        "measured": {
+          "before": 4,
+          "after": 4,
+          "both": 4
+        },
+        "O0": {
+          "before": 4,
+          "after": 4,
+          "both": 4
+        },
+        "O2": {
+          "before": 4,
+          "after": 4,
+          "both": 4
+        },
+        "compiled_pair": {
+          "before": 4,
+          "after": 4,
+          "both": 4
+        }
+      },
+      "module-result-c": {
+        "generate": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        },
+        "measured": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        },
+        "O0": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        },
+        "O2": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        },
+        "compiled_pair": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        }
+      }
+    },
+    "large": {
+      "total": 3,
+      "module-ir": {
+        "generate": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        }
+      },
+      "module-locals-c": {
+        "generate": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        },
+        "measured": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        },
+        "O0": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        },
+        "O2": {
+          "before": 1,
+          "after": 1,
+          "both": 1
+        },
+        "compiled_pair": {
+          "before": 1,
+          "after": 1,
+          "both": 1
+        }
+      },
+      "module-result-c": {
+        "generate": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        },
+        "measured": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        },
+        "O0": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        },
+        "O2": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        },
+        "compiled_pair": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "project": "zlib",
+      "symbol": "uncompress2",
+      "symbol_bytes": 483,
+      "binary_sha256": "ef23d13c0c56b36051098fe160dfcb3162afcde9c93798d616a2a73da45e0a1b",
+      "stratum": "small",
+      "equal": {
+        "module-ir": {
+          "sha256": true
+        },
+        "module-result-c": {
+          "parameters": true,
+          "boundaries": true
+        }
+      },
+      "before": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 1.2314,
+          "sha256": "0b2e35e4ee7f47a5d93d53f7a6e37df53277cec9aec97e0ab6775470a14599cb",
+          "output_bytes": 12567784
+        },
+        "module-locals-c": {
+          "status": "timeout",
+          "seconds": 30.112066,
+          "reason": "timeout",
+          "O0": {
+            "status": "not_attempted"
+          },
+          "O2": {
+            "status": "not_attempted"
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 0.614807,
+          "sha256": "35355cea5f1d24ea58b53a1edcead604e1055aa575f0941af60a1ebb690dacaf",
+          "output_bytes": 5042,
+          "entry": {
+            "lines": 24,
+            "bytes": 909,
+            "max_line": 253,
+            "goto": 1,
+            "switches": 0,
+            "cases": 0,
+            "continues": 0,
+            "anonymous": 11,
+            "bare_declarations": 1,
+            "reads": 3,
+            "writes": 11,
+            "forever": 0,
+            "conditional": 0,
+            "expanded_conditional": 0,
+            "parameters": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              12,
+              13,
+              14,
+              15
+            ],
+            "boundaries": [
+              [
+                "module effect",
+                "0x20173"
+              ],
+              [
+                "module effect",
+                "0x20197"
+              ],
+              [
+                "CALL",
+                "0x2019c"
+              ],
+              [
+                "CALL",
+                "0x20203"
+              ],
+              [
+                "CALL",
+                "0x2023e"
+              ],
+              [
+                "RET",
+                "0x20293"
+              ],
+              [
+                "CALL",
+                "0x202c1"
+              ],
+              [
+                "CALL",
+                "0x202f7"
+              ],
+              [
+                "CALL",
+                "0x202fe"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.31173
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 0.27433
+          }
+        }
+      },
+      "after": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 1.19695,
+          "sha256": "0b2e35e4ee7f47a5d93d53f7a6e37df53277cec9aec97e0ab6775470a14599cb",
+          "output_bytes": 12567784
+        },
+        "module-locals-c": {
+          "status": "timeout",
+          "seconds": 30.090317,
+          "reason": "timeout",
+          "O0": {
+            "status": "not_attempted"
+          },
+          "O2": {
+            "status": "not_attempted"
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 0.490375,
+          "sha256": "35355cea5f1d24ea58b53a1edcead604e1055aa575f0941af60a1ebb690dacaf",
+          "output_bytes": 5042,
+          "entry": {
+            "lines": 24,
+            "bytes": 909,
+            "max_line": 253,
+            "goto": 1,
+            "switches": 0,
+            "cases": 0,
+            "continues": 0,
+            "anonymous": 11,
+            "bare_declarations": 1,
+            "reads": 3,
+            "writes": 11,
+            "forever": 0,
+            "conditional": 0,
+            "expanded_conditional": 0,
+            "parameters": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              12,
+              13,
+              14,
+              15
+            ],
+            "boundaries": [
+              [
+                "module effect",
+                "0x20173"
+              ],
+              [
+                "module effect",
+                "0x20197"
+              ],
+              [
+                "CALL",
+                "0x2019c"
+              ],
+              [
+                "CALL",
+                "0x20203"
+              ],
+              [
+                "CALL",
+                "0x2023e"
+              ],
+              [
+                "RET",
+                "0x20293"
+              ],
+              [
+                "CALL",
+                "0x202c1"
+              ],
+              [
+                "CALL",
+                "0x202f7"
+              ],
+              [
+                "CALL",
+                "0x202fe"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.230802
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 0.241331
+          }
+        }
+      }
+    },
+    {
+      "project": "zlib",
+      "symbol": "adler32_z",
+      "symbol_bytes": 1137,
+      "binary_sha256": "ef23d13c0c56b36051098fe160dfcb3162afcde9c93798d616a2a73da45e0a1b",
+      "stratum": "medium",
+      "equal": {
+        "module-ir": {
+          "sha256": true
+        },
+        "module-locals-c": {
+          "pc": true,
+          "resume_cases": true,
+          "resume_pcs_sha256": true,
+          "module_resume_sha256": true
+        },
+        "module-result-c": {
+          "parameters": true,
+          "boundaries": true
+        }
+      },
+      "before": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 0.264455,
+          "sha256": "ecf85325387def627ff872dae7f0d4851d4ea701a3e0c5c4d83f7a8ff744232f",
+          "output_bytes": 1345603
+        },
+        "module-locals-c": {
+          "status": "passed",
+          "seconds": 1.313522,
+          "sha256": "ee97582e6b8ee944cedecae49a9e5b5386783b39684feeb1dc69f83796468c99",
+          "output_bytes": 790635,
+          "entry": {
+            "pc": "0x12940",
+            "lines": 7420,
+            "steps": 412,
+            "resume_cases": 297,
+            "resume_pcs_sha256": "77a767c4362dbabf7ab7b331c87237cf2b93950c90114eceea637d362bafc15d",
+            "duplicate_steps": 115,
+            "register_only_steps": 0,
+            "body_reloads": 264,
+            "body_step_gotos": 115,
+            "body_resume_gotos": 1,
+            "body_budget_returns": 412,
+            "direct_comparisons": 0,
+            "locals_fallback": null,
+            "goto_fallback": null,
+            "partial_loop_heads": 0,
+            "partial_ifs": 0,
+            "placed_cases": 0,
+            "module_functions": 1,
+            "module_resume_cases": 297,
+            "module_resume_sha256": "2211ab22b8501cd77dfe6a8d37db604bec4cca76f8e8c62ab88fe93ba18b1b94"
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 2.387928
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 6.176284
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 1.193782,
+          "sha256": "95d4b062aafafdb0752328f17c453a8db47ed2cb8cec89b75e519300a6c9f704",
+          "output_bytes": 12817,
+          "entry": {
+            "lines": 237,
+            "bytes": 8589,
+            "max_line": 434,
+            "goto": 9,
+            "switches": 0,
+            "cases": 0,
+            "continues": 0,
+            "anonymous": 423,
+            "bare_declarations": 28,
+            "reads": 81,
+            "writes": 24,
+            "forever": 5,
+            "conditional": 0,
+            "expanded_conditional": 0,
+            "parameters": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              12,
+              13,
+              14,
+              15
+            ],
+            "boundaries": [
+              [
+                "RET",
+                "0x12b36"
+              ],
+              [
+                "RET",
+                "0x12bb6"
+              ],
+              [
+                "RET",
+                "0x12bf9"
+              ],
+              [
+                "RET",
+                "0x12db0"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.270415
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 0.532566
+          }
+        }
+      },
+      "after": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 0.358962,
+          "sha256": "ecf85325387def627ff872dae7f0d4851d4ea701a3e0c5c4d83f7a8ff744232f",
+          "output_bytes": 1345603
+        },
+        "module-locals-c": {
+          "status": "passed",
+          "seconds": 1.378923,
+          "sha256": "978dc6dd9f07981e5459bc6e368d9b72c0e9b2cf47c410e910b8102131707fb1",
+          "output_bytes": 788079,
+          "entry": {
+            "pc": "0x12940",
+            "lines": 7420,
+            "steps": 412,
+            "resume_cases": 297,
+            "resume_pcs_sha256": "77a767c4362dbabf7ab7b331c87237cf2b93950c90114eceea637d362bafc15d",
+            "duplicate_steps": 115,
+            "register_only_steps": 0,
+            "body_reloads": 264,
+            "body_step_gotos": 115,
+            "body_resume_gotos": 1,
+            "body_budget_returns": 412,
+            "direct_comparisons": 0,
+            "locals_fallback": null,
+            "goto_fallback": null,
+            "partial_loop_heads": 0,
+            "partial_ifs": 0,
+            "placed_cases": 0,
+            "module_functions": 1,
+            "module_resume_cases": 297,
+            "module_resume_sha256": "2211ab22b8501cd77dfe6a8d37db604bec4cca76f8e8c62ab88fe93ba18b1b94"
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 1.586413
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 5.584892
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 1.184813,
+          "sha256": "95d4b062aafafdb0752328f17c453a8db47ed2cb8cec89b75e519300a6c9f704",
+          "output_bytes": 12817,
+          "entry": {
+            "lines": 237,
+            "bytes": 8589,
+            "max_line": 434,
+            "goto": 9,
+            "switches": 0,
+            "cases": 0,
+            "continues": 0,
+            "anonymous": 423,
+            "bare_declarations": 28,
+            "reads": 81,
+            "writes": 24,
+            "forever": 5,
+            "conditional": 0,
+            "expanded_conditional": 0,
+            "parameters": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              12,
+              13,
+              14,
+              15
+            ],
+            "boundaries": [
+              [
+                "RET",
+                "0x12b36"
+              ],
+              [
+                "RET",
+                "0x12bb6"
+              ],
+              [
+                "RET",
+                "0x12bf9"
+              ],
+              [
+                "RET",
+                "0x12db0"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.301632
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 0.8514
+          }
+        }
+      }
+    },
+    {
+      "project": "zlib",
+      "symbol": "inflate_table",
+      "symbol_bytes": 1403,
+      "binary_sha256": "ef23d13c0c56b36051098fe160dfcb3162afcde9c93798d616a2a73da45e0a1b",
+      "stratum": "medium",
+      "equal": {
+        "module-ir": {
+          "sha256": true
+        },
+        "module-locals-c": {
+          "pc": true,
+          "resume_cases": true,
+          "resume_pcs_sha256": true,
+          "module_resume_sha256": true
+        },
+        "module-result-c": {
+          "parameters": true,
+          "boundaries": true
+        }
+      },
+      "before": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 0.193417,
+          "sha256": "8754a46d52bc4c8b9b037514a40393fa26dbacef75699bd37471b40e6912dff3",
+          "output_bytes": 1083061
+        },
+        "module-locals-c": {
+          "status": "passed",
+          "seconds": 0.529605,
+          "sha256": "68df3f870ddac9ec121814de1f8d913ee28fb400f0f5d68e09a81c0d4d772f21",
+          "output_bytes": 538086,
+          "entry": {
+            "pc": "0x1dcf0",
+            "lines": 1243,
+            "steps": 344,
+            "resume_cases": 344,
+            "resume_pcs_sha256": "54575d1ba164d458f2b2d2dd99f09cc764edfac005ce2581c67f7e92d4766ea7",
+            "duplicate_steps": 0,
+            "register_only_steps": 0,
+            "body_reloads": 0,
+            "body_step_gotos": 30,
+            "body_resume_gotos": 1,
+            "body_budget_returns": 344,
+            "direct_comparisons": 29,
+            "locals_fallback": "cannot analyze: bb73 has unresolved jump edge to Outside(123499)",
+            "goto_fallback": "structured steps exceed the total copy budget of 688",
+            "partial_loop_heads": 9,
+            "partial_ifs": 13,
+            "placed_cases": 0,
+            "module_functions": 1,
+            "module_resume_cases": 344,
+            "module_resume_sha256": "6a5bf9f8e6bbc8e8a3896daba1500cbdce4ae2d0dc95114240f8401e86d6de1c"
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 6.884255
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 1.912568
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 0.441909,
+          "sha256": "2ee3e8eac357ddc0b87b37cafc0bc0983996f4c2b6030faf46550973ddb664b5",
+          "output_bytes": 3902,
+          "entry": {
+            "lines": 5,
+            "bytes": 261,
+            "max_line": 117,
+            "goto": 0,
+            "switches": 0,
+            "cases": 0,
+            "continues": 0,
+            "anonymous": 0,
+            "bare_declarations": 0,
+            "reads": 0,
+            "writes": 1,
+            "forever": 0,
+            "conditional": 0,
+            "expanded_conditional": 0,
+            "parameters": [
+              4,
+              15
+            ],
+            "boundaries": [
+              [
+                "module effect",
+                "0x1dcf6"
+              ],
+              [
+                "module effect",
+                "0x1dd2e"
+              ],
+              [
+                "module effect",
+                "0x1dd33"
+              ],
+              [
+                "RET",
+                "0x1ddd8"
+              ],
+              [
+                "CALL",
+                "0x1e266"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.203307
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 0.270608
+          }
+        }
+      },
+      "after": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 0.21913,
+          "sha256": "8754a46d52bc4c8b9b037514a40393fa26dbacef75699bd37471b40e6912dff3",
+          "output_bytes": 1083061
+        },
+        "module-locals-c": {
+          "status": "passed",
+          "seconds": 0.555316,
+          "sha256": "a76e4e7aeec97d0aa7bd8e1cc1d8309557d0343cc91c671853c379569bcc2206",
+          "output_bytes": 535516,
+          "entry": {
+            "pc": "0x1dcf0",
+            "lines": 1243,
+            "steps": 344,
+            "resume_cases": 344,
+            "resume_pcs_sha256": "54575d1ba164d458f2b2d2dd99f09cc764edfac005ce2581c67f7e92d4766ea7",
+            "duplicate_steps": 0,
+            "register_only_steps": 0,
+            "body_reloads": 0,
+            "body_step_gotos": 30,
+            "body_resume_gotos": 1,
+            "body_budget_returns": 344,
+            "direct_comparisons": 29,
+            "locals_fallback": "cannot analyze: bb73 has unresolved jump edge to Outside(123499)",
+            "goto_fallback": "structured steps exceed the total copy budget of 688",
+            "partial_loop_heads": 9,
+            "partial_ifs": 13,
+            "placed_cases": 0,
+            "module_functions": 1,
+            "module_resume_cases": 344,
+            "module_resume_sha256": "6a5bf9f8e6bbc8e8a3896daba1500cbdce4ae2d0dc95114240f8401e86d6de1c"
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.856317
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 4.15291
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 0.65768,
+          "sha256": "2ee3e8eac357ddc0b87b37cafc0bc0983996f4c2b6030faf46550973ddb664b5",
+          "output_bytes": 3902,
+          "entry": {
+            "lines": 5,
+            "bytes": 261,
+            "max_line": 117,
+            "goto": 0,
+            "switches": 0,
+            "cases": 0,
+            "continues": 0,
+            "anonymous": 0,
+            "bare_declarations": 0,
+            "reads": 0,
+            "writes": 1,
+            "forever": 0,
+            "conditional": 0,
+            "expanded_conditional": 0,
+            "parameters": [
+              4,
+              15
+            ],
+            "boundaries": [
+              [
+                "module effect",
+                "0x1dcf6"
+              ],
+              [
+                "module effect",
+                "0x1dd2e"
+              ],
+              [
+                "module effect",
+                "0x1dd33"
+              ],
+              [
+                "RET",
+                "0x1ddd8"
+              ],
+              [
+                "CALL",
+                "0x1e266"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.143407
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 0.240207
+          }
+        }
+      }
+    },
+    {
+      "project": "zlib",
+      "symbol": "inflate_fast",
+      "symbol_bytes": 1456,
+      "binary_sha256": "ef23d13c0c56b36051098fe160dfcb3162afcde9c93798d616a2a73da45e0a1b",
+      "stratum": "medium",
+      "equal": {
+        "module-ir": {
+          "sha256": true
+        },
+        "module-locals-c": {
+          "pc": true,
+          "resume_cases": true,
+          "resume_pcs_sha256": true,
+          "module_resume_sha256": true
+        }
+      },
+      "before": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 0.302469,
+          "sha256": "cd74c6787a03ade877af1fb48e1d7eec1f97771ce45e8e828eb04c70a487f9cd",
+          "output_bytes": 1618553
+        },
+        "module-locals-c": {
+          "status": "passed",
+          "seconds": 23.179676,
+          "sha256": "a65039d1d30d4804e76be98fe2e38ef0ff71b4e39714c248e8b1483ef55328cb",
+          "output_bytes": 659218,
+          "entry": {
+            "pc": "0x1aaa0",
+            "lines": 7236,
+            "steps": 402,
+            "resume_cases": 402,
+            "resume_pcs_sha256": "6e908fc67dbb2c076f262c0e4ef5f36199a341729ae7684680180de259574ff4",
+            "duplicate_steps": 0,
+            "register_only_steps": 0,
+            "body_reloads": 12,
+            "body_step_gotos": 29,
+            "body_resume_gotos": 1,
+            "body_budget_returns": 402,
+            "direct_comparisons": 28,
+            "locals_fallback": null,
+            "goto_fallback": "irreducible control flow",
+            "partial_loop_heads": 7,
+            "partial_ifs": 13,
+            "placed_cases": 0,
+            "module_functions": 1,
+            "module_resume_cases": 402,
+            "module_resume_sha256": "6881b1346cf51461b14c0daa1b1aea597db686a1e8f9a8a80a673c78cf8892d8"
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.95197
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 5.118985
+          }
+        },
+        "module-result-c": {
+          "status": "timeout",
+          "seconds": 30.077391,
+          "reason": "timeout",
+          "O0": {
+            "status": "not_attempted"
+          },
+          "O2": {
+            "status": "not_attempted"
+          }
+        }
+      },
+      "after": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 0.306956,
+          "sha256": "cd74c6787a03ade877af1fb48e1d7eec1f97771ce45e8e828eb04c70a487f9cd",
+          "output_bytes": 1618553
+        },
+        "module-locals-c": {
+          "status": "passed",
+          "seconds": 24.956457,
+          "sha256": "273b8d15267bb39299ba8e46b897f1ff349d9ecf44ea89326e9175dd05c02f30",
+          "output_bytes": 656162,
+          "entry": {
+            "pc": "0x1aaa0",
+            "lines": 7236,
+            "steps": 402,
+            "resume_cases": 402,
+            "resume_pcs_sha256": "6e908fc67dbb2c076f262c0e4ef5f36199a341729ae7684680180de259574ff4",
+            "duplicate_steps": 0,
+            "register_only_steps": 0,
+            "body_reloads": 12,
+            "body_step_gotos": 29,
+            "body_resume_gotos": 1,
+            "body_budget_returns": 402,
+            "direct_comparisons": 28,
+            "locals_fallback": null,
+            "goto_fallback": "irreducible control flow",
+            "partial_loop_heads": 7,
+            "partial_ifs": 13,
+            "placed_cases": 0,
+            "module_functions": 1,
+            "module_resume_cases": 402,
+            "module_resume_sha256": "6881b1346cf51461b14c0daa1b1aea597db686a1e8f9a8a80a673c78cf8892d8"
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.897787
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 3.806582
+          }
+        },
+        "module-result-c": {
+          "status": "timeout",
+          "seconds": 30.123941,
+          "reason": "timeout",
+          "O0": {
+            "status": "not_attempted"
+          },
+          "O2": {
+            "status": "not_attempted"
+          }
+        }
+      }
+    },
+    {
+      "project": "zlib",
+      "symbol": "deflate",
+      "symbol_bytes": 4578,
+      "binary_sha256": "ef23d13c0c56b36051098fe160dfcb3162afcde9c93798d616a2a73da45e0a1b",
+      "stratum": "large",
+      "equal": {
+        "module-ir": {
+          "sha256": true
+        },
+        "module-locals-c": {
+          "pc": true,
+          "resume_cases": true,
+          "resume_pcs_sha256": true,
+          "module_resume_sha256": true
+        },
+        "module-result-c": {
+          "parameters": true,
+          "boundaries": true
+        }
+      },
+      "before": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 0.808307,
+          "sha256": "f7c3ba14ea58879d6037eac39986f55fb3e404dffe4851ee17012d297e57dbb0",
+          "output_bytes": 12631104
+        },
+        "module-locals-c": {
+          "status": "passed",
+          "seconds": 7.275355,
+          "sha256": "73b2e4cab85898922a2acfac61cfb2ebd79f9fda31a06f49ca57f3f82fe13162",
+          "output_bytes": 2511717,
+          "entry": {
+            "pc": "0x15760",
+            "lines": 4024,
+            "steps": 1051,
+            "resume_cases": 1051,
+            "resume_pcs_sha256": "90869813d706a9460f515a231df8cf79a55cc2be17835d60771e984239bc0074",
+            "duplicate_steps": 0,
+            "register_only_steps": 0,
+            "body_reloads": 0,
+            "body_step_gotos": 117,
+            "body_resume_gotos": 1,
+            "body_budget_returns": 1051,
+            "direct_comparisons": 90,
+            "locals_fallback": "module value storage limit",
+            "goto_fallback": "bb26 exceeds the static copy limit of 32",
+            "partial_loop_heads": 5,
+            "partial_ifs": 41,
+            "placed_cases": 0,
+            "module_functions": 21,
+            "module_resume_cases": 4045,
+            "module_resume_sha256": "bee68d01f91d9fc288ec8e36b3a0908e5f115ac4958770e5d0086fcab10a15ba"
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 22.433387
+          },
+          "O2": {
+            "status": "timeout",
+            "seconds": 30.163404,
+            "reason": "timeout"
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 1.012868,
+          "sha256": "383fee5c8f27c7064a47ca32bb911b6535574f88dac4f6c3603f4c383f1bc73b",
+          "output_bytes": 5765,
+          "entry": {
+            "lines": 11,
+            "bytes": 531,
+            "max_line": 207,
+            "goto": 0,
+            "switches": 0,
+            "cases": 0,
+            "continues": 0,
+            "anonymous": 0,
+            "bare_declarations": 0,
+            "reads": 0,
+            "writes": 7,
+            "forever": 0,
+            "conditional": 0,
+            "expanded_conditional": 0,
+            "parameters": [
+              3,
+              4,
+              5,
+              7,
+              12,
+              13,
+              14,
+              15
+            ],
+            "boundaries": [
+              [
+                "CALL",
+                "0x15776"
+              ],
+              [
+                "CALL",
+                "0x15868"
+              ],
+              [
+                "CALL",
+                "0x158a2"
+              ],
+              [
+                "RET",
+                "0x158ca"
+              ],
+              [
+                "CALL",
+                "0x15a45"
+              ],
+              [
+                "CALL",
+                "0x15af5"
+              ],
+              [
+                "CALL",
+                "0x15b0d"
+              ],
+              [
+                "CALL",
+                "0x15b30"
+              ],
+              [
+                "CALL",
+                "0x15d30"
+              ],
+              [
+                "CALL",
+                "0x15d88"
+              ],
+              [
+                "CALL",
+                "0x15db7"
+              ],
+              [
+                "CALL",
+                "0x15e86"
+              ],
+              [
+                "CALL",
+                "0x15ed7"
+              ],
+              [
+                "CALL",
+                "0x15f14"
+              ],
+              [
+                "CALL",
+                "0x15f2b"
+              ],
+              [
+                "CALL",
+                "0x16008"
+              ],
+              [
+                "CALL",
+                "0x16067"
+              ],
+              [
+                "CALL",
+                "0x1607e"
+              ],
+              [
+                "CALL",
+                "0x16160"
+              ],
+              [
+                "CALL",
+                "0x161f1"
+              ],
+              [
+                "CALL",
+                "0x16299"
+              ],
+              [
+                "CALL",
+                "0x162d5"
+              ],
+              [
+                "CALL",
+                "0x162f6"
+              ],
+              [
+                "CALL",
+                "0x16316"
+              ],
+              [
+                "CALL",
+                "0x16358"
+              ],
+              [
+                "CALL",
+                "0x16386"
+              ],
+              [
+                "CALL",
+                "0x163cc"
+              ],
+              [
+                "CALL",
+                "0x163e1"
+              ],
+              [
+                "CALL",
+                "0x164ea"
+              ],
+              [
+                "CALL",
+                "0x16549"
+              ],
+              [
+                "CALL",
+                "0x1655e"
+              ],
+              [
+                "CALL",
+                "0x16598"
+              ],
+              [
+                "CALL",
+                "0x165bf"
+              ],
+              [
+                "CALL",
+                "0x16780"
+              ],
+              [
+                "CALL",
+                "0x16797"
+              ],
+              [
+                "CALL",
+                "0x16830"
+              ],
+              [
+                "CALL",
+                "0x16871"
+              ],
+              [
+                "CALL",
+                "0x16888"
+              ],
+              [
+                "CALL",
+                "0x168ae"
+              ],
+              [
+                "CALL",
+                "0x168d2"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.117464
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 0.162305
+          }
+        }
+      },
+      "after": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 0.881852,
+          "sha256": "f7c3ba14ea58879d6037eac39986f55fb3e404dffe4851ee17012d297e57dbb0",
+          "output_bytes": 12631104
+        },
+        "module-locals-c": {
+          "status": "passed",
+          "seconds": 9.973024,
+          "sha256": "05d9cab6fbc7ababd16067a08f533873486dcb65ef8b32c815df1a2cf9e05377",
+          "output_bytes": 2510330,
+          "entry": {
+            "pc": "0x15760",
+            "lines": 4024,
+            "steps": 1051,
+            "resume_cases": 1051,
+            "resume_pcs_sha256": "90869813d706a9460f515a231df8cf79a55cc2be17835d60771e984239bc0074",
+            "duplicate_steps": 0,
+            "register_only_steps": 0,
+            "body_reloads": 0,
+            "body_step_gotos": 117,
+            "body_resume_gotos": 1,
+            "body_budget_returns": 1051,
+            "direct_comparisons": 90,
+            "locals_fallback": "module value storage limit",
+            "goto_fallback": "bb26 exceeds the static copy limit of 32",
+            "partial_loop_heads": 5,
+            "partial_ifs": 41,
+            "placed_cases": 0,
+            "module_functions": 21,
+            "module_resume_cases": 4045,
+            "module_resume_sha256": "bee68d01f91d9fc288ec8e36b3a0908e5f115ac4958770e5d0086fcab10a15ba"
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 20.391956
+          },
+          "O2": {
+            "status": "timeout",
+            "seconds": 30.176521,
+            "reason": "timeout"
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 1.357763,
+          "sha256": "383fee5c8f27c7064a47ca32bb911b6535574f88dac4f6c3603f4c383f1bc73b",
+          "output_bytes": 5765,
+          "entry": {
+            "lines": 11,
+            "bytes": 531,
+            "max_line": 207,
+            "goto": 0,
+            "switches": 0,
+            "cases": 0,
+            "continues": 0,
+            "anonymous": 0,
+            "bare_declarations": 0,
+            "reads": 0,
+            "writes": 7,
+            "forever": 0,
+            "conditional": 0,
+            "expanded_conditional": 0,
+            "parameters": [
+              3,
+              4,
+              5,
+              7,
+              12,
+              13,
+              14,
+              15
+            ],
+            "boundaries": [
+              [
+                "CALL",
+                "0x15776"
+              ],
+              [
+                "CALL",
+                "0x15868"
+              ],
+              [
+                "CALL",
+                "0x158a2"
+              ],
+              [
+                "RET",
+                "0x158ca"
+              ],
+              [
+                "CALL",
+                "0x15a45"
+              ],
+              [
+                "CALL",
+                "0x15af5"
+              ],
+              [
+                "CALL",
+                "0x15b0d"
+              ],
+              [
+                "CALL",
+                "0x15b30"
+              ],
+              [
+                "CALL",
+                "0x15d30"
+              ],
+              [
+                "CALL",
+                "0x15d88"
+              ],
+              [
+                "CALL",
+                "0x15db7"
+              ],
+              [
+                "CALL",
+                "0x15e86"
+              ],
+              [
+                "CALL",
+                "0x15ed7"
+              ],
+              [
+                "CALL",
+                "0x15f14"
+              ],
+              [
+                "CALL",
+                "0x15f2b"
+              ],
+              [
+                "CALL",
+                "0x16008"
+              ],
+              [
+                "CALL",
+                "0x16067"
+              ],
+              [
+                "CALL",
+                "0x1607e"
+              ],
+              [
+                "CALL",
+                "0x16160"
+              ],
+              [
+                "CALL",
+                "0x161f1"
+              ],
+              [
+                "CALL",
+                "0x16299"
+              ],
+              [
+                "CALL",
+                "0x162d5"
+              ],
+              [
+                "CALL",
+                "0x162f6"
+              ],
+              [
+                "CALL",
+                "0x16316"
+              ],
+              [
+                "CALL",
+                "0x16358"
+              ],
+              [
+                "CALL",
+                "0x16386"
+              ],
+              [
+                "CALL",
+                "0x163cc"
+              ],
+              [
+                "CALL",
+                "0x163e1"
+              ],
+              [
+                "CALL",
+                "0x164ea"
+              ],
+              [
+                "CALL",
+                "0x16549"
+              ],
+              [
+                "CALL",
+                "0x1655e"
+              ],
+              [
+                "CALL",
+                "0x16598"
+              ],
+              [
+                "CALL",
+                "0x165bf"
+              ],
+              [
+                "CALL",
+                "0x16780"
+              ],
+              [
+                "CALL",
+                "0x16797"
+              ],
+              [
+                "CALL",
+                "0x16830"
+              ],
+              [
+                "CALL",
+                "0x16871"
+              ],
+              [
+                "CALL",
+                "0x16888"
+              ],
+              [
+                "CALL",
+                "0x168ae"
+              ],
+              [
+                "CALL",
+                "0x168d2"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.142373
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 0.285375
+          }
+        }
+      }
+    },
+    {
+      "project": "zlib",
+      "symbol": "inflate",
+      "symbol_bytes": 7624,
+      "binary_sha256": "ef23d13c0c56b36051098fe160dfcb3162afcde9c93798d616a2a73da45e0a1b",
+      "stratum": "large",
+      "equal": {
+        "module-ir": {
+          "sha256": true
+        },
+        "module-locals-c": {
+          "pc": true,
+          "resume_cases": true,
+          "resume_pcs_sha256": true,
+          "module_resume_sha256": true
+        },
+        "module-result-c": {
+          "parameters": true,
+          "boundaries": true
+        }
+      },
+      "before": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 1.555082,
+          "sha256": "5ad01b89f692972b4d425ffaaedb9e167a2405a45fc5d24f968a2ec22be61f9f",
+          "output_bytes": 11887522
+        },
+        "module-locals-c": {
+          "status": "passed",
+          "seconds": 27.172233,
+          "sha256": "fbe66f48ee33df2bcb51840af0011478e1d0c34776318bfebd87db32614d8a68",
+          "output_bytes": 2189006,
+          "entry": {
+            "pc": "0x1b560",
+            "lines": 24530,
+            "steps": 1874,
+            "resume_cases": 1874,
+            "resume_pcs_sha256": "e22021af74a2e7dd3a0eeb6c48a856bbcab7d731a5f85f49bc7e8b987b4d6c51",
+            "duplicate_steps": 0,
+            "register_only_steps": 278,
+            "body_reloads": 248,
+            "body_step_gotos": 228,
+            "body_resume_gotos": 46,
+            "body_budget_returns": 1874,
+            "direct_comparisons": 191,
+            "locals_fallback": null,
+            "goto_fallback": "irreducible control flow",
+            "partial_loop_heads": 23,
+            "partial_ifs": 51,
+            "placed_cases": 12,
+            "module_functions": 9,
+            "module_resume_cases": 3313,
+            "module_resume_sha256": "8e8a091c2966f947fcebcfb752c63e6ec4004992b2c687d376836ac42133ef2e"
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 14.560245
+          },
+          "O2": {
+            "status": "timeout",
+            "seconds": 30.204457,
+            "reason": "timeout"
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 2.820308,
+          "sha256": "93e612066d887d1ef5a41b74d3bcdf01a46947292bb78cb117e934a2814ece23",
+          "output_bytes": 6876,
+          "entry": {
+            "lines": 6,
+            "bytes": 306,
+            "max_line": 132,
+            "goto": 0,
+            "switches": 0,
+            "cases": 0,
+            "continues": 0,
+            "anonymous": 0,
+            "bare_declarations": 0,
+            "reads": 0,
+            "writes": 2,
+            "forever": 0,
+            "conditional": 0,
+            "expanded_conditional": 0,
+            "parameters": [
+              4,
+              14,
+              15
+            ],
+            "boundaries": [
+              [
+                "module effect",
+                "0x1b56f"
+              ],
+              [
+                "module effect",
+                "0x1b59b"
+              ],
+              [
+                "module effect",
+                "0x1b5a0"
+              ],
+              [
+                "module effect",
+                "0x1b5a4"
+              ],
+              [
+                "CALL",
+                "0x1b5a9"
+              ],
+              [
+                "CALL",
+                "0x1b6de"
+              ],
+              [
+                "module effect",
+                "0x1b7d4"
+              ],
+              [
+                "module effect",
+                "0x1b7f2"
+              ],
+              [
+                "CALL",
+                "0x1b854"
+              ],
+              [
+                "CALL",
+                "0x1ba67"
+              ],
+              [
+                "RET",
+                "0x1bb2a"
+              ],
+              [
+                "CALL",
+                "0x1bc5f"
+              ],
+              [
+                "CALL",
+                "0x1bcab"
+              ],
+              [
+                "CALL",
+                "0x1c080"
+              ],
+              [
+                "CALL",
+                "0x1c1b8"
+              ],
+              [
+                "CALL",
+                "0x1c4dd"
+              ],
+              [
+                "CALL",
+                "0x1c500"
+              ],
+              [
+                "CALL",
+                "0x1c57a"
+              ],
+              [
+                "CALL",
+                "0x1c6ea"
+              ],
+              [
+                "CALL",
+                "0x1cb7a"
+              ],
+              [
+                "CALL",
+                "0x1cd31"
+              ],
+              [
+                "CALL",
+                "0x1cd79"
+              ],
+              [
+                "CALL",
+                "0x1cdd5"
+              ],
+              [
+                "CALL",
+                "0x1cff9"
+              ],
+              [
+                "CALL",
+                "0x1d04a"
+              ],
+              [
+                "CALL",
+                "0x1d0a1"
+              ],
+              [
+                "CALL",
+                "0x1d0c8"
+              ],
+              [
+                "CALL",
+                "0x1d17c"
+              ],
+              [
+                "CALL",
+                "0x1d1c4"
+              ],
+              [
+                "CALL",
+                "0x1d1e2"
+              ],
+              [
+                "CALL",
+                "0x1d242"
+              ],
+              [
+                "CALL",
+                "0x1d2e5"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.113235
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 0.263869
+          }
+        }
+      },
+      "after": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 1.370737,
+          "sha256": "5ad01b89f692972b4d425ffaaedb9e167a2405a45fc5d24f968a2ec22be61f9f",
+          "output_bytes": 11887522
+        },
+        "module-locals-c": {
+          "status": "passed",
+          "seconds": 29.346369,
+          "sha256": "7584387b905f39ce85d933ce85aa3432256441718c8e86aeec7d3a3d723ec1de",
+          "output_bytes": 2187082,
+          "entry": {
+            "pc": "0x1b560",
+            "lines": 24530,
+            "steps": 1874,
+            "resume_cases": 1874,
+            "resume_pcs_sha256": "e22021af74a2e7dd3a0eeb6c48a856bbcab7d731a5f85f49bc7e8b987b4d6c51",
+            "duplicate_steps": 0,
+            "register_only_steps": 278,
+            "body_reloads": 248,
+            "body_step_gotos": 228,
+            "body_resume_gotos": 46,
+            "body_budget_returns": 1874,
+            "direct_comparisons": 191,
+            "locals_fallback": null,
+            "goto_fallback": "irreducible control flow",
+            "partial_loop_heads": 23,
+            "partial_ifs": 51,
+            "placed_cases": 12,
+            "module_functions": 9,
+            "module_resume_cases": 3313,
+            "module_resume_sha256": "8e8a091c2966f947fcebcfb752c63e6ec4004992b2c687d376836ac42133ef2e"
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 16.478037
+          },
+          "O2": {
+            "status": "timeout",
+            "seconds": 30.183962,
+            "reason": "timeout"
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 5.270222,
+          "sha256": "93e612066d887d1ef5a41b74d3bcdf01a46947292bb78cb117e934a2814ece23",
+          "output_bytes": 6876,
+          "entry": {
+            "lines": 6,
+            "bytes": 306,
+            "max_line": 132,
+            "goto": 0,
+            "switches": 0,
+            "cases": 0,
+            "continues": 0,
+            "anonymous": 0,
+            "bare_declarations": 0,
+            "reads": 0,
+            "writes": 2,
+            "forever": 0,
+            "conditional": 0,
+            "expanded_conditional": 0,
+            "parameters": [
+              4,
+              14,
+              15
+            ],
+            "boundaries": [
+              [
+                "module effect",
+                "0x1b56f"
+              ],
+              [
+                "module effect",
+                "0x1b59b"
+              ],
+              [
+                "module effect",
+                "0x1b5a0"
+              ],
+              [
+                "module effect",
+                "0x1b5a4"
+              ],
+              [
+                "CALL",
+                "0x1b5a9"
+              ],
+              [
+                "CALL",
+                "0x1b6de"
+              ],
+              [
+                "module effect",
+                "0x1b7d4"
+              ],
+              [
+                "module effect",
+                "0x1b7f2"
+              ],
+              [
+                "CALL",
+                "0x1b854"
+              ],
+              [
+                "CALL",
+                "0x1ba67"
+              ],
+              [
+                "RET",
+                "0x1bb2a"
+              ],
+              [
+                "CALL",
+                "0x1bc5f"
+              ],
+              [
+                "CALL",
+                "0x1bcab"
+              ],
+              [
+                "CALL",
+                "0x1c080"
+              ],
+              [
+                "CALL",
+                "0x1c1b8"
+              ],
+              [
+                "CALL",
+                "0x1c4dd"
+              ],
+              [
+                "CALL",
+                "0x1c500"
+              ],
+              [
+                "CALL",
+                "0x1c57a"
+              ],
+              [
+                "CALL",
+                "0x1c6ea"
+              ],
+              [
+                "CALL",
+                "0x1cb7a"
+              ],
+              [
+                "CALL",
+                "0x1cd31"
+              ],
+              [
+                "CALL",
+                "0x1cd79"
+              ],
+              [
+                "CALL",
+                "0x1cdd5"
+              ],
+              [
+                "CALL",
+                "0x1cff9"
+              ],
+              [
+                "CALL",
+                "0x1d04a"
+              ],
+              [
+                "CALL",
+                "0x1d0a1"
+              ],
+              [
+                "CALL",
+                "0x1d0c8"
+              ],
+              [
+                "CALL",
+                "0x1d17c"
+              ],
+              [
+                "CALL",
+                "0x1d1c4"
+              ],
+              [
+                "CALL",
+                "0x1d1e2"
+              ],
+              [
+                "CALL",
+                "0x1d242"
+              ],
+              [
+                "CALL",
+                "0x1d2e5"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.276794
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 0.19182
+          }
+        }
+      }
+    },
+    {
+      "project": "libyaml",
+      "symbol": "yaml_parser_scan",
+      "symbol_bytes": 287,
+      "binary_sha256": "90e84f9c2aba901a1186bc4b67361ad4d11a8045a18e2f9eb78ba054a7e89635",
+      "stratum": "small",
+      "equal": {},
+      "before": {
+        "module-ir": {
+          "status": "failed",
+          "seconds": 0.144855,
+          "reason": "instruction_or_lifting",
+          "diagnostic": "module function \"yaml_parser_fetch_more_tokens\": x86 decode at 0x269a3: unsupported opcode 0f d4; vector fallback: x86 decode at 0x269a3: vector operation requires a register operand"
+        },
+        "module-locals-c": {
+          "status": "failed",
+          "seconds": 0.137674,
+          "reason": "instruction_or_lifting",
+          "diagnostic": "module function \"yaml_parser_fetch_more_tokens\": x86 decode at 0x269a3: unsupported opcode 0f d4; vector fallback: x86 decode at 0x269a3: vector operation requires a register operand",
+          "O0": {
+            "status": "not_attempted"
+          },
+          "O2": {
+            "status": "not_attempted"
+          }
+        },
+        "module-result-c": {
+          "status": "failed",
+          "seconds": 0.143509,
+          "reason": "instruction_or_lifting",
+          "diagnostic": "module function \"yaml_parser_fetch_more_tokens\": x86 decode at 0x269a3: unsupported opcode 0f d4; vector fallback: x86 decode at 0x269a3: vector operation requires a register operand",
+          "O0": {
+            "status": "not_attempted"
+          },
+          "O2": {
+            "status": "not_attempted"
+          }
+        }
+      },
+      "after": {
+        "module-ir": {
+          "status": "failed",
+          "seconds": 0.283375,
+          "reason": "instruction_or_lifting",
+          "diagnostic": "module function \"yaml_parser_fetch_more_tokens\": x86 decode at 0x269a3: unsupported opcode 0f d4; vector fallback: x86 decode at 0x269a3: vector operation requires a register operand"
+        },
+        "module-locals-c": {
+          "status": "failed",
+          "seconds": 0.218609,
+          "reason": "instruction_or_lifting",
+          "diagnostic": "module function \"yaml_parser_fetch_more_tokens\": x86 decode at 0x269a3: unsupported opcode 0f d4; vector fallback: x86 decode at 0x269a3: vector operation requires a register operand",
+          "O0": {
+            "status": "not_attempted"
+          },
+          "O2": {
+            "status": "not_attempted"
+          }
+        },
+        "module-result-c": {
+          "status": "failed",
+          "seconds": 0.273405,
+          "reason": "instruction_or_lifting",
+          "diagnostic": "module function \"yaml_parser_fetch_more_tokens\": x86 decode at 0x269a3: unsupported opcode 0f d4; vector fallback: x86 decode at 0x269a3: vector operation requires a register operand",
+          "O0": {
+            "status": "not_attempted"
+          },
+          "O2": {
+            "status": "not_attempted"
+          }
+        }
+      }
+    },
+    {
+      "project": "libyaml",
+      "symbol": "yaml_event_delete",
+      "symbol_bytes": 309,
+      "binary_sha256": "90e84f9c2aba901a1186bc4b67361ad4d11a8045a18e2f9eb78ba054a7e89635",
+      "stratum": "small",
+      "equal": {
+        "module-ir": {
+          "sha256": true
+        },
+        "module-locals-c": {
+          "pc": true,
+          "resume_cases": true,
+          "resume_pcs_sha256": true,
+          "module_resume_sha256": true
+        },
+        "module-result-c": {
+          "parameters": true,
+          "boundaries": true
+        }
+      },
+      "before": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 0.203556,
+          "sha256": "ed7b91c69a64e540c2982fa02d2a2a5fb3b9cd80e628507117035b73575c6a86",
+          "output_bytes": 199764
+        },
+        "module-locals-c": {
+          "status": "passed",
+          "seconds": 0.172698,
+          "sha256": "b6d13cec0c834fb4f4f8de2c8481dd2923c571fd586c34a1fc23455db4738f76",
+          "output_bytes": 611123,
+          "entry": {
+            "pc": "0x13410",
+            "lines": 421,
+            "steps": 78,
+            "resume_cases": 78,
+            "resume_pcs_sha256": "c5b45ae5446447281e9042cd43c858f47ecdddba4b1bdb94b51987a9cded5894",
+            "duplicate_steps": 0,
+            "register_only_steps": 0,
+            "body_reloads": 0,
+            "body_step_gotos": 12,
+            "body_resume_gotos": 2,
+            "body_budget_returns": 78,
+            "direct_comparisons": 12,
+            "locals_fallback": "cannot analyze: bb28 has unresolved jump edge to Outside(79173)",
+            "goto_fallback": "reentry validation failed: missing original instruction at 0x13448",
+            "partial_loop_heads": 0,
+            "partial_ifs": 6,
+            "placed_cases": 3,
+            "module_functions": 1,
+            "module_resume_cases": 78,
+            "module_resume_sha256": "2cb788b1133a988c7d35a8caebf93ef4e0933342672ad6c846c280670ef76a10"
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.569263
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 2.939387
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 0.682951,
+          "sha256": "3ddece08857e2022a0cc89231679eca0226c183bae671b9cd008214b64df9faf",
+          "output_bytes": 6631,
+          "entry": {
+            "lines": 75,
+            "bytes": 2313,
+            "max_line": 147,
+            "goto": 13,
+            "switches": 1,
+            "cases": 5,
+            "continues": 0,
+            "anonymous": 46,
+            "bare_declarations": 3,
+            "reads": 14,
+            "writes": 4,
+            "forever": 1,
+            "conditional": 0,
+            "expanded_conditional": 0,
+            "parameters": [
+              3,
+              4,
+              5,
+              7
+            ],
+            "boundaries": [
+              [
+                "CALL",
+                "0x13451"
+              ],
+              [
+                "CALL",
+                "0x1345f"
+              ],
+              [
+                "module effect",
+                "0x13486"
+              ],
+              [
+                "RET",
+                "0x1348f"
+              ],
+              [
+                "CALL",
+                "0x13499"
+              ],
+              [
+                "CALL",
+                "0x134b9"
+              ],
+              [
+                "CALL",
+                "0x134c7"
+              ],
+              [
+                "CALL",
+                "0x13501"
+              ],
+              [
+                "CALL",
+                "0x1350f"
+              ],
+              [
+                "CALL",
+                "0x13540"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.193271
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 0.385287
+          }
+        }
+      },
+      "after": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 0.125968,
+          "sha256": "ed7b91c69a64e540c2982fa02d2a2a5fb3b9cd80e628507117035b73575c6a86",
+          "output_bytes": 199764
+        },
+        "module-locals-c": {
+          "status": "passed",
+          "seconds": 0.195819,
+          "sha256": "ee00ccdc0dbe0e46b9379c2fde8bc71c2ccf1116d79aae1dac66dbe19ea0148d",
+          "output_bytes": 608750,
+          "entry": {
+            "pc": "0x13410",
+            "lines": 421,
+            "steps": 78,
+            "resume_cases": 78,
+            "resume_pcs_sha256": "c5b45ae5446447281e9042cd43c858f47ecdddba4b1bdb94b51987a9cded5894",
+            "duplicate_steps": 0,
+            "register_only_steps": 0,
+            "body_reloads": 0,
+            "body_step_gotos": 12,
+            "body_resume_gotos": 2,
+            "body_budget_returns": 78,
+            "direct_comparisons": 12,
+            "locals_fallback": "cannot analyze: bb28 has unresolved jump edge to Outside(79173)",
+            "goto_fallback": "reentry validation failed: missing original instruction at 0x13448",
+            "partial_loop_heads": 0,
+            "partial_ifs": 6,
+            "placed_cases": 3,
+            "module_functions": 1,
+            "module_resume_cases": 78,
+            "module_resume_sha256": "2cb788b1133a988c7d35a8caebf93ef4e0933342672ad6c846c280670ef76a10"
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.72675
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 1.283301
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 0.781396,
+          "sha256": "3ddece08857e2022a0cc89231679eca0226c183bae671b9cd008214b64df9faf",
+          "output_bytes": 6631,
+          "entry": {
+            "lines": 75,
+            "bytes": 2313,
+            "max_line": 147,
+            "goto": 13,
+            "switches": 1,
+            "cases": 5,
+            "continues": 0,
+            "anonymous": 46,
+            "bare_declarations": 3,
+            "reads": 14,
+            "writes": 4,
+            "forever": 1,
+            "conditional": 0,
+            "expanded_conditional": 0,
+            "parameters": [
+              3,
+              4,
+              5,
+              7
+            ],
+            "boundaries": [
+              [
+                "CALL",
+                "0x13451"
+              ],
+              [
+                "CALL",
+                "0x1345f"
+              ],
+              [
+                "module effect",
+                "0x13486"
+              ],
+              [
+                "RET",
+                "0x1348f"
+              ],
+              [
+                "CALL",
+                "0x13499"
+              ],
+              [
+                "CALL",
+                "0x134b9"
+              ],
+              [
+                "CALL",
+                "0x134c7"
+              ],
+              [
+                "CALL",
+                "0x13501"
+              ],
+              [
+                "CALL",
+                "0x1350f"
+              ],
+              [
+                "CALL",
+                "0x13540"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.226091
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 0.533625
+          }
+        }
+      }
+    },
+    {
+      "project": "libyaml",
+      "symbol": "yaml_parser_update_buffer",
+      "symbol_bytes": 2196,
+      "binary_sha256": "90e84f9c2aba901a1186bc4b67361ad4d11a8045a18e2f9eb78ba054a7e89635",
+      "stratum": "medium",
+      "equal": {
+        "module-ir": {
+          "sha256": true
+        },
+        "module-locals-c": {
+          "pc": true,
+          "resume_cases": true,
+          "resume_pcs_sha256": true,
+          "module_resume_sha256": true
+        },
+        "module-result-c": {
+          "parameters": true,
+          "boundaries": true
+        }
+      },
+      "before": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 0.365014,
+          "sha256": "a46e32fafe4d6d50e1d00981d26cfc065620ef5dbda4bd70cf7e6a57f78d21e3",
+          "output_bytes": 1560021
+        },
+        "module-locals-c": {
+          "status": "passed",
+          "seconds": 6.112732,
+          "sha256": "a12ad33d2619ef75e2fd0a297a5b622ecf0703439c30f3e673bf46fedb049915",
+          "output_bytes": 793455,
+          "entry": {
+            "pc": "0x1efd0",
+            "lines": 4973,
+            "steps": 437,
+            "resume_cases": 437,
+            "resume_pcs_sha256": "52f9ef280babbf088442e4aca8f3db9c401e2f8feeb694e6969e5a181fedd882",
+            "duplicate_steps": 0,
+            "register_only_steps": 0,
+            "body_reloads": 37,
+            "body_step_gotos": 70,
+            "body_resume_gotos": 1,
+            "body_budget_returns": 437,
+            "direct_comparisons": 48,
+            "locals_fallback": null,
+            "goto_fallback": "irreducible control flow",
+            "partial_loop_heads": 2,
+            "partial_ifs": 16,
+            "placed_cases": 0,
+            "module_functions": 2,
+            "module_resume_cases": 503,
+            "module_resume_sha256": "44fabc88e2d50da1f61260f62936cefec7ed3546e0d81e4c1cb4c1fcad4f6a43"
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 1.549441
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 4.992324
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 4.127818,
+          "sha256": "244452fdd1737be117958836525b3f117b05e7d5500256daf530a78497d93c04",
+          "output_bytes": 6799,
+          "entry": {
+            "lines": 80,
+            "bytes": 2472,
+            "max_line": 177,
+            "goto": 15,
+            "switches": 0,
+            "cases": 0,
+            "continues": 0,
+            "anonymous": 78,
+            "bare_declarations": 6,
+            "reads": 18,
+            "writes": 13,
+            "forever": 0,
+            "conditional": 0,
+            "expanded_conditional": 0,
+            "parameters": [
+              3,
+              4,
+              5,
+              6,
+              7,
+              12
+            ],
+            "boundaries": [
+              [
+                "module effect",
+                "0x1f012"
+              ],
+              [
+                "module effect",
+                "0x1f028"
+              ],
+              [
+                "RET",
+                "0x1f179"
+              ],
+              [
+                "CALL",
+                "0x1f18d"
+              ],
+              [
+                "CALL",
+                "0x1f202"
+              ],
+              [
+                "module effect",
+                "0x1f212"
+              ],
+              [
+                "module effect",
+                "0x1f217"
+              ],
+              [
+                "module effect",
+                "0x1f21c"
+              ],
+              [
+                "module effect",
+                "0x1f220"
+              ],
+              [
+                "CALL",
+                "0x1f260"
+              ],
+              [
+                "module effect",
+                "0x1f470"
+              ],
+              [
+                "module effect",
+                "0x1f474"
+              ],
+              [
+                "CALL",
+                "0x1f7ac"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.190501
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 0.330608
+          }
+        }
+      },
+      "after": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 0.269853,
+          "sha256": "a46e32fafe4d6d50e1d00981d26cfc065620ef5dbda4bd70cf7e6a57f78d21e3",
+          "output_bytes": 1560021
+        },
+        "module-locals-c": {
+          "status": "passed",
+          "seconds": 6.321097,
+          "sha256": "f89945565b4ee493c9720da38d0950ea105b45f26e44d19df237b924724e7b01",
+          "output_bytes": 790658,
+          "entry": {
+            "pc": "0x1efd0",
+            "lines": 4973,
+            "steps": 437,
+            "resume_cases": 437,
+            "resume_pcs_sha256": "52f9ef280babbf088442e4aca8f3db9c401e2f8feeb694e6969e5a181fedd882",
+            "duplicate_steps": 0,
+            "register_only_steps": 0,
+            "body_reloads": 37,
+            "body_step_gotos": 70,
+            "body_resume_gotos": 1,
+            "body_budget_returns": 437,
+            "direct_comparisons": 48,
+            "locals_fallback": null,
+            "goto_fallback": "irreducible control flow",
+            "partial_loop_heads": 2,
+            "partial_ifs": 16,
+            "placed_cases": 0,
+            "module_functions": 2,
+            "module_resume_cases": 503,
+            "module_resume_sha256": "44fabc88e2d50da1f61260f62936cefec7ed3546e0d81e4c1cb4c1fcad4f6a43"
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 1.574255
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 6.306402
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 3.624524,
+          "sha256": "244452fdd1737be117958836525b3f117b05e7d5500256daf530a78497d93c04",
+          "output_bytes": 6799,
+          "entry": {
+            "lines": 80,
+            "bytes": 2472,
+            "max_line": 177,
+            "goto": 15,
+            "switches": 0,
+            "cases": 0,
+            "continues": 0,
+            "anonymous": 78,
+            "bare_declarations": 6,
+            "reads": 18,
+            "writes": 13,
+            "forever": 0,
+            "conditional": 0,
+            "expanded_conditional": 0,
+            "parameters": [
+              3,
+              4,
+              5,
+              6,
+              7,
+              12
+            ],
+            "boundaries": [
+              [
+                "module effect",
+                "0x1f012"
+              ],
+              [
+                "module effect",
+                "0x1f028"
+              ],
+              [
+                "RET",
+                "0x1f179"
+              ],
+              [
+                "CALL",
+                "0x1f18d"
+              ],
+              [
+                "CALL",
+                "0x1f202"
+              ],
+              [
+                "module effect",
+                "0x1f212"
+              ],
+              [
+                "module effect",
+                "0x1f217"
+              ],
+              [
+                "module effect",
+                "0x1f21c"
+              ],
+              [
+                "module effect",
+                "0x1f220"
+              ],
+              [
+                "CALL",
+                "0x1f260"
+              ],
+              [
+                "module effect",
+                "0x1f470"
+              ],
+              [
+                "module effect",
+                "0x1f474"
+              ],
+              [
+                "CALL",
+                "0x1f7ac"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.208867
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 0.390295
+          }
+        }
+      }
+    },
+    {
+      "project": "libyaml",
+      "symbol": "yaml_parser_load",
+      "symbol_bytes": 2999,
+      "binary_sha256": "90e84f9c2aba901a1186bc4b67361ad4d11a8045a18e2f9eb78ba054a7e89635",
+      "stratum": "medium",
+      "equal": {},
+      "before": {
+        "module-ir": {
+          "status": "failed",
+          "seconds": 0.228051,
+          "reason": "instruction_or_lifting",
+          "diagnostic": "module function \"yaml_parser_fetch_more_tokens\": x86 decode at 0x269a3: unsupported opcode 0f d4; vector fallback: x86 decode at 0x269a3: vector operation requires a register operand"
+        },
+        "module-locals-c": {
+          "status": "failed",
+          "seconds": 0.226154,
+          "reason": "instruction_or_lifting",
+          "diagnostic": "module function \"yaml_parser_fetch_more_tokens\": x86 decode at 0x269a3: unsupported opcode 0f d4; vector fallback: x86 decode at 0x269a3: vector operation requires a register operand",
+          "O0": {
+            "status": "not_attempted"
+          },
+          "O2": {
+            "status": "not_attempted"
+          }
+        },
+        "module-result-c": {
+          "status": "failed",
+          "seconds": 0.205457,
+          "reason": "instruction_or_lifting",
+          "diagnostic": "module function \"yaml_parser_fetch_more_tokens\": x86 decode at 0x269a3: unsupported opcode 0f d4; vector fallback: x86 decode at 0x269a3: vector operation requires a register operand",
+          "O0": {
+            "status": "not_attempted"
+          },
+          "O2": {
+            "status": "not_attempted"
+          }
+        }
+      },
+      "after": {
+        "module-ir": {
+          "status": "failed",
+          "seconds": 0.147061,
+          "reason": "instruction_or_lifting",
+          "diagnostic": "module function \"yaml_parser_fetch_more_tokens\": x86 decode at 0x269a3: unsupported opcode 0f d4; vector fallback: x86 decode at 0x269a3: vector operation requires a register operand"
+        },
+        "module-locals-c": {
+          "status": "failed",
+          "seconds": 0.193384,
+          "reason": "instruction_or_lifting",
+          "diagnostic": "module function \"yaml_parser_fetch_more_tokens\": x86 decode at 0x269a3: unsupported opcode 0f d4; vector fallback: x86 decode at 0x269a3: vector operation requires a register operand",
+          "O0": {
+            "status": "not_attempted"
+          },
+          "O2": {
+            "status": "not_attempted"
+          }
+        },
+        "module-result-c": {
+          "status": "failed",
+          "seconds": 0.134238,
+          "reason": "instruction_or_lifting",
+          "diagnostic": "module function \"yaml_parser_fetch_more_tokens\": x86 decode at 0x269a3: unsupported opcode 0f d4; vector fallback: x86 decode at 0x269a3: vector operation requires a register operand",
+          "O0": {
+            "status": "not_attempted"
+          },
+          "O2": {
+            "status": "not_attempted"
+          }
+        }
+      }
+    },
+    {
+      "project": "libyaml",
+      "symbol": "yaml_parser_parse",
+      "symbol_bytes": 3023,
+      "binary_sha256": "90e84f9c2aba901a1186bc4b67361ad4d11a8045a18e2f9eb78ba054a7e89635",
+      "stratum": "medium",
+      "equal": {},
+      "before": {
+        "module-ir": {
+          "status": "failed",
+          "seconds": 0.238305,
+          "reason": "instruction_or_lifting",
+          "diagnostic": "module function \"yaml_parser_fetch_more_tokens\": x86 decode at 0x269a3: unsupported opcode 0f d4; vector fallback: x86 decode at 0x269a3: vector operation requires a register operand"
+        },
+        "module-locals-c": {
+          "status": "failed",
+          "seconds": 0.173692,
+          "reason": "instruction_or_lifting",
+          "diagnostic": "module function \"yaml_parser_fetch_more_tokens\": x86 decode at 0x269a3: unsupported opcode 0f d4; vector fallback: x86 decode at 0x269a3: vector operation requires a register operand",
+          "O0": {
+            "status": "not_attempted"
+          },
+          "O2": {
+            "status": "not_attempted"
+          }
+        },
+        "module-result-c": {
+          "status": "failed",
+          "seconds": 0.175364,
+          "reason": "instruction_or_lifting",
+          "diagnostic": "module function \"yaml_parser_fetch_more_tokens\": x86 decode at 0x269a3: unsupported opcode 0f d4; vector fallback: x86 decode at 0x269a3: vector operation requires a register operand",
+          "O0": {
+            "status": "not_attempted"
+          },
+          "O2": {
+            "status": "not_attempted"
+          }
+        }
+      },
+      "after": {
+        "module-ir": {
+          "status": "failed",
+          "seconds": 0.182297,
+          "reason": "instruction_or_lifting",
+          "diagnostic": "module function \"yaml_parser_fetch_more_tokens\": x86 decode at 0x269a3: unsupported opcode 0f d4; vector fallback: x86 decode at 0x269a3: vector operation requires a register operand"
+        },
+        "module-locals-c": {
+          "status": "failed",
+          "seconds": 0.254164,
+          "reason": "instruction_or_lifting",
+          "diagnostic": "module function \"yaml_parser_fetch_more_tokens\": x86 decode at 0x269a3: unsupported opcode 0f d4; vector fallback: x86 decode at 0x269a3: vector operation requires a register operand",
+          "O0": {
+            "status": "not_attempted"
+          },
+          "O2": {
+            "status": "not_attempted"
+          }
+        },
+        "module-result-c": {
+          "status": "failed",
+          "seconds": 0.274981,
+          "reason": "instruction_or_lifting",
+          "diagnostic": "module function \"yaml_parser_fetch_more_tokens\": x86 decode at 0x269a3: unsupported opcode 0f d4; vector fallback: x86 decode at 0x269a3: vector operation requires a register operand",
+          "O0": {
+            "status": "not_attempted"
+          },
+          "O2": {
+            "status": "not_attempted"
+          }
+        }
+      }
+    },
+    {
+      "project": "libyaml",
+      "symbol": "yaml_emitter_emit",
+      "symbol_bytes": 5473,
+      "binary_sha256": "90e84f9c2aba901a1186bc4b67361ad4d11a8045a18e2f9eb78ba054a7e89635",
+      "stratum": "large",
+      "equal": {
+        "module-ir": {
+          "sha256": true
+        },
+        "module-locals-c": {
+          "pc": true,
+          "resume_cases": true,
+          "resume_pcs_sha256": true,
+          "module_resume_sha256": true
+        },
+        "module-result-c": {
+          "parameters": true,
+          "boundaries": true
+        }
+      },
+      "before": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 0.442361,
+          "sha256": "6040cbecf1ebdcd2f381ed0fb217997be1603f7e049e96ce5c08a06efc635354",
+          "output_bytes": 3738650
+        },
+        "module-locals-c": {
+          "status": "passed",
+          "seconds": 5.026918,
+          "sha256": "020789d470ae82e2814cc2c1abc5e9c9da8176aa7fd4e0d2be373fe9b1788156",
+          "output_bytes": 899668,
+          "entry": {
+            "pc": "0x19c50",
+            "lines": 3388,
+            "steps": 912,
+            "resume_cases": 912,
+            "resume_pcs_sha256": "ba3bae1adcd4f4f2554c5077e703154a6b8a1e03effb781d72800fcdd00b1f2b",
+            "duplicate_steps": 0,
+            "register_only_steps": 0,
+            "body_reloads": 0,
+            "body_step_gotos": 198,
+            "body_resume_gotos": 1,
+            "body_budget_returns": 912,
+            "direct_comparisons": 144,
+            "locals_fallback": "SSA resource/control limit: local grouping work",
+            "goto_fallback": "irreducible control flow",
+            "partial_loop_heads": 2,
+            "partial_ifs": 38,
+            "placed_cases": 0,
+            "module_functions": 5,
+            "module_resume_cases": 1187,
+            "module_resume_sha256": "7f52cf8621855337aac3e324840e1cb1376af22e45f4596c69e4bf05fe74216e"
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 3.021563
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 5.227372
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 1.212621,
+          "sha256": "e81744f1cd0459378fb26c69be9a736bdcd6059eaa90913ce507549e413259b5",
+          "output_bytes": 5486,
+          "entry": {
+            "lines": 15,
+            "bytes": 684,
+            "max_line": 207,
+            "goto": 0,
+            "switches": 0,
+            "cases": 0,
+            "continues": 0,
+            "anonymous": 4,
+            "bare_declarations": 0,
+            "reads": 2,
+            "writes": 6,
+            "forever": 0,
+            "conditional": 0,
+            "expanded_conditional": 0,
+            "parameters": [
+              3,
+              4,
+              5,
+              7,
+              12,
+              13,
+              14,
+              15
+            ],
+            "boundaries": [
+              [
+                "module effect",
+                "0x19c7c"
+              ],
+              [
+                "module effect",
+                "0x19c92"
+              ],
+              [
+                "module effect",
+                "0x19c95"
+              ],
+              [
+                "module effect",
+                "0x19c9a"
+              ],
+              [
+                "module effect",
+                "0x19c9e"
+              ],
+              [
+                "module effect",
+                "0x19ca3"
+              ],
+              [
+                "module effect",
+                "0x19ca7"
+              ],
+              [
+                "module effect",
+                "0x19cac"
+              ],
+              [
+                "module effect",
+                "0x19cb0"
+              ],
+              [
+                "module effect",
+                "0x19cb5"
+              ],
+              [
+                "module effect",
+                "0x19cb9"
+              ],
+              [
+                "module effect",
+                "0x19cbe"
+              ],
+              [
+                "CALL",
+                "0x19f08"
+              ],
+              [
+                "CALL",
+                "0x19f32"
+              ],
+              [
+                "RET",
+                "0x19f96"
+              ],
+              [
+                "CALL",
+                "0x19fae"
+              ],
+              [
+                "CALL",
+                "0x1a0d3"
+              ],
+              [
+                "RET",
+                "0x1a0f0"
+              ],
+              [
+                "CALL",
+                "0x1a10e"
+              ],
+              [
+                "module effect",
+                "0x1a5f7"
+              ],
+              [
+                "module effect",
+                "0x1a5fb"
+              ],
+              [
+                "module effect",
+                "0x1ab95"
+              ],
+              [
+                "module effect",
+                "0x1aba8"
+              ],
+              [
+                "CALL",
+                "0x1add0"
+              ],
+              [
+                "CALL",
+                "0x1b006"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.180632
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 0.23468
+          }
+        }
+      },
+      "after": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 0.638627,
+          "sha256": "6040cbecf1ebdcd2f381ed0fb217997be1603f7e049e96ce5c08a06efc635354",
+          "output_bytes": 3738650
+        },
+        "module-locals-c": {
+          "status": "passed",
+          "seconds": 5.522813,
+          "sha256": "fef934c15038193092f0bb6f6b177ce4a4f350c2f86e7778ee31c1f95ecb7de3",
+          "output_bytes": 897554,
+          "entry": {
+            "pc": "0x19c50",
+            "lines": 3388,
+            "steps": 912,
+            "resume_cases": 912,
+            "resume_pcs_sha256": "ba3bae1adcd4f4f2554c5077e703154a6b8a1e03effb781d72800fcdd00b1f2b",
+            "duplicate_steps": 0,
+            "register_only_steps": 0,
+            "body_reloads": 0,
+            "body_step_gotos": 198,
+            "body_resume_gotos": 1,
+            "body_budget_returns": 912,
+            "direct_comparisons": 144,
+            "locals_fallback": "SSA resource/control limit: local grouping work",
+            "goto_fallback": "irreducible control flow",
+            "partial_loop_heads": 2,
+            "partial_ifs": 38,
+            "placed_cases": 0,
+            "module_functions": 5,
+            "module_resume_cases": 1187,
+            "module_resume_sha256": "7f52cf8621855337aac3e324840e1cb1376af22e45f4596c69e4bf05fe74216e"
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 3.079685
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 7.671268
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 1.709304,
+          "sha256": "e81744f1cd0459378fb26c69be9a736bdcd6059eaa90913ce507549e413259b5",
+          "output_bytes": 5486,
+          "entry": {
+            "lines": 15,
+            "bytes": 684,
+            "max_line": 207,
+            "goto": 0,
+            "switches": 0,
+            "cases": 0,
+            "continues": 0,
+            "anonymous": 4,
+            "bare_declarations": 0,
+            "reads": 2,
+            "writes": 6,
+            "forever": 0,
+            "conditional": 0,
+            "expanded_conditional": 0,
+            "parameters": [
+              3,
+              4,
+              5,
+              7,
+              12,
+              13,
+              14,
+              15
+            ],
+            "boundaries": [
+              [
+                "module effect",
+                "0x19c7c"
+              ],
+              [
+                "module effect",
+                "0x19c92"
+              ],
+              [
+                "module effect",
+                "0x19c95"
+              ],
+              [
+                "module effect",
+                "0x19c9a"
+              ],
+              [
+                "module effect",
+                "0x19c9e"
+              ],
+              [
+                "module effect",
+                "0x19ca3"
+              ],
+              [
+                "module effect",
+                "0x19ca7"
+              ],
+              [
+                "module effect",
+                "0x19cac"
+              ],
+              [
+                "module effect",
+                "0x19cb0"
+              ],
+              [
+                "module effect",
+                "0x19cb5"
+              ],
+              [
+                "module effect",
+                "0x19cb9"
+              ],
+              [
+                "module effect",
+                "0x19cbe"
+              ],
+              [
+                "CALL",
+                "0x19f08"
+              ],
+              [
+                "CALL",
+                "0x19f32"
+              ],
+              [
+                "RET",
+                "0x19f96"
+              ],
+              [
+                "CALL",
+                "0x19fae"
+              ],
+              [
+                "CALL",
+                "0x1a0d3"
+              ],
+              [
+                "RET",
+                "0x1a0f0"
+              ],
+              [
+                "CALL",
+                "0x1a10e"
+              ],
+              [
+                "module effect",
+                "0x1a5f7"
+              ],
+              [
+                "module effect",
+                "0x1a5fb"
+              ],
+              [
+                "module effect",
+                "0x1ab95"
+              ],
+              [
+                "module effect",
+                "0x1aba8"
+              ],
+              [
+                "CALL",
+                "0x1add0"
+              ],
+              [
+                "CALL",
+                "0x1b006"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.221098
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 0.330175
+          }
+        }
+      }
+    }
+  ]
+}

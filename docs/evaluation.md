@@ -48,6 +48,55 @@ python3 tools/audit_large_elf.py --verify-checkpoint tools/corpora/large-program
 
 一つのmanaged runへ入力・生成C・実行比較をまとめます。`evaluation/checkpoint.json`と`observations.tsv`は全件の集計、`leaves-checkpoint.json`は具体実行の結果です。[別ディレクトリでの再現](../tools/corpora/large-programs-v1.reproduction.json)も通り、同じ入力バイナリのhash、時間以外の全2,586行、271件の生成Cのhash、4関数の実行観測が一致しました。長期保存にはcheckpointと観測表を残し、配布ソース・実行ファイル・中間生成物は[容量管理](../README.md#開発)付きの短期出力として扱います。
 
+### zlibとLibYAMLの追加12入口
+
+[ビルド条件](../tools/corpora/large-programs-transfer-v1.json)と[12入口](../tools/corpora/large-module-entries-transfer-v1.json)を `cefd5fe` で固定しました。zlib 1.3.1 と LibYAML 0.2.5 の配布物を検査し、GCC 13.3 の `-O2 -g0` でビルドしました。作業ディレクトリを変えて各2回ビルドし、ELFのSHA-256が一致することを確認しました。シンボルを残したLinux x86-64 ELFで関数名を指定します。サイズは入口のシンボルが占めるbytesです。呼び先は含めません。
+
+[比較結果](../tools/corpora/large-module-entries-transfer-v1.m0.json)は `cefd5fe` の生成物を保存し、`11f8ee6` を固定した後で両方を開いて集計しました。各生成・コンパイルに30秒、アドレス空間1 GiB、出力16 MiBを適用しました。GCCの厳格なC11でO0とO2を両方通した件数を集計し、生成失敗と時間切れを分母に含めました。実行時間は各試行の記録です。負荷を制御していないため速度の優劣は判定しません。
+
+**ここで2族を開発用に移します。** 元のmanifestは比較時のハッシュを保つため `holdout` の表記を維持します。以降はこの2族の別関数や最適化違いも独立した評価から外します。
+
+| 集合 | 入口 | IR | 再開用C生成 | 同CのO0・O2 | 領域C生成 | 同CのO0・O2 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| zlib | 6 | 6 | 5 | 3 | 5 | 5 |
+| LibYAML | 6 | 3 | 3 | 3 | 3 | 3 |
+| **全体** | **12** | **9** | **8** | **6** | **8** | **8** |
+| 1 KiB未満 | 3 | 2 | 1 | 1 | 2 | 2 |
+| 1 KiB以上4 KiB未満 | 6 | 4 | 4 | 4 | 3 | 3 |
+| 4 KiB以上 | 3 | 3 | 3 | 1 | 3 | 3 |
+
+**両版で成功した入口は各段階で同じでした。** IRが出た9件で内容が一致し、再開用の `module-locals-c` 8件では、呼び先を含む再開PCの集合と、最初の関数コメント以降の全バイトが一致しました。補助部分だけが8件合計18,777 bytes減りました。入口から境界まで読む `module-result-c` 8件はファイル全体が一致しました。bzip2で減ったジャンプは、この12入口には波及しませんでした。読者による正答率や所要時間は測っていません。
+
+この結果から、次の調査を三つに絞りました。
+
+- **命令の未対応**　LibYAMLの `yaml_parser_scan`、`yaml_parser_load`、`yaml_parser_parse` は共通の呼び先 `yaml_parser_fetch_more_tokens` の同じ命令で止まりました。ELFの `0x169a3`、ロード後の `0x269a3` にあるメモリ形式の `paddq` です。ここを通過した後の停止理由も入口ごとに残します。
+- **関数のごく一部だけが見える出力**　4 KiB以上の3件は領域Cの再コンパイルに成功しましたが、`deflate` は11行、`inflate` は6行、`yaml_emitter_emit` は15行しかありませんでした。1,874命令位置を持つ `inflate` の最初の停止位置は、冒頭の `movq %rdx,%xmm0` です。領域を広げる際には、同じ初期状態からどこまで処理が進み、何を書き込むかを調べます。
+- **時間の上限**　`uncompress2` では再開用C、`inflate_fast` では領域Cの生成が30秒を超えました。`deflate` と `inflate` の再開用CはどちらもO0で通り、O2で30秒を超えました。生成器と再コンパイラの計測を分けます。
+
+#### 同じ入口で再計測する
+
+入力は次の手順で一度用意します。`INPUTS` には生成された `out` の保存先を指定します。版をまたぐ保存には `target/checkpoints` 以下に空のディレクトリを用意し、保持枠が入れ替わる前に退避します。
+
+```sh
+python3 tools/dev.py run --keep -- python3 tools/prepare_large_elf.py \
+  --manifest tools/corpora/large-programs-transfer-v1.json --output '{out}'
+```
+
+各版のクリーンなソースを `python3 tools/dev.py cargo build --locked --bin nirvana` でビルドし、`target/debug/nirvana --version` で版と変更の有無を確認します。評価器は両版で同じ `b910ac5` の [audit_module_entries.py](../tools/audit_module_entries.py) を使います。`GENERATOR` にはその回のCLIの絶対パスを指定します。測定中は再ビルドを避けます。
+
+```sh
+python3 tools/dev.py run --keep -- python3 tools/audit_module_entries.py \
+  --check-result --manifest tools/corpora/large-module-entries-transfer-v1.json \
+  --nirvana "$GENERATOR" --inputs "$INPUTS" --output '{out}'
+```
+
+2回の出力先をそれぞれ `BEFORE` と `AFTER` に指定します。[比較器](../tools/compare_module_recovery.py)は各出力の長さとハッシュ、診断、コマンド、入力名とELFのハッシュを記録と照合します。[再開位置](../tools/profile_module_c.py)の一致は、各関数の命令ラベルと再開表の対応を検査した上で、PCの集合を入口ごと、さらに呼び先を含むモジュールごとにハッシュ化して判定します。これだけでは各値や副作用が同じかどうかは分かりません。
+
+```sh
+python3 tools/compare_module_recovery.py "$BEFORE" "$AFTER" \
+  --manifest tools/corpora/large-module-entries-transfer-v1.json
+```
+
 ### 大きいcatalogの実体化
 
 [8入口の比較](../tools/corpora/large-module-entries-v1.m5.json)は、同じSQLite/LuaのELFを`61fc927`と`dd69b43`で比較しました。各生成・再コンパイル30秒、1GiBのプロセスメモリ、16MiBの出力ファイルという同じ条件で、module IR・C生成は各0/8→6/8となり、6件ともO0/O2再コンパイルを通りました。`SHA3Final`は直接呼び出す3関数を含めて生成できました。対象は[開発用の選択入口](../tools/corpora/large-module-entries-v1.json)です。
