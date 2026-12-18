@@ -47,6 +47,8 @@ mod module_region_source;
 #[path = "module/sqlite_complete.rs"]
 mod sqlite_complete;
 
+#[path = "module/bzip2_buffer.rs"]
+mod bzip2_buffer;
 #[path = "module/bzip2_decompress.rs"]
 mod bzip2_decompress;
 #[path = "module/bzip2_region.rs"]
