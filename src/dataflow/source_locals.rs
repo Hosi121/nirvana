@@ -74,7 +74,7 @@ pub fn recover(
     if initial.len() > MAX_REGISTERS || lineages.len() > MAX_LINEAGES {
         return None;
     }
-    allocation_verify::validate(program, initial).ok()?;
+    allocation_verify::validate_partitioned(program, initial).ok()?;
     let mut work = Work(MAX_WORK);
     work.spend(initial.len())?;
     // The checker has already checked distinct valid original registers.
@@ -108,7 +108,7 @@ pub fn recover(
             .iter()
             .map(|(&reg, &color)| (Reg(reg), color))
             .collect();
-        match allocation_verify::validate(program, &mapping) {
+        match allocation_verify::validate_partitioned(program, &mapping) {
             Ok(evidence) => {
                 return Some(SourceAllocation {
                     colors: candidate,

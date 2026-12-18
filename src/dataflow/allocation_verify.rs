@@ -9,7 +9,7 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt;
 
-use crate::control_flow::cfg::Target;
+use crate::control_flow::cfg::{BlockId, Target};
 use crate::model::ir::{Control, Expr, Place, Program, Reg};
 
 pub const MAX_MAPPED_REGISTERS: usize = 4_096;
@@ -162,11 +162,75 @@ struct Operation {
 /// retain separate original storage; sparse register/color labels are allowed.
 /// No allocation graph or allocator helper is used.
 pub fn validate(program: &Program, mapping: &[(Reg, usize)]) -> Result<AllocationEvidence> {
+    validate_groups(program, mapping, false)
+}
+
+/// Prove the same read correspondence under the same peak state limit by
+/// processing whole storage colors in independent batches. A write invalidates
+/// only its own color. Both ends of any same-color copy are always in the same
+/// batch, and each syntactic read is checked once. Work and visit budgets are
+/// shared across the entire proof, including rejected batches.
+pub fn validate_partitioned(
+    program: &Program,
+    mapping: &[(Reg, usize)],
+) -> Result<AllocationEvidence> {
+    validate_groups(program, mapping, true)
+}
+
+fn validate_groups(
+    program: &Program,
+    mapping: &[(Reg, usize)],
+    partition: bool,
+) -> Result<AllocationEvidence> {
     let mut work = Work(MAX_WORK);
+    let mut visits = MAX_BLOCK_VISITS;
     let mapping = Mapping::new(program, mapping, &mut work)?;
     bounds(program, &mut work)?;
+    let reachable = program.cfg().reachable_blocks();
+    let capacity = MAX_STATE_CELLS / (2 * reachable.len() + 4);
+    if !partition || mapping.registers.len() <= capacity {
+        return check(program, &mapping, &reachable, &mut work, &mut visits);
+    }
+    let mut batch = Vec::new();
+    let mut result = AllocationEvidence {
+        blocks: reachable.len(),
+        register_reads: 0,
+        mapped_registers: 0,
+    };
+    let mut prove = |batch: &[(Reg, usize)]| -> Result<()> {
+        let sub = Mapping::new(program, batch, &mut work)?;
+        let evidence = check(program, &sub, &reachable, &mut work, &mut visits)?;
+        result.register_reads += evidence.register_reads;
+        result.mapped_registers += evidence.mapped_registers;
+        Ok(())
+    };
+    for group in &mapping.groups {
+        if group.len() > capacity {
+            return Err(unavailable("state cells"));
+        }
+        if batch.len() + group.len() > capacity {
+            prove(&batch)?;
+            batch.clear();
+        }
+        for &index in group {
+            batch.push((mapping.registers[index], mapping.colors[index]));
+        }
+    }
+    if !batch.is_empty() {
+        prove(&batch)?;
+    }
+    debug_assert_eq!(result.mapped_registers, mapping.registers.len());
+    Ok(result)
+}
+
+fn check(
+    program: &Program,
+    mapping: &Mapping,
+    reachable: &BTreeSet<BlockId>,
+    work: &mut Work,
+    visits: &mut usize,
+) -> Result<AllocationEvidence> {
     let cfg = program.cfg();
-    let reachable = cfg.reachable_blocks();
     // Account for both retained boundary states, TOP, and temporary clones
     // before allocating any dataflow facts.
     let state_cells = reachable
@@ -180,7 +244,7 @@ pub fn validate(program: &Program, mapping: &[(Reg, usize)]) -> Result<Allocatio
     }
     work.spend(state_cells)?;
     let mut reachable_instruction = vec![false; program.instructions().len()];
-    for &id in &reachable {
+    for &id in reachable {
         for index in cfg.block(id).instructions.clone() {
             reachable_instruction[index] = true;
         }
@@ -203,9 +267,9 @@ pub fn validate(program: &Program, mapping: &[(Reg, usize)]) -> Result<Allocatio
                 write: None,
             };
             if let Place::Memory { address, .. } = &value.destination {
-                reads(address, &mapping, &mut operation.reads, &mut work)?;
+                reads(address, mapping, &mut operation.reads, work)?;
             }
-            reads(&value.value, &mapping, &mut operation.reads, &mut work)?;
+            reads(&value.value, mapping, &mut operation.reads, work)?;
             if let Place::Register(destination) = value.destination
                 && let Some(&destination) = mapping.by_register.get(&destination.0)
             {
@@ -233,7 +297,7 @@ pub fn validate(program: &Program, mapping: &[(Reg, usize)]) -> Result<Allocatio
         };
         match &instruction.control {
             Control::Branch { condition, .. } | Control::Return(condition) => {
-                reads(condition, &mapping, &mut operation.reads, &mut work)?
+                reads(condition, mapping, &mut operation.reads, work)?
             }
             _ => {}
         }
@@ -245,18 +309,17 @@ pub fn validate(program: &Program, mapping: &[(Reg, usize)]) -> Result<Allocatio
     let top = Facts::full(mapping.registers.len());
     let mut incoming = vec![Facts::default(); cfg.blocks().len()];
     let mut outgoing = incoming.clone();
-    for &id in &reachable {
+    for &id in reachable {
         incoming[id.index()] = top.clone();
         outgoing[id.index()] = top.clone();
     }
     let mut pending: VecDeque<_> = reachable.iter().copied().collect();
     let mut queued = vec![false; cfg.blocks().len()];
-    for &id in &reachable {
+    for &id in reachable {
         queued[id.index()] = true;
     }
-    let mut visits = MAX_BLOCK_VISITS;
     while let Some(id) = pending.pop_front() {
-        visits = visits
+        *visits = visits
             .checked_sub(1)
             .ok_or_else(|| unavailable("block visits"))?;
         queued[id.index()] = false;
@@ -283,7 +346,7 @@ pub fn validate(program: &Program, mapping: &[(Reg, usize)]) -> Result<Allocatio
         for operation in
             &operations[offsets[block.instructions.start]..offsets[block.instructions.end]]
         {
-            transfer(operation, &mapping, &mut after, &mut work)?;
+            transfer(operation, mapping, &mut after, work)?;
         }
         if after != outgoing[id.index()] {
             outgoing[id.index()] = after;
@@ -300,7 +363,7 @@ pub fn validate(program: &Program, mapping: &[(Reg, usize)]) -> Result<Allocatio
     }
     // Reads are checked only after convergence, against the local pre-write
     // facts. A copy preserves aliases only if its source read is justified here.
-    for &id in &reachable {
+    for &id in reachable {
         let block = cfg.block(id);
         work.spend(incoming[id.index()].len())?;
         let mut facts = incoming[id.index()].clone();
@@ -318,7 +381,7 @@ pub fn validate(program: &Program, mapping: &[(Reg, usize)]) -> Result<Allocatio
                     });
                 }
             }
-            transfer(operation, &mapping, &mut facts, &mut work)?;
+            transfer(operation, mapping, &mut facts, work)?;
         }
     }
     Ok(AllocationEvidence {

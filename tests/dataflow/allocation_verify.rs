@@ -648,3 +648,49 @@ fn state_and_work_limits_return_unavailable_without_partial_evidence() {
         Err(AllocationError::Unavailable { resource: "work" })
     ));
 }
+
+#[test]
+fn partitioned_checks_charge_every_read_and_never_cut_an_alias_class() {
+    use nirvana::allocation_verify::validate_partitioned;
+    let build = |last| {
+        let mut code = vec![i(
+            0,
+            vec![set(0, c(7)), set(1023, c(10)), set(3, last)],
+            Control::Jump(1),
+        )];
+        for pc in 1..511 {
+            code.push(i(pc, vec![], Control::Jump(pc + 1)));
+        }
+        code.push(i(
+            511,
+            vec![store(c(0), Width::U64, r(0))],
+            Control::Return(add(r(3), r(1023))),
+        ));
+        p(1024, code)
+    };
+    // Distant register IDs sharing the last color must stay together.
+    let mapping: Vec<_> = (0..1024)
+        .map(|n| (Reg(n), if matches!(n, 3 | 1023) { usize::MAX } else { n }))
+        .collect();
+    let copied = build(r(1023));
+    assert!(validate(&copied, &mapping).unwrap_err().is_resource_limit());
+    let proof = validate_partitioned(&copied, &mapping).unwrap();
+    assert_eq!(
+        (proof.blocks, proof.mapped_registers, proof.register_reads),
+        (512, 1024, 4)
+    );
+    assert!(matches!(
+        validate_partitioned(&build(c(0)), &mapping),
+        Err(AllocationError::ReadCorrespondence {
+            register: Reg(1023),
+            color: usize::MAX,
+            ..
+        })
+    ));
+    let one_color: Vec<_> = (0..1024).map(|n| (Reg(n), 9)).collect();
+    assert!(
+        validate_partitioned(&copied, &one_color)
+            .unwrap_err()
+            .is_resource_limit()
+    );
+}
