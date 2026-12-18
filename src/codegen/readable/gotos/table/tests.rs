@@ -251,6 +251,15 @@ fn a_common_result_assignment_and_its_writeback_can_both_follow_the_switch() {
     assert_eq!(plan.exits[&(b(0), b(1))], Break);
     assert_eq!(plan.exits[&(b(1), b(3))], Fallthrough);
     assert_eq!(plan.exits[&(b(2), b(3))], Goto(b(3)));
+    // The other predecessors of a writeback can be entirely outside
+    // the switch after the common assignment has been pulled out.
+    routes.insert(b(4), vec![goto(1)]);
+    routes.insert(b(5), vec![goto(1)]);
+    let mut sparse = make();
+    sparse.share_follow(&routes, b(0));
+    assert_eq!(sparse.events, plan.events);
+    assert_eq!(sparse.exits, plan.exits);
+
     // An edge back to the primary tail would introduce an orphan break.
     routes.insert(b(3), vec![goto(1)]);
     let mut fallback = make();

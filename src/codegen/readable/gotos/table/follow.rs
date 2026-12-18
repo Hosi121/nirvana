@@ -131,6 +131,10 @@ impl Switch {
                 let end = *self.cases.range(start + 1..).next()?.0;
                 self.check_tail(start..end, routes, &top)
             })
+            // Only the first tail needs enough in-switch predecessors
+            // to justify rerouting them to breaks. A second already
+            // has an incoming edge from that now external first tail.
+            .filter(|t| t.exits.len() >= 3)
             .max_by_key(|t| t.exits.len())
     }
 
@@ -180,7 +184,7 @@ impl Switch {
                 }
             }
         }
-        if !exits.contains(&prev) || exits.len() < 3 {
+        if !exits.contains(&prev) {
             return None;
         }
         Some(Tail {
