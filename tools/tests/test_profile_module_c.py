@@ -148,6 +148,13 @@ nv_resume: ;
         self.assertEqual(big["resume_predicates"], 2)
         self.assertEqual(big["body_step_gotos"], 1)
         self.assertEqual(big["resume_reloads"], 4)
+        arm = modern.replace("if (nv_pending) { goto nv_step_0; }", "if (nv_pending) {\n"
+                             "        nv_step_3: if (!nv_begin_step(f, 0x13)) return;\n    }")
+        arm = arm.replace("    case UINT64_C(16):", "    case UINT64_C(19):\n"
+                          "        goto nv_step_3;\n    case UINT64_C(16):")
+        row = profile(arm.encode())["functions"][0]
+        self.assertEqual(row["body_step_gotos"], 0)
+        self.assertEqual(row["partial_ifs"], [dict(branch_pc="0x12", first_pc="0x13")])
         for bad in (modern.replace(f"{seed}\n", ""), modern.replace(f"{seed} goto", "goto"),
                     modern.replace("        goto nv_step_0;", f"        {seed}\n        goto nv_step_0;")):
             with self.assertRaises(ValueError):

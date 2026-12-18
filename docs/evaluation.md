@@ -334,6 +334,12 @@ nv_pending = input_remaining == 0;
 
 **11入口。** [固定した開発集合](../tools/corpora/large-module-entries-v2.json)で各段30秒、1 GiB、出力16 MiB、既定スタック65,536 bytesを使いました。両版で実行IRの出力と失敗箇所が一致し、C生成とO0再コンパイルはいずれも8/11でした。O2は6/11から8/11になりました。以前時間切れだったbzip2の2入口は今回19.8秒と21.1秒で完了しました。ホスト負荷が異なるため、時間の短縮は未判定です。3件の `main` はSQLiteの `0xb9c8e`、Luaの `0x2d673`、bzip2の `0x20213` で引き続き復号できません。
 
+#### 前方の条件分岐
+
+上と同じELF、既定スタックの `BZ2_decompress` で13箇所の前方分岐を `if` に復元しました。命令間のジャンプは267本から254本、関数は19,271行から19,284行になりました。命令2,686箇所、ループ59個、再開表へのジャンプ24本は同じです。状態11の入力切れから `0x1bab8` への移転は共有出口なので残しています。生成CのSHA-256は `6ef32ab7bd8e9bb8e43f0583c38dd6397d105c9bb22e027b69bbfedd68f4115a` です。
+
+[入れ子のテスト](../tests/module/module_readable_render.rs)では12命令それぞれから6入力、5種類の予算で実行し、3方式のCとO0/O2・UBSanで2,160比較が一致しました。外部から別の辺が入る場合はジャンプを維持します。固定bzip2の150比較、SQLiteの192比較とLuaの再開検査も通りました。
+
 ### 生成した関数ごとの調査
 
 [静的な計測ツール](../tools/profile_module_c.py)は、未編集の `module-locals-c` を一つ読み、関数を行数の降順に並べます。次の実行例では一時ファイルを残さずJSONを標準出力へ書きます。
@@ -352,6 +358,7 @@ python3 tools/dev.py run -- sh -ec '
 - `sha256` で生成物を特定します。`start_line` は関数コメントの行、`resume_start_line` は再開表の開始行で、どちらも1始まりです。
 - `locals_fallback` と `goto_fallback` は、局所変数の復元と制御の構造化をそれぞれ断念した理由です。`register_only_pcs` は部分復元時にレジスタのまま残したPCです。関数全体で局所変数を断念した場合は空の配列になります。
 - `partial_loop_heads` は部分的に復元したループの先頭PCです。`body_step_gotos`、`body_resume_gotos`、`body_exit_gotos` は再開表より前の本文から、それぞれ命令ラベル、再開表、終了処理へ飛ぶ `goto` の数です。
+- `partial_ifs` は部分復元した関数で、前方分岐を `if` にした箇所の分岐PCと本体の先頭PCです。
 - `body_budget_returns` は各命令で予算が切れたときの早期リターンの数です。旧形式ではこの移転が `body_exit_gotos` に含まれます。ゲストの分岐と区別します。
 - `direct_comparisons` は通常経路で比較を直接書いた箇所の数です。`comparisons` で比較PC、分岐PC、生成Cの行番号、式を確認できます。分岐PCだけから再開するときに使うフラグ式は数えません。役割を推定した場合は `inferred_operand` に名前、元の値、フィールドの位置、読込み・書込みのPCも記録します。
 - `resume_predicates` は再開表でフラグから分岐条件を復元するPCの数です。`refill_definitions` は入力補充で推定した名前、計算結果を書いたレジスタ、PC、行番号です。再開表の読込みは含みません。

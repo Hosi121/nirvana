@@ -118,6 +118,7 @@ def profile_function(lines, start_line):
     steps = register_only = 0
     reasons = {"goto": None, "locals": None}
     loop_heads = []
+    if_sites = []
     comparisons = []
     rechecks = set()
     refill_definitions = []
@@ -127,6 +128,9 @@ def profile_function(lines, start_line):
     for i in range(2, resume):
         line = lines[i]
         if match := STEP.fullmatch(line) or LEGACY_STEP.fullmatch(line):
+            if (reasons["goto"] is not None and current_pc and lines[i - 1].startswith("if (")
+                    and lines[i - 1].endswith(") {")):
+                if_sites.append(dict(branch_pc=current_pc, first_pc=match[2]))
             current_pc = match[2]
             if match.re is STEP:
                 budget_returns += 1
@@ -152,7 +156,7 @@ def profile_function(lines, start_line):
             reasons[match[1]] = unescape(match[2])
         elif match := re.fullmatch(r"/\* (\d+) register-only steps outside the direct CFG \*/", line):
             register_only = int(match[1])
-        elif line == "nv_pending = -1;" or line.startswith("if (nv_pending) { "):
+        elif line == "nv_pending = -1;" or line.startswith("if (nv_pending) {"):
             if pending is None or "branch_pc" not in pending:
                 raise ValueError("comparison consumed without a branch")
             if line.startswith("if "):
@@ -253,7 +257,7 @@ def profile_function(lines, start_line):
                 register_only_steps=register_only, resume_cases=len(cases),
                 body_step_gotos=step_gotos, body_resume_gotos=resume_gotos,
                 body_exit_gotos=exit_gotos, body_budget_returns=budget_returns,
-                partial_loop_heads=loop_heads,
+                partial_loop_heads=loop_heads, partial_ifs=if_sites,
                 direct_comparisons=len(comparisons), comparisons=comparisons,
                 refill_definitions=refill_definitions,
                 writebacks=writeback_report(writeback_steps, sites),

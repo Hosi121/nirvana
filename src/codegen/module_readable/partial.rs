@@ -5,6 +5,9 @@ use super::*;
 use crate::codegen::goto_layout::loops::{Event, Transfer};
 use crate::control_flow::cfg::BlockId;
 
+mod arms;
+use arms::Arm;
+
 struct BlockFlow<'a> {
     notes: &'a writeback::Notes,
     function: &'a FunctionPlan,
@@ -52,6 +55,7 @@ impl BlockFlow<'_> {
     fn end(
         &self,
         pending: bool,
+        arm: Option<Arm>,
         expr: &Expressions,
         indent: usize,
         code: &mut String,
@@ -87,6 +91,19 @@ impl BlockFlow<'_> {
                     }
                 } else if let Some(action) = self.action(address, target)? {
                     line(code, indent, &action);
+                }
+            }
+            Control::Branch { condition, .. } if arm.is_some() => {
+                if pending {
+                    line(code, indent, "if (nv_pending) {");
+                } else {
+                    let (prefix, suffix) = if arm.is_some_and(|a| a.invert) {
+                        ("if (!(", ")) {")
+                    } else {
+                        ("if (", ") {")
+                    };
+                    expr.statement(code, indent, condition, prefix, suffix)
+                        .map_err(|e| e.to_string())?;
                 }
             }
             Control::Branch { condition, target } => {
@@ -155,7 +172,13 @@ impl Renderer<'_> {
         };
         let roles = &self.roles.comparisons;
         let mut indent = 1;
-        for event in events {
+        let mut ends = Vec::new();
+        for (position, event) in events.iter().enumerate() {
+            while ends.last() == Some(&position) {
+                ends.pop();
+                indent -= 1;
+                line(code, indent, "}");
+            }
             match *event {
                 Event::Open(_) => {
                     line(code, indent, "for (;;) {");
@@ -176,7 +199,10 @@ impl Renderer<'_> {
                     };
                     let sites = &function.sites[block.instructions.clone()];
                     let last = &function.shape.instructions()[block.instructions.end - 1];
-                    let inverted = if let Control::Branch { target, .. } = last.control {
+                    let arm = flow.arm(events, position, &ends)?;
+                    let inverted = if let Some(arm) = arm {
+                        Some(arm.invert)
+                    } else if let Control::Branch { target, .. } = last.control {
                         let invert = flow.action(last.address, target)?.is_none();
                         if invert && flow.action(last.address, block.end)?.is_none() {
                             None
@@ -236,9 +262,16 @@ impl Renderer<'_> {
                             rechecks.insert(site.address, seed.trim().to_owned());
                         }
                     }
-                    flow.end(producer.is_some(), expr, indent, code)?;
+                    flow.end(producer.is_some(), arm, expr, indent, code)?;
+                    if let Some(arm) = arm {
+                        ends.push(arm.end);
+                        indent += 1;
+                    }
                 }
             }
+        }
+        if indent != 1 || !ends.is_empty() {
+            return Err("unclosed module condition or loop".into());
         }
         Ok(rechecks)
     }

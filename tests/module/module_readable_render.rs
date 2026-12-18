@@ -584,7 +584,8 @@ nonadjacent:
         assert!(body.contains("break;"));
         assert!(body.contains("nv_test32(r, "));
         assert!(body.contains("nv_pending = nirvana_signed32("));
-        assert!(body.contains("nv_pending = (uint8_t)") && body.contains(" == 'Z';"));
+        assert!(body.contains("nv_pending = (uint8_t)") && body.contains(" != 'Z';"));
+        assert!(body.matches("if (nv_pending) {\n").count() >= 3);
         assert!(body.contains("nv_pending = (uint16_t)"));
         // The intervening MOV preserves flags while replacing the operand.
         assert_eq!(body.matches("nv_cmp32(r, ").count(), 1);
@@ -629,6 +630,99 @@ nonadjacent:
     assert!(output.code.contains("goto fallback"));
     assert!(!output.code.contains("function*/??/name"));
     assert!(!output.code.contains("??/"));
+}
+
+#[test]
+fn forward_skips_form_nested_if_arms_with_independent_resume_points() {
+    use crate::support::module_fixture::{self, Case};
+    let scratch = native::Scratch::new();
+    let m = with_irreducible_tail(
+        &scratch,
+        r#"
+    mov (%rdi),%eax
+    cmp $3,%eax
+    ja done_skip
+    cmp $1,%eax
+    jne more
+    movl $5,8(%rdi)
+more:
+    addl $1,16(%rdi)
+done_skip:
+    testq $4,(%rdi)
+    jne shared
+    testq $2,(%rdi)
+    je rest
+shared:
+    addl $7,24(%rdi)
+"#,
+    );
+    let pcs = m
+        .program
+        .instructions()
+        .iter()
+        .map(|i| i.address())
+        .filter(|&pc| pc >= m.program.entry())
+        .take(13)
+        .collect::<Vec<_>>();
+    for output in [
+        nirvana::module_readable::emit_c(&m).unwrap(),
+        nirvana::module_readable::emit_c_with_locals(&m).unwrap(),
+    ] {
+        let at = |n: usize| {
+            output
+                .code
+                .split_once(&format!("nv_begin_step(f, {:#x})", pcs[n]))
+                .unwrap()
+                .1
+        };
+        let nested = at(0)
+            .split_once(&format!("nv_begin_step(f, {:#x})", pcs[7]))
+            .unwrap()
+            .0;
+        assert_eq!(nested.matches("if (nv_pending) {\n").count(), 2);
+        assert!(nested.contains(" <= 3;") && nested.contains(" == 1;"));
+        assert!(!nested.contains("goto nv_step_"));
+        // The other incoming edge to shared precludes treating that block
+        // as a private arm of the immediately preceding JE.
+        assert!(at(10).lines().take(4).any(|l| l.contains("goto nv_step_")));
+    }
+    let mut regs = m.initial_registers();
+    regs[0] = 1;
+    regs[16..20].copy_from_slice(&[2, 3, 4, 5]);
+    let mut cases = Vec::new();
+    let mut expected = Vec::new();
+    for &pc in &pcs[..12] {
+        for value in [0, 1, 2, 3, 4, u32::MAX as u64] {
+            for budget in [0, 1, 3, 7, 64] {
+                let c = Case {
+                    pc,
+                    input: [value, 0, 0, 0],
+                    budget,
+                    patch: None,
+                };
+                let (row, _) = module_fixture::expected_with_state(&m, &c, Some(&regs));
+                if pc == pcs[0] && budget == 64 {
+                    assert_eq!(row[2], if value == 1 { 5 } else { 0 });
+                    assert_eq!(row[3], u64::from(value <= 3));
+                    assert_eq!(row[4], if value & 6 != 0 { 7 } else { 0 });
+                }
+                cases.push(c);
+                expected.push(row);
+            }
+        }
+    }
+    assert_eq!(
+        module_fixture::check_generated_with_state(
+            &m,
+            &cases,
+            &expected,
+            &scratch.0,
+            true,
+            &[64],
+            Some(&regs)
+        ),
+        360 * 6
+    );
 }
 
 #[test]
@@ -1110,7 +1204,7 @@ wrapped:
         .unwrap()
         .code;
     assert!(c.contains(&format!("/* zero test at {:#x} */", pcs[3])));
-    assert!(c.contains("nv_pending = updated_word == 0;"));
+    assert!(c.contains("nv_pending = updated_word != 0;"));
     let mut regs = m.initial_registers();
     // On interior entry, even a noncanonical ZF is used by the raw Jcc.
     regs[17] = 4;
