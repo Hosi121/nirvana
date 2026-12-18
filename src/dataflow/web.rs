@@ -254,6 +254,10 @@ struct Model {
     indices: BTreeMap<usize, usize>,
     definitions: Vec<usize>,
     ids: BTreeMap<(usize, usize), usize>,
+    /// Edge slots map to the original active-register indices. Only the
+    /// two per-block read/rename traversals need to expand a full state.
+    carried: Vec<usize>,
+    writes: Vec<Vec<(usize, usize)>>,
     incoming: Vec<Option<State>>,
     reachable: Vec<usize>,
     retained: usize,
@@ -272,28 +276,47 @@ impl Model {
             .collect();
         let mut registers = BTreeSet::new();
         let mut work = Budget(MAX_WORK);
+        // Block-versioned temporaries often account for almost the entire
+        // register set. A value defined before *every* syntactic read in
+        // its block has no reaching-definition obligation on any edge.
+        let mut incoming_reads = BTreeSet::new();
+        let mut read = |expr: &Expr,
+                        defined: &BTreeSet<usize>,
+                        registers: &mut BTreeSet<usize>,
+                        work: &mut Budget| {
+            visit(expr, work, |reg: Reg, _| {
+                if !defined.contains(&reg.0) {
+                    incoming_reads.insert(reg.0);
+                }
+                registers.insert(reg.0);
+                (registers.len() <= MAX_ACTIVE).then_some(())
+            })
+        };
         for &block in &reachable {
+            let mut defined = BTreeSet::new();
             for instruction in
                 &program.instructions()[program.cfg().blocks()[block].instructions.clone()]
             {
                 work.spend(1)?;
-                let mut add = |reg: Reg, _: &mut Budget| {
-                    registers.insert(reg.0);
-                    (registers.len() <= MAX_ACTIVE).then_some(())
-                };
                 for assignment in &instruction.assignments {
                     work.spend(1)?;
+                    read(&assignment.value, &defined, &mut registers, &mut work)?;
                     match &assignment.destination {
-                        Place::Register(reg) => add(*reg, &mut work)?,
-                        Place::Memory { address, .. } => visit(address, &mut work, &mut add)?,
+                        Place::Register(reg) => {
+                            defined.insert(reg.0);
+                            registers.insert(reg.0);
+                            (registers.len() <= MAX_ACTIVE).then_some(())?;
+                        }
+                        Place::Memory { address, .. } => {
+                            read(address, &defined, &mut registers, &mut work)?
+                        }
                     }
-                    visit(&assignment.value, &mut work, &mut add)?;
                 }
                 match &instruction.control {
                     Control::Return(value)
                     | Control::Branch {
                         condition: value, ..
-                    } => visit(value, &mut work, &mut add)?,
+                    } => read(value, &defined, &mut registers, &mut work)?,
                     _ => {}
                 }
             }
@@ -313,6 +336,8 @@ impl Model {
             .enumerate()
             .map(|(index, &reg)| (reg, index))
             .collect();
+        let carried: Vec<_> = incoming_reads.iter().map(|reg| indices[reg]).collect();
+        let mut writes = vec![Vec::new(); program.cfg().blocks().len()];
         let mut definitions: Vec<_> = registers.into_iter().collect();
         let mut ids = BTreeMap::new();
         for &block in &reachable {
@@ -324,6 +349,9 @@ impl Model {
                         if definitions.len() >= MAX_DEFINITIONS {
                             return None;
                         }
+                        if let Ok(slot) = carried.binary_search(&indices[&reg.0]) {
+                            writes[block].push((slot, definitions.len()));
+                        }
                         ids.insert((index, assignment), definitions.len());
                         definitions.push(reg.0);
                     }
@@ -332,14 +360,17 @@ impl Model {
         }
         let mut incoming = vec![None; program.cfg().blocks().len()];
         incoming[program.cfg().entry().index()] = Some(
-            (0..indices.len())
-                .map(|id| Rc::new(BTreeSet::from([id])))
+            carried
+                .iter()
+                .map(|&id| Rc::new(BTreeSet::from([id])))
                 .collect(),
         );
-        let retained = indices.len();
+        let retained = carried.len();
         Some(Self {
             indices,
             definitions,
+            carried,
+            writes,
             ids,
             incoming,
             reachable,
@@ -349,6 +380,19 @@ impl Model {
     }
 
     fn start(&mut self, block: usize) -> Option<State> {
+        let incoming = self.edge(block)?;
+        if self.carried.len() == self.indices.len() {
+            return Some(incoming);
+        }
+        self.work.spend(self.indices.len())?;
+        let mut full = vec![Rc::new(BTreeSet::new()); self.indices.len()];
+        for (&index, defs) in self.carried.iter().zip(incoming) {
+            full[index] = defs;
+        }
+        Some(full)
+    }
+
+    fn edge(&mut self, block: usize) -> Option<State> {
         let state = self.incoming[block].as_ref()?;
         self.work.spend(state.len())?;
         let members: usize = state.iter().map(|set| set.len()).sum();
@@ -376,11 +420,10 @@ impl Model {
         while let Some(block) = pending.pop_front() {
             steps = steps.checked_sub(1)?;
             queued[block] = false;
-            let mut state = self.start(block)?;
-            for index in program.cfg().blocks()[block].instructions.clone() {
-                for assignment in 0..program.instructions()[index].assignments.len() {
-                    self.write(index, assignment, &mut state)?;
-                }
+            let mut state = self.edge(block)?;
+            self.work.spend(self.writes[block].len())?;
+            for &(slot, def) in &self.writes[block] {
+                state[slot] = Rc::new(BTreeSet::from([def]));
             }
             self.work.spend(state.len())?;
             let members: usize = state.iter().map(|set| set.len()).sum();

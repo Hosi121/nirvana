@@ -720,3 +720,24 @@ fn whole_input_and_relation_limits_are_unavailable_not_invalid_renaming() {
         Err(WebError::Unavailable { resource: "pairs" })
     ));
 }
+
+#[test]
+fn neither_side_of_a_cross_write_is_an_isolated_identity() {
+    // All untouched registers agree. A conflicting source or destination
+    // must still invalidate an entry equality before a later identity read.
+    for reg in [0, 1] {
+        let build = |dst| {
+            p(
+                5,
+                vec![i(
+                    0,
+                    vec![set(2, r(3)), set(dst, c(7))],
+                    Control::Return(add(r(reg), r(2))),
+                )],
+            )
+        };
+        rejects_read(&build(0), &build(1));
+        let proof = validate(&build(0), &build(0)).unwrap();
+        assert_eq!(proof.register_reads, 3);
+    }
+}

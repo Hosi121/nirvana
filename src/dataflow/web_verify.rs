@@ -238,6 +238,24 @@ pub fn validate(original: &Program, renamed: &Program) -> Result<WebEvidence> {
     if cfg.blocks() != other_cfg.blocks() {
         return Err(shape(None, "CFG"));
     }
+    let relation_pairs = domain.len();
+    // An isolated identity (r,r) is true at entry and every write to
+    // either side writes that same pair. Both expression trees, including
+    // every address, operand and conditional arm, have already been paired.
+    // Only identities with no other incident relation may use this proof.
+    let mut changed = BTreeSet::new();
+    for &(old, new) in &domain {
+        if old != new {
+            changed.insert(old);
+            changed.insert(new);
+        }
+    }
+    let tracked = |&(old, _): &Pair| changed.contains(&old);
+    domain.retain(tracked);
+    for operation in &mut operations {
+        operation.reads.retain(tracked);
+        operation.write = operation.write.filter(tracked);
+    }
     let pairs: Vec<_> = domain.into_iter().collect();
     let indices: BTreeMap<_, _> = pairs
         .iter()
@@ -338,7 +356,7 @@ pub fn validate(original: &Program, renamed: &Program) -> Result<WebEvidence> {
         instructions: original.instructions().len(),
         assignments,
         register_reads: reads,
-        relation_pairs: pairs.len(),
+        relation_pairs,
         blocks: reachable.len(),
     })
 }

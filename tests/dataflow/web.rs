@@ -502,3 +502,56 @@ fn all_input_depth_definition_block_and_fresh_id_bounds_fall_back_whole() {
     );
     assert!(split(&p).is_none(), "fresh register count must not wrap");
 }
+
+#[test]
+fn local_temporaries_do_not_propagate_around_an_outer_cycle() {
+    // Register 2 has a separate lifetime in each block. Every other local
+    // version is written and then read in just one block. The loop count,
+    // accumulator and store address still reach across every edge.
+    const BLOCKS: usize = 480;
+    let mut instructions = Vec::new();
+    for n in 0..BLOCKS {
+        let index = 4 + 2 * n;
+        instructions.push(step(
+            n as u64,
+            vec![
+                set(index, c(n as u64)),
+                set(2, b(BinaryOp::Add, r(0), r(index))),
+                set(index + 1, b(BinaryOp::Xor, r(2), r(1))),
+                set(0, r(index + 1)),
+            ],
+            Control::Jump(n as u64 + 1),
+        ));
+    }
+    instructions.push(step(
+        BLOCKS as u64,
+        vec![
+            store(r(3), Width::U64, r(0)),
+            set(1, b(BinaryOp::Sub, r(1), c(1))),
+        ],
+        Control::Branch {
+            condition: r(1),
+            target: 0,
+        },
+    ));
+    instructions.push(step(BLOCKS as u64 + 1, vec![], Control::Return(r(0))));
+    let p = program(4 + 2 * BLOCKS, instructions);
+    let split = split(&p).unwrap();
+    // The accumulator has one updated value per block as well. Its final
+    // update and the ABI input meet at the loop header.
+    assert_eq!(split.stats().fresh_registers, 2 * (BLOCKS - 1));
+    let evidence = nirvana::web_verify::validate(&p, split.program()).unwrap();
+    assert!(evidence.relation_pairs * evidence.blocks * 2 > nirvana::web_verify::MAX_STATE_CELLS);
+    let mut args = vec![u64::MAX; p.register_count()];
+    args[1] = 2;
+    for address in [4096, 4097] {
+        args[3] = address;
+        replay(
+            &p,
+            split.program(),
+            &args,
+            &[0; 8],
+            &[0, 1, 479, 480, 481, 482, 961, 962, 963, 1000],
+        );
+    }
+}
