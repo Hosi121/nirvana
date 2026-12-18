@@ -77,10 +77,9 @@ fn emitter_buffers_start_events_and_classifies_utf8_before_state_dispatch() {
     assert!(!projection.guards().contains_key(&JMP));
     let original = yaml_oracle(&dir.0, "yaml-emit.c");
     let reader = region(&m, &dir.0);
-    let mut sites = BTreeSet::new();
+    let mut coverage = Coverage::default();
     let mut flags = BTreeSet::new();
     let mut targets = BTreeSet::new();
-    let mut total = 0;
     let mut ran = 0;
     let mut inputs = vec![(3, vec![]), (7, vec![]), (9, vec![])];
     inputs.extend(scalar_cases().into_iter().map(|s| (6, s)));
@@ -148,8 +147,7 @@ fn emitter_buffers_start_events_and_classifies_utf8_before_state_dispatch() {
             if let Some(answer) = result.1 {
                 assert_eq!(report.state.registers[0], answer, "{case}");
             }
-            sites.extend(report.state.trace.iter().copied());
-            total += report.state.trace.len();
+            coverage.record(&report);
             ram[base..base + IMAGE].copy_from_slice(after);
             let stack = m.image.memory_offset(regs[4] - 88, 88).unwrap();
             for (j, r) in [3, 5, 12, 13, 14, 15].into_iter().enumerate() {
@@ -173,12 +171,11 @@ fn emitter_buffers_start_events_and_classifies_utf8_before_state_dispatch() {
     assert_eq!(ran, 176);
     assert_eq!(flags.len(), 9);
     assert_eq!(targets.len(), 19);
-    assert!(sites.len() >= 669);
+    coverage.check(&m, 669, 70);
     assert!(targets.contains(&(TABLE - 0x1234)));
     eprintln!(
-        "yaml_emitter_emit: {ran} cases, {} flag patterns, {} targets, {total} steps, {} distinct PCs",
+        "yaml_emitter_emit: {ran} cases, {} flag patterns, {} targets",
         flags.len(),
-        targets.len(),
-        sites.len()
+        targets.len()
     );
 }

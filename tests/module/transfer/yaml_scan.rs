@@ -15,8 +15,7 @@ fn scanner_dequeues_real_tokens_and_stops_before_an_empty_queue_refill() {
     assert_eq!(projection.boundaries()[&RET], "RET");
     let reader = region(&m, &dir.0);
     let resume = resumable(&m, &dir.0, false);
-    let mut visits = BTreeSet::new();
-    let mut total = 0;
+    let mut coverage = Coverage::default();
     let mut ran = 0;
     for shift in [0, 8] {
         let mut regs = m.initial_registers();
@@ -60,8 +59,7 @@ fn scanner_dequeues_real_tokens_and_stops_before_an_empty_queue_refill() {
             );
             check_resumed(&report, &resume, &[], &input, &case);
             check_region(&reader, &input, &case, RET, Some(answer), &ram);
-            visits.extend(report.state.trace.iter().copied());
-            total += report.state.trace.len();
+            coverage.record(&report);
             ran += 1;
         }
         assert_eq!(kinds, (0..=21).collect());
@@ -112,8 +110,7 @@ fn scanner_dequeues_real_tokens_and_stops_before_an_empty_queue_refill() {
             "unexpected stores before {pc:#x}"
         );
         check_region(&reader, &input, &format!("call={pc:#x}"), pc, None, &ram);
-        visits.extend(report.state.trace.iter().copied());
-        total += report.state.trace.len();
+        coverage.record(&report);
     }
     let covered: BTreeSet<u64> = projection
         .program()
@@ -128,14 +125,16 @@ fn scanner_dequeues_real_tokens_and_stops_before_an_empty_queue_refill() {
         })
         .copied()
         .collect();
-    let observed = visits
+    coverage.check(&m, 53, 6);
+    let observed = coverage
+        .visited
         .into_iter()
         .chain(projection.boundaries().keys().copied())
         .collect::<BTreeSet<_>>();
     assert_eq!(covered.len(), 56);
     assert_eq!(observed, covered);
     eprintln!(
-        "yaml_parser_scan: {ran} native comparisons plus three CALL stops, {total} steps, {} distinct PCs with boundaries",
+        "yaml_parser_scan: {ran} native comparisons plus three CALL stops, {} distinct PCs with boundaries",
         observed.len()
     );
 }

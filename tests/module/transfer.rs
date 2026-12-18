@@ -179,6 +179,10 @@ fn check_region(
     }
 }
 
+#[path = "transfer/coverage.rs"]
+mod coverage;
+use coverage::Coverage;
+
 #[path = "transfer/inflate_fast.rs"]
 mod inflate_fast;
 #[path = "transfer/inflate_table.rs"]
@@ -187,6 +191,8 @@ mod inflate_table;
 mod yaml;
 #[path = "transfer/yaml_emit.rs"]
 mod yaml_emit;
+#[path = "transfer/yaml_reader.rs"]
+mod yaml_reader;
 #[path = "transfer/yaml_scan.rs"]
 mod yaml_scan;
 #[path = "transfer/zlib.rs"]

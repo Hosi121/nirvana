@@ -85,9 +85,9 @@ fn yaml_events_clear_the_object_and_release_owned_fields_in_order() {
     let mut regs = m.initial_registers();
     regs[7] = regs[4] - 32768;
     let start = m.image.memory_offset(regs[7], 2048).unwrap();
-    let mut visits = BTreeSet::new();
+    let mut coverage = Coverage::default();
     let mut boundaries = BTreeSet::new();
-    let (mut ran, mut total, mut releases) = (0, 0, 0);
+    let (mut ran, mut releases) = (0, 0);
     for kind in 1..=10 {
         let variants = match kind {
             3 => 8,         // version directive present/absent, zero to three tag directives
@@ -168,17 +168,14 @@ fn yaml_events_clear_the_object_and_release_owned_fields_in_order() {
             let answer =
                 (projection.boundaries()[&pc] == "RET").then_some(state.state.registers[0]);
             check_region(&reader, &input, &case, pc, answer, &state.state.memory);
-            visits.extend(report.state.trace.iter().copied());
+            coverage.record(&report);
             boundaries.insert((pc, projection.boundaries()[&pc]));
             ran += 1;
-            total += report.state.trace.len();
             releases += count;
         }
     }
     assert_eq!(ran, 26);
     assert_eq!(releases, 51);
-    eprintln!(
-        "yaml_event_delete: {ran} events, {releases} releases, {total} steps, {} distinct PCs, boundaries {boundaries:#x?}",
-        visits.len()
-    );
+    coverage.check(&m, 71, 8);
+    eprintln!("yaml_event_delete: {ran} events, {releases} releases, boundaries {boundaries:x?}");
 }

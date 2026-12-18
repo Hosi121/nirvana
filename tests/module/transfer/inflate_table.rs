@@ -63,8 +63,7 @@ fn inflate_table_matches_the_native_decoder_on_success_and_both_errors() {
     let resume = resumable(&m, &scratch.0, false);
     let reader = region(&m, &scratch.0);
     let mut counts = [0; 3];
-    let mut total = 0;
-    let mut visited = BTreeSet::new();
+    let mut coverage = Coverage::default();
     let mut exits = BTreeSet::new();
     let mut partial = 0;
     for (kind, bits, lengths) in samples() {
@@ -139,16 +138,13 @@ fn inflate_table_matches_the_native_decoder_on_success_and_both_errors() {
         }
         let ret = *report.state.trace.last().unwrap();
         exits.insert(ret);
-        visited.extend(report.state.trace.iter().copied());
-        total += report.state.trace.len();
+        coverage.record(&report);
         check_resumed(&report, &resume, &[], &input, &name);
         check_region(&reader, &input, &name, ret, Some(rax), memory);
     }
     assert_eq!(counts, [10, 74, 32]);
     assert_eq!(partial, 24);
     assert_eq!(exits.len(), 1);
-    eprintln!(
-        "inflate_table: {counts:?} at -1/0/1, {partial} partial tables, {total} steps, {} distinct PCs, RETs {exits:#x?}",
-        visited.len()
-    );
+    coverage.check(&m, 336, 36);
+    eprintln!("inflate_table: {counts:?} at -1/0/1, {partial} partial tables, RETs {exits:x?}");
 }

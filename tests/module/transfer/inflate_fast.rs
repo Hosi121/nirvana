@@ -212,8 +212,7 @@ fn fast_decoder_matches_native_stream_updates_window_copies_and_errors() {
     }
     let reader = region(&m, &dir.0);
     let resume = resumable(&m, &dir.0, false);
-    let mut sites = BTreeSet::new();
-    let mut steps = 0;
+    let mut coverage = Coverage::default();
     let mut exits = [0; 3];
     for (kind, cases) in [(0, samples(false)), (1, samples(true)), (2, long_codes())] {
         for (i, s) in cases.into_iter().enumerate() {
@@ -296,8 +295,7 @@ fn fast_decoder_matches_native_stream_updates_window_copies_and_errors() {
                     ram[at], memory[at]
                 );
             }
-            sites.extend(report.state.trace.iter().copied());
-            steps += report.state.trace.len();
+            coverage.record(&report);
             // The C source returns void. Compare machine RAX only between
             // the lifted execution and the two generated views.
             check_resumed(&report, &resume, &[], &input, &case);
@@ -305,16 +303,6 @@ fn fast_decoder_matches_native_stream_updates_window_copies_and_errors() {
         }
     }
     assert_eq!(exits, [4, 208, 12]);
-    let missed: Vec<_> = m
-        .program
-        .instructions()
-        .iter()
-        .map(|step| step.address())
-        .filter(|pc| !sites.contains(pc))
-        .collect();
-    assert!(missed.is_empty(), "unvisited instructions: {missed:#x?}");
-    eprintln!(
-        "inflate_fast: {exits:?} at LEN/TYPE/BAD, {steps} steps, {} PCs",
-        sites.len()
-    );
+    coverage.check(&m, m.program.instructions().len(), 36);
+    eprintln!("inflate_fast: {exits:?} at LEN/TYPE/BAD");
 }

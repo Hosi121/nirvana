@@ -56,9 +56,8 @@ fn adler32_matches_original_and_bytewise_recurrence() {
         imports: 0,
     };
     let mut ran = 0;
-    let mut sites = BTreeSet::new();
+    let mut coverage = Coverage::default();
     let mut exits = BTreeSet::new();
-    let mut total = 0usize;
     let mut sample = |seed: u64, data: &[u8], null: bool| {
         let n = data.len();
         let expected = if null { 1 } else { reference(seed, data) };
@@ -107,9 +106,8 @@ fn adler32_matches_original_and_bytewise_recurrence() {
             Some(expected),
             &report.state.memory,
         );
-        sites.extend(report.state.trace.iter().copied());
+        coverage.record(&report);
         exits.insert(*report.state.trace.last().unwrap());
-        total += report.state.trace.len();
         ran += 1;
     };
     sample(0, &[], true);
@@ -136,18 +134,9 @@ fn adler32_matches_original_and_bytewise_recurrence() {
         );
     }
     assert_eq!(ran, 73);
-    let decoded: BTreeSet<_> = m
-        .program
-        .instructions()
-        .iter()
-        .map(|i| i.address())
-        .collect();
-    assert_eq!(sites, decoded, "every lifted instruction should be visited");
     assert_eq!(exits.len(), 4);
-    eprintln!(
-        "adler32_z: {ran} inputs, {total} steps, {} distinct PCs, RETs {exits:#x?}",
-        sites.len()
-    );
+    coverage.check(&m, m.program.instructions().len(), 13);
+    eprintln!("adler32_z: {ran} inputs, RETs {exits:x?}");
 }
 
 #[test]

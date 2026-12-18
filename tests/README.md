@@ -29,6 +29,8 @@ python3 -m unittest discover -s tools/tests
 絞り込み名は`<ケースファイル名>::<テスト名>`です。`-- --list`で確認できます。
 任意のソルバ・Clang・生成比較は`#[ignore]`で区別します。依存の準備と観測項目は[検証ガイド](../docs/verification.md)を参照してください。
 
+[zlibとLibYAMLの実行比較](../docs/evaluation.md#元のライブラリと生成したcを実行する)は、指定のELFとソース配布物を用意して `transfer::` を実行します。`--nocapture` で、入口関数で通った命令数、両方の行先を通った条件分岐数、未観測の辺と命令の先頭16件が分かります。
+
 ## 共通処理
 
 共通helperは`tests/support/`に置き、各suiteの`mod support`で使用するモジュールを選びます。
