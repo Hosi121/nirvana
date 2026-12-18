@@ -1,0 +1,104 @@
+"""Only count operations in the function and keep each original table slot."""
+import contextlib
+import io
+import json
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import audit_region_slots as audit
+
+
+def table():
+    return {"schema": "nirvana-jump-tables-v1",
+            "tables": [dict(branch=10, table=32, width=4,
+                            entries=[dict(address=32, target=16), dict(address=36, target=16)])]}
+
+
+SOURCE = b"""/* Start at 0x10 with live inputs after dispatch at 0xa.
+   Stop before shared continuation at 0x1a (26). */
+/* input_stream: input machine register 11 */
+#define write8(a,b) write(a,b)
+uint64_t nirvana_readable(uint64_t input_stream) {
+    /* goto bogus; read8(42) */
+    while (read32(input_stream)) {
+        write8(input_stream, 'Z');
+        if (read8(input_stream)) goto done;
+    }
+done:
+    return 26;
+}
+#undef write8
+"""
+
+
+class RegionSlots(unittest.TestCase):
+    def test_entry_and_function_counts(self):
+        result = audit.measure(SOURCE, 16, 10)
+        self.assertEqual(result["parameters"], [11])
+        self.assertEqual(result["boundaries"], [["shared continuation", "0x1a"]])
+        self.assertEqual([result[k] for k in ("reads", "writes", "conditional", "forever", "goto", "lines")],
+                         [2, 1, 1, 0, 1, 9])
+        for source in (SOURCE.replace(b"0xa.", b"0xb."), SOURCE.replace(b"(26)", b"(25)"),
+                       SOURCE.replace(b"\n}\n", b"")):
+            with self.assertRaises(ValueError):
+                audit.measure(source, 16, 10)
+
+    def test_holes_and_multiple_tables_are_ambiguous(self):
+        data = table()
+        data["tables"][0]["entries"][1]["address"] += 4
+        with self.assertRaisesRegex(ValueError, "noncontiguous"):
+            audit.table_from(json.dumps(data))
+        data["tables"] *= 2
+        with self.assertRaisesRegex(ValueError, "single"):
+            audit.table_from(json.dumps(data))
+
+    def test_duplicate_destinations_and_failures_stay_in_the_denominator(self):
+        def command(argv, stem, seconds):
+            self.assertEqual(seconds, 30)
+            if "--emit" in argv:
+                if "module-jumps" in argv:
+                    stem.with_suffix(".stdout").write_text(json.dumps(table()))
+                elif argv[-1] == "1":
+                    stem.with_suffix(".stdout").write_bytes(SOURCE)
+                else:
+                    return dict(status="failed")
+            elif "-O2" in argv:
+                return dict(status="timeout")
+            return dict(status="passed")
+
+        with TemporaryDirectory() as tmp, patch.object(audit, "command", command), \
+                patch.object(audit.subprocess, "check_output", return_value="test"), \
+                contextlib.redirect_stdout(io.StringIO()):
+            source = Path(tmp) / "fake"
+            source.write_bytes(b"unit")
+            out = Path(tmp) / "result"
+            result = audit.audit(source, "test", audit.sha256(b"unit"), source, out)
+            self.assertEqual(result, json.loads((out / "report.json").read_text()))
+            self.assertEqual([row["entry"] for row in result["rows"]], [16, 16])
+            self.assertEqual(result["summary"]["slots"], 2)
+            self.assertEqual(result["summary"]["measured"], 1)
+            self.assertEqual(result["summary"]["stages"]["O2"], {"timeout": 1, "not_attempted": 1})
+            self.assertEqual((out / "s1.c").read_bytes(), SOURCE)
+            self.assertFalse((out / "s0.c").exists())
+            with self.assertRaisesRegex(ValueError, "empty directory"):
+                audit.audit(source, "test", audit.sha256(b"unit"), source, out)
+
+    def test_generator_change_invalidates_measurement(self):
+        with TemporaryDirectory() as tmp, patch.object(audit.subprocess, "check_output", return_value="test"):
+            root = Path(tmp)
+            binary = root / "elf"
+            cli = root / "cli"
+            binary.write_bytes(b"input")
+            cli.write_bytes(b"before")
+
+            def change(*_):
+                cli.write_bytes(b"after")
+                return dict(status="passed")
+
+            with patch.object(audit, "command", change), self.assertRaisesRegex(ValueError, "changed"):
+                audit.audit(binary, "test", audit.sha256(b"input"), cli, root / "result")
+            self.assertIn("invalidated", json.loads((root / "result/report.json").read_text()))
