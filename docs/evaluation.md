@@ -91,6 +91,24 @@ NIRVANA_CLANG=clang-18 python3 tools/dev.py cargo test --locked --test module --
 - **関数のごく一部だけが見える出力**　4 KiB以上の3件は領域Cの再コンパイルに成功しましたが、`deflate` は11行、`inflate` は6行、`yaml_emitter_emit` は15行しかありませんでした。1,874命令位置を持つ `inflate` の最初の停止位置は、冒頭の `movq %rdx,%xmm0` です。領域を広げる際には、同じ初期状態からどこまで処理が進み、何を書き込むかを調べます。
 - **時間の上限**　`uncompress2` では再開用C、`inflate_fast` では領域Cの生成が30秒を超えました。`deflate` と `inflate` の再開用CはどちらもO0で通り、O2で30秒を超えました。生成器と再コンパイラの計測を分けます。
 
+#### 元のライブラリと生成したCを実行する
+
+[実行テスト](../tests/module/transfer.rs)では、下記の手順で用意したELFとソース配布物のSHA-256を検査し、[zlib](../tests/fixtures/transfer/adler32.c) と [LibYAML](../tests/fixtures/transfer/yaml-event.c) の比較用プログラムから元の関数を呼びます。GCCで生成Cを編集せずO0・O2の厳格なC11とUBSanで検査しました。
+
+| 入口 | 入力 | 元の関数と照合した動作 | IRで通った位置 |
+| --- | ---: | --- | ---: |
+| `adler32_z` | 73 | 返り値を1バイトずつの独立した計算とも照合 | 297/297、RET全4箇所 |
+| `yaml_event_delete` | 26 | 51回の解放の順序とイベント全体のゼロ化 | 71/78 |
+
+`adler32_z` にはNULLによる初期化、長さ0〜11,105、16と5,552の前後、異なる初期値・バイト列・アラインメントを含めました。保存レジスタと入力を含むスタック外のメモリも検査します。`yaml_event_delete` には公開APIで作った10種類のイベントを使い、版指定、タグの個数、アンカー、途中にゼロを含む値を変えました。元の関数の `free` を記録し、アドレスをゲストRAMへ対応付けます。IRと生成Cの外部処理は解放要求を記録します。解放後のアドレス再利用は再現しません。
+
+99入力のそれぞれで、再開用CはIRと停止状態・PC・命令数・残予算・解放列・全レジスタ・全RAMを比較します。領域Cは同じ入力から最初の境界まで実行し、そのPCと全RAM、RETなら直前のRAXを比較します。2形式と2最適化段階で計396件が一致しました。呼出しで止まった領域の結果には、その先の解放や書込みを含めません。
+
+```sh
+NIRVANA_TRANSFER_INPUTS="$INPUTS" python3 tools/dev.py cargo test --locked \
+  --test module -- transfer:: --ignored --nocapture
+```
+
 #### 同じ入口で再計測する
 
 入力は次の手順で一度用意します。`INPUTS` には生成された `out` の保存先を指定します。版をまたぐ保存には `target/checkpoints` 以下に空のディレクトリを用意し、保持枠が入れ替わる前に退避します。

@@ -53,3 +53,6 @@ mod bzip2_buffer;
 mod bzip2_decompress;
 #[path = "module/bzip2_region.rs"]
 mod bzip2_region;
+
+#[path = "module/transfer.rs"]
+mod transfer;
