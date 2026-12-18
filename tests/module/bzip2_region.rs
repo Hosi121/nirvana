@@ -577,7 +577,7 @@ fn every_slot_reaches_each_listed_boundary_with_the_same_memory() {
             "input_cursor = read64(input_stream)",
             "bit_buffer = read32(bit_state + 32)",
             "input_byte = read8(input_cursor)",
-            "write32(bit_state + 32, input_byte |",
+            "write32(bit_state + 32, ((uint64_t)bit_buffer << 8) | input_byte);",
             "write32(consumed_low_addr, consumed_low)",
             "consumed_high = read32(consumed_high_addr)",
         ] {
