@@ -49,7 +49,10 @@ pub struct Report {
     pub local_fallback_functions: usize,
     pub register_only_steps: usize,
     pub local_variables: usize,
+    /// Live values that must be loaded into locals on direct entry.
     pub resume_bindings: usize,
+    /// Live values already bound to canonical register storage.
+    pub canonical_resume_bindings: usize,
     pub call_reloads: usize,
     /// Runtime-guarded same-function tail transfers; residual dispatch remains.
     pub guarded_tail_transfers: usize,
@@ -160,6 +163,7 @@ fn render(module: &Module, locals: Option<&module_local_plan::Plan>) -> Result<C
                     report.local_functions += 1;
                     report.register_only_steps += local.register_steps.len();
                     report.local_variables += local.used_locals.len();
+                    report.canonical_resume_bindings += local.canonical_resume_bindings;
                     report.resume_bindings +=
                         local.steps.values().map(|s| s.resume.len()).sum::<usize>();
                     for (address, step) in &local.steps {

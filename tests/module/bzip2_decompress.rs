@@ -131,7 +131,13 @@ fn header_wait_and_instruction_suspension() {
     assert_eq!(output.report.local_fallback_functions, 0);
     assert_eq!(output.report.register_only_steps, 30);
     assert_eq!(output.report.guarded_tail_cases, 40);
-    assert!(output.report.resume_bindings > 60_000);
+    // Every previously checked binding is still covered. Machine flags and
+    // scratch values can stay in their canonical registers across a resume.
+    assert_eq!(
+        output.report.resume_bindings + output.report.canonical_resume_bindings,
+        61_586
+    );
+    assert_eq!(output.report.canonical_resume_bindings, 2_240);
     // The wait for Z starts with a register-only table target. It must
     // flow directly to the state store and the loop testing bsLive.
     let body = output

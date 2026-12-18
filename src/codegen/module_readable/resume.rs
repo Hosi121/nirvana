@@ -80,6 +80,7 @@ mod tests {
             used_locals: (0..count).collect(),
             steps,
             register_steps: Default::default(),
+            canonical_resume_bindings: 0,
         }
     }
 

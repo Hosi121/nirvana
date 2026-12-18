@@ -220,6 +220,12 @@ fn run() -> Result<(), Box<dyn Error>> {
                     output.report.resume_bindings,
                     output.report.call_reloads
                 );
+                if output.report.canonical_resume_bindings > 0 {
+                    eprintln!(
+                        "module locals: {} additional resume values in canonical registers",
+                        output.report.canonical_resume_bindings
+                    );
+                }
                 if output.report.register_only_steps > 0 {
                     eprintln!(
                         "module locals: {} register-only steps outside the direct CFG",

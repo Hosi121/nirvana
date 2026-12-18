@@ -38,6 +38,8 @@ pub struct Locals {
     pub steps: BTreeMap<u64, StepLocals>,
     /// Only the resumable renderer can repair entry into the named subset.
     pub(crate) register_steps: BTreeSet<u64>,
+    /// Checked live bindings whose storage is already the raw register.
+    pub(crate) canonical_resume_bindings: usize,
 }
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
@@ -107,13 +109,29 @@ impl Budget {
     }
 }
 
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum Mode {
+    Complete,
+    Render,
+}
+
+impl Mode {
+    // These registers already have canonical storage. Keep the flags and
+    // lifter scratch there instead of assigning, transferring and resuming
+    // a second set of local copies. GPR and XMM values still use SSA names.
+    fn named(self, register: Reg) -> bool {
+        use crate::binary::x86;
+        self == Self::Complete || register.0 < x86::CF || (x86::DF..64).contains(&register.0)
+    }
+}
+
 /// Recover immutable per-function plans. A local limit or source mismatch
 /// returns a whole-function fallback, never a partial execution plan.
 pub fn recover(
     program: &module_ir::Program,
     values: &module_values::Analysis,
 ) -> Result<Plan, String> {
-    recover_mode(program, values, false)
+    recover_mode(program, values, Mode::Complete)
 }
 
 /// Only this consumer routes incoming edges from register-only blocks
@@ -122,13 +140,13 @@ pub(crate) fn recover_for_render(
     program: &module_ir::Program,
     values: &module_values::Analysis,
 ) -> Result<Plan, String> {
-    recover_mode(program, values, true)
+    recover_mode(program, values, Mode::Render)
 }
 
 fn recover_mode(
     program: &module_ir::Program,
     values: &module_values::Analysis,
-    allow_register_steps: bool,
+    mode: Mode,
 ) -> Result<Plan, String> {
     if program.functions().len() > MAX_FUNCTIONS
         || program.register_count() != RAW
@@ -150,9 +168,7 @@ fn recover_mode(
                 .result
                 .as_ref()
                 .map_err(Clone::clone)
-                .and_then(|v| {
-                    function_plan(program, function, v, &mut budget, allow_register_steps)
-                })
+                .and_then(|v| function_plan(program, function, v, &mut budget, mode))
         };
         functions.push(FunctionLocals {
             address: function.address,
@@ -167,7 +183,7 @@ fn function_plan(
     function: &module_ir::Function,
     values: &FunctionValues,
     budget: &mut Budget,
-    allow_register_steps: bool,
+    mode: Mode,
 ) -> Result<Locals, String> {
     let end = function
         .address
@@ -288,7 +304,7 @@ fn function_plan(
     let cfg = metadata.cfg();
     let reachable = cfg.reachable_blocks();
     budget.spend(cfg.blocks().len())?;
-    if (!allow_register_steps && reachable.len() != cfg.blocks().len())
+    if (mode == Mode::Complete && reachable.len() != cfg.blocks().len())
         || graph.blocks.len() != reachable.len()
     {
         return Err("module local requires reachable coverage of every decoded instruction".into());
@@ -340,7 +356,8 @@ fn function_plan(
     if actual_edges != expected_edges || actual_edges.len() != values.lifetimes().edges.len() {
         return Err("module local CFG/SSA edge mismatch".into());
     }
-    // All source reads and writes are demanded, even dead writes and lazy arms.
+    // Seed all source reads and writes, even dead writes and lazy arms.
+    // Only values with separate storage need phi copies and resume loads.
     // Synthetic return/call observations do not seed the executable demand.
     let mut demand = vec![false; graph.values.len()];
     let mut pending = Vec::new();
@@ -381,7 +398,12 @@ fn function_plan(
     for (id, definition) in graph.values.iter().enumerate() {
         budget.spend(1)?;
         if demand[id]
-            && let Definition::Phi { block, inputs, .. } = definition
+            && let Definition::Phi {
+                block,
+                inputs,
+                register,
+            } = definition
+            && mode.named(*register)
         {
             for input in inputs {
                 budget.spend(1)?;
@@ -413,6 +435,7 @@ fn function_plan(
         *copies = schedule.copies;
     }
     let mut steps = BTreeMap::new();
+    let mut canonical_resume_bindings = 0;
     let mut used = BTreeSet::new();
     for block in cfg.blocks().iter().filter(|b| reachable.contains(&b.id)) {
         let ssa_block = blocks[&block.start];
@@ -473,8 +496,13 @@ fn function_plan(
         for index in block.instructions.clone() {
             let instruction = &source[index];
             let address = instruction.address();
-            let resume = bindings(before[&address], &demand, &current, graph, plan, budget)?;
-            budget.reserve(resume.len() + 1)?;
+            // Validate the full demanded set before choosing which values
+            // need local copies. The raw ones still count towards coverage.
+            let mut resume = bindings(before[&address], &demand, &current, graph, plan, budget)?;
+            let checked = resume.len();
+            budget.reserve(checked + 1)?;
+            resume.retain(|b| mode.named(b.register));
+            canonical_resume_bindings += checked - resume.len();
             used.extend(resume.iter().map(|b| b.local));
             let mut step = StepLocals {
                 resume,
@@ -637,6 +665,7 @@ fn function_plan(
                         return Err("module local source site mismatch".into());
                     }
                     let mut reads = Reads {
+                        mode,
                         point,
                         at: 0,
                         plan,
@@ -656,17 +685,18 @@ fn function_plan(
                                 return Err("module local source destination mismatch".into());
                             }
                             let local = Reg(RAW + plan.by_value[id.0]);
-                            let value = reads.expression(&a.value)?;
+                            let mut value = reads.expression(&a.value)?;
                             let mut assignments = Vec::with_capacity(2);
-                            if value != Expr::Register(local) {
+                            if mode.named(*register) && value != Expr::Register(local) {
                                 assignments.push(Assignment {
                                     destination: local.into(),
                                     value,
                                 });
+                                value = Expr::Register(local);
                             }
                             assignments.push(Assignment {
                                 destination: (*register).into(),
-                                value: Expr::Register(local),
+                                value,
                             });
                             assignments
                         }
@@ -721,6 +751,9 @@ fn function_plan(
                     for binding in
                         bindings(&live_block.live_out, &demand, &current, graph, plan, budget)?
                     {
+                        if !mode.named(binding.register) {
+                            continue;
+                        }
                         step.after.push(Assignment {
                             destination: Reg(RAW + binding.local).into(),
                             value: Expr::Register(binding.register),
@@ -752,6 +785,7 @@ fn function_plan(
         used_locals: used.into_iter().collect(),
         steps,
         register_steps,
+        canonical_resume_bindings,
     };
     dense_names(&mut locals, budget)?;
     Ok(locals)
@@ -863,6 +897,7 @@ fn bindings(
 }
 
 struct Reads<'a> {
+    mode: Mode,
     point: &'a PointValues,
     at: usize,
     plan: &'a crate::dataflow::ssa_locals::Plan,
@@ -884,12 +919,16 @@ impl Reads<'_> {
                 if read.register != *register {
                     return Err("module local source read order mismatch".into());
                 }
-                Expr::Register(Reg(RAW
-                    + *self
-                        .plan
-                        .by_value
-                        .get(read.value.0)
-                        .ok_or("module local read identity")?))
+                let local = *self
+                    .plan
+                    .by_value
+                    .get(read.value.0)
+                    .ok_or("module local read identity")?;
+                Expr::Register(if self.mode.named(*register) {
+                    Reg(RAW + local)
+                } else {
+                    *register
+                })
             }
             Expr::Binary(op, a, b) => Expr::binary(*op, self.expression(a)?, self.expression(b)?),
             Expr::CheckMemory { address, check } => {
