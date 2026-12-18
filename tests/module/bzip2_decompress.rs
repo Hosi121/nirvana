@@ -1,6 +1,7 @@
 //! bzip2 1.0.8, built as in large-module-entries-v2. Stop before allocation.
 use crate::support::native;
 use nirvana::{
+    ir::AccessKind,
     linked_elf::LinkedOptions,
     module_ir::{self, Limit, Limits, RejectImports, Status},
 };
@@ -91,26 +92,19 @@ fn header_wait_and_instruction_suspension() {
                     })
             };
             let report = if stop == 0 { full } else { run(budget) };
-            let status = if stop == 0 {
+            if stop == 0 {
                 let result = if i == 3 { u64::from((-5i32) as u32) } else { 0 };
                 assert_eq!(report.status, Status::Returned(result));
-                0
             } else {
                 assert_eq!(report.status, Status::Suspended(Limit::Instructions));
                 assert_eq!(report.pc, stop);
-                4
-            };
+            }
             writeln!(input, "{budget}").unwrap();
+            expected.push(observation(&report, budget));
             pc = report.pc;
             trace.extend(report.state.trace);
             memory = report.state.memory;
             regs = report.state.registers;
-            let hash = memory.iter().fold(0xcbf29ce484222325u64, |h, b| {
-                (h ^ u64::from(*b)).wrapping_mul(0x100000001b3)
-            });
-            let mut row = vec![status, pc, hash];
-            row.extend_from_slice(&regs);
-            expected.push(row);
             // A zeroed save area could hide a missing store. Change its first
             // word after the pause so the pending vector store must repair it.
             if stop == 0x1b2fe {
@@ -132,6 +126,7 @@ fn header_wait_and_instruction_suspension() {
             (0, i as u32 + 1, 0)
         );
     }
+    check_refill_boundaries(&m, state, stream, &mut expected, &mut input);
     let output = nirvana::module_readable::emit_c_with_locals(&m).unwrap();
     assert_eq!(output.report.local_fallback_functions, 0);
     assert_eq!(output.report.register_only_steps, 30);
@@ -181,6 +176,10 @@ fn header_wait_and_instruction_suspension() {
     assert!(iteration.contains("break;"));
     assert!(iteration.contains("/* 0x1b166 */"));
     assert!(iteration.contains("/* 0x1bd50 */"));
+    assert_eq!(iteration.matches("nv_add_mem32(").count(), 2);
+    for flag in 16..=20 {
+        assert!(!iteration.contains(&format!("r[{flag}] = ")));
+    }
     // The shared writeback is reached with different EAX values. Keep
     // the order of the vector and scalar stores, including interior reentry.
     assert!(iteration.contains("_result_i32_0;"));
@@ -221,6 +220,19 @@ fn header_wait_and_instruction_suspension() {
 #undef main
 #include <assert.h>
 #include <inttypes.h>
+static void observe(struct nv_module *s, uint64_t budget) {{
+    uint64_t before=s->started;
+    s->instructions_left=budget;
+    unsigned status=nv_run(s);
+    uint64_t hash=UINT64_C(14695981039346656037);
+    for(uint64_t k=0;k<s->size;++k)hash=(hash^s->memory[k])*UINT64_C(1099511628211);
+    printf("%u %" PRIu64 " %" PRIu64,status,s->pc,hash);
+    uint64_t fields[]={{s->started-before,s->instructions_left,s->imports_left,
+                       s->fault_address,s->fault_width,s->fault_access}};
+    for(unsigned k=0;k<6;++k)printf(" %" PRIu64,fields[k]);
+    for(unsigned k=0;k<80;++k)printf(" %" PRIu64,s->r[k]);
+    putchar(10);
+}}
 int main(void) {{
     struct nv_module *s=nv_create();
     assert(s);
@@ -237,17 +249,29 @@ int main(void) {{
         s->r[7]={state};s->pc={entry};s->imports_left=0;
         for(unsigned j=0;j<4;++j) {{
             assert(scanf("%" SCNu64,&budget)==1);
-            s->instructions_left=budget;
-            unsigned status=nv_run(s);
-            uint64_t hash=UINT64_C(14695981039346656037);
-            for(uint64_t k=0;k<s->size;++k)hash=(hash^s->memory[k])*UINT64_C(1099511628211);
-            printf("%u %" PRIu64 " %" PRIu64,status,s->pc,hash);
-            for(unsigned k=0;k<80;++k)printf(" %" PRIu64,s->r[k]);
-            putchar(10);
+            observe(s,budget);
             if(j==1)memset(s->memory+{d}+0xfa24,0x5a,4);
         }}
     }}
     free(s->memory);free(s);
+    uint64_t cursor;
+    uint32_t low,byte,count;
+    while(scanf("%" SCNu64 " %" SCNu32 " %" SCNu32 " %" SCNu32,&cursor,&low,&byte,&count)==4) {{
+        s=nv_create();assert(s);
+        s->r[3]={state};s->r[10]=stream;s->r[1]=0;
+        s->pc=0x1b19c;s->imports_left=0;
+        uint32_t words[]={{1,low,5}};
+        uint32_t bits[]={{0xfedcba98,byte}};
+        memcpy(s->memory+{z},&cursor,8);
+        memcpy(s->memory+{z}+8,words,sizeof words);
+        memcpy(s->memory+{d}+32,bits,sizeof bits);
+        s->memory[{z}+128]=(uint8_t)byte;
+        for(uint32_t j=0;j<count;++j) {{
+            assert(scanf("%" SCNu64,&budget)==1);
+            observe(s,budget);
+        }}
+        free(s->memory);free(s);
+    }}
 }}
 "#,
         output.code
@@ -258,10 +282,134 @@ int main(void) {{
     std::fs::write(&source, code).unwrap();
     for opt in ["-O0", "-O2"] {
         native::compile_c(&source, &exe, &[opt]);
-        let actual = native::run_fields(&exe, &input, 83);
+        let actual = native::run_fields(&exe, &input, 89);
         assert_eq!(actual.len(), expected.len());
         for (i, (a, b)) in actual.iter().zip(&expected).enumerate() {
             assert_eq!(a, b, "{opt} observation {i}");
+        }
+    }
+}
+
+fn observation(report: &module_ir::Report, budget: usize) -> Vec<u64> {
+    let (status, fault) = match report.status {
+        Status::Returned(_) => (0, [0; 3]),
+        Status::Suspended(Limit::Instructions) => (4, [0; 3]),
+        Status::Fault(f) => (
+            1,
+            [
+                f.address,
+                f.width,
+                if f.access == AccessKind::Read { 1 } else { 2 },
+            ],
+        ),
+        ref other => panic!("unexpected {other:?}"),
+    };
+    let hash = report
+        .state
+        .memory
+        .iter()
+        .fold(0xcbf29ce484222325u64, |h, b| {
+            (h ^ u64::from(*b)).wrapping_mul(0x100000001b3)
+        });
+    let steps = report.state.trace.len();
+    let mut row = vec![
+        status,
+        report.pc,
+        hash,
+        steps as u64,
+        (budget - steps) as u64,
+        0,
+    ];
+    row.extend(fault);
+    row.extend_from_slice(&report.state.registers);
+    row
+}
+
+// Exercise the join at the low counter's wrap, every label in the refill
+// loop, and the read before the store of the new bit count. These are guest
+// states at an interior PC, not inputs to the original bzip2 C API.
+fn check_refill_boundaries(
+    m: &module_ir::Module,
+    state: u64,
+    stream: u64,
+    expected: &mut Vec<Vec<u64>>,
+    input: &mut String,
+) {
+    let data = stream + 128;
+    let d = m.image.memory_offset(state, 40).unwrap();
+    let z = m.image.memory_offset(stream, 129).unwrap();
+    for (cursor, low, byte, single_step) in [
+        (data, u32::MAX, b'Z', true),
+        (state + 36, 2, b'Z', true),
+        (data, u32::MAX, b'Z', false),
+        (state + 36, 2, b'!', false),
+        (u64::MAX, 0, b'Z', false),
+    ] {
+        let mut regs = m.initial_registers();
+        regs[3] = state;
+        regs[10] = stream;
+        regs[1] = 0;
+        let mut ram = m.image.memory.clone();
+        ram[z..z + 8].copy_from_slice(&cursor.to_le_bytes());
+        for (pos, value) in [
+            (z + 8, 1),
+            (z + 12, low),
+            (z + 16, 5),
+            (d + 32, 0xfedcba98),
+            (d + 36, byte as u32),
+        ] {
+            ram[pos..pos + 4].copy_from_slice(&value.to_le_bytes());
+        }
+        ram[z + 128] = byte;
+        let mut pc = 0x1b19c;
+        let instructions = if low == u32::MAX { 29 } else { 27 };
+        let (count, budget) = if single_step {
+            (instructions, 1)
+        } else {
+            (1, instructions)
+        };
+        writeln!(input, "{cursor} {low} {byte} {count}").unwrap();
+        for _ in 0..count {
+            let report = m
+                .program
+                .run_from(
+                    pc,
+                    &regs,
+                    m.image.memory_base,
+                    &ram,
+                    Limits {
+                        instructions: budget,
+                        imports: 0,
+                    },
+                    &mut RejectImports,
+                )
+                .unwrap();
+            if cursor == u64::MAX {
+                assert!(
+                    matches!(report.status, Status::Fault(f) if f.access == AccessKind::Read && f.address == cursor && f.width == 1)
+                );
+            } else {
+                assert_eq!(report.status, Status::Suspended(Limit::Instructions));
+            }
+            writeln!(input, "{budget}").unwrap();
+            expected.push(observation(&report, budget));
+            pc = report.pc;
+            ram = report.state.memory;
+            regs = report.state.registers;
+        }
+        let word = |o| u32::from_le_bytes(ram[o..o + 4].try_into().unwrap());
+        if cursor == u64::MAX {
+            assert_eq!(pc, 0x1b178);
+            assert_eq!((word(d + 32), word(d + 36)), (0xfedcba98, byte as u32));
+            assert_eq!((word(z + 8), word(z + 12)), (1, low));
+        } else {
+            assert_eq!(pc, if byte == b'Z' { 0x1b0e3 } else { 0x1b1b4 });
+            assert_eq!((word(d + 32), word(d + 36)), (0xdcba9800 | byte as u32, 0));
+            assert_eq!(&ram[z..z + 8], &(cursor + 1).to_le_bytes());
+            assert_eq!(
+                (word(z + 8), word(z + 12), word(z + 16)),
+                (0, low.wrapping_add(1), if low == u32::MAX { 6 } else { 5 })
+            );
         }
     }
 }
