@@ -128,7 +128,7 @@ fn header_wait_and_instruction_suspension() {
     }
     check_state_dispatch(&m, state, stream, &mut expected, &mut input);
     check_refill_boundaries(&m, state, stream, &mut expected, &mut input);
-    assert_eq!(expected.len(), 235);
+    assert_eq!(expected.len(), 355);
     let tab = m.image.memory_offset(table.table, 160).unwrap();
     let output = nirvana::module_readable::emit_c_with_locals(&m).unwrap();
     assert_eq!(output.report.local_fallback_functions, 0);
@@ -331,7 +331,7 @@ int main(void) {{
         }}
     }}
     free(s->memory);free(s);
-    for(unsigned slot=0;slot<40;++slot) for(unsigned mode=0;mode<3;++mode) {{
+    for(unsigned slot=0;slot<40;++slot) for(unsigned mode=0;mode<4;++mode) {{
         s=nv_create();assert(s);
         if(mode==2) memcpy(s->memory+{tab}+4*slot,s->memory+{tab}+4*((slot+1)%40),4);
         memset(s->memory+{d},0,65536);
@@ -340,13 +340,19 @@ int main(void) {{
         s->memory[{d}+8]=(uint8_t)(11+slot);
         int32_t negative=-8;
         memcpy(s->memory+{d}+36,&negative,4);
-        s->memory[{d}+0xfa64]=9;
+        if(mode==3) {{
+            for(unsigned k=0;k<108;++k)
+                s->memory[{d}+0xfa24+k]=(uint8_t)(17*k+slot+1);
+            for(unsigned k=32;k<48;++k) s->r[k]=UINT64_C(0x1234567800000000)+k;
+        }}
+        uint32_t width=9;
+        memcpy(s->memory+{d}+0xfa64,&width,4);
         memcpy(s->memory+{z},&data,8);
         s->memory[{z}+8]=1;
         memset(s->memory+{z}+12,0xff,4);
         s->memory[{z}+128]=0xff;
         s->r[7]={state};s->pc={entry};s->imports_left=0;
-        for(unsigned i=0;i<1u+(mode==1);++i) {{
+        for(unsigned i=0;i<1u+(mode==1)+2u*(mode==3);++i) {{
             assert(scanf("%" SCNu64,&budget)==1);
             observe(s,budget);
         }}
@@ -425,8 +431,10 @@ fn observation(report: &module_ir::Report, budget: usize) -> Vec<u64> {
 
 // For every table slot, run once through the key guard, once through
 // that same guard with a pause inside the target, and once with a stale
-// initial key/PC pair. A signed -8 count makes the first byte trigger a
-// carry and then an input wait, even in the one-bit states.
+// initial key/PC pair. A fourth run restores distinct saved values and
+// suspends on both sides of the first handler instruction. A signed -8
+// count makes the first byte trigger a carry and then an input wait,
+// even in the one-bit states.
 fn check_state_dispatch(
     m: &module_ir::Module,
     state: u64,
@@ -440,7 +448,7 @@ fn check_state_dispatch(
     let z = m.image.memory_offset(stream, 160).unwrap();
     let before = expected.len();
     for slot in 0..40 {
-        for mode in 0..3 {
+        for mode in 0..4 {
             let actual = if mode == 2 { (slot + 1) % 40 } else { slot };
             let target = table.entries[actual].target;
             let mut memory = m.image.memory.clone();
@@ -450,12 +458,20 @@ fn check_state_dispatch(
             memory[d..d + 8].copy_from_slice(&stream.to_le_bytes());
             memory[d + 8] = 11 + slot as u8;
             memory[d + 36..d + 40].copy_from_slice(&(-8i32).to_le_bytes());
-            memory[d + 0xfa64] = 9;
+            let mut regs = m.initial_registers();
+            if mode == 3 {
+                for (k, byte) in memory[d + 0xfa24..d + 0xfa90].iter_mut().enumerate() {
+                    *byte = (17 * k + slot + 1) as u8;
+                }
+                for (k, reg) in regs.iter_mut().enumerate().take(48).skip(32) {
+                    *reg = 0x1234_5678_0000_0000 + k as u64;
+                }
+            }
+            memory[d + 0xfa64..d + 0xfa68].copy_from_slice(&9u32.to_le_bytes());
             memory[z..z + 8].copy_from_slice(&(stream + 128).to_le_bytes());
             memory[z + 8] = 1;
             memory[z + 12..z + 16].fill(0xff);
             memory[z + 128] = 0xff;
-            let mut regs = m.initial_registers();
             regs[7] = state;
             let run = |pc, regs: &[u64], ram: &[u8], instructions| {
                 m.program
@@ -483,12 +499,21 @@ fn check_state_dispatch(
             assert_eq!(full.status, Status::Returned(0), "slot {slot}, mode {mode}");
             assert_eq!(&full.state.memory[z + 8..z + 16], [0; 8]);
             assert_eq!(full.state.memory[z + 16], 1);
-            if mode == 1 {
+            if mode == 1 || mode == 3 {
                 let limit = pos + 2;
-                let paused = run(m.program.entry(), &regs, &memory, limit);
+                let (paused, slice) = if mode == 3 {
+                    let at = run(m.program.entry(), &regs, &memory, pos + 1);
+                    assert_eq!(at.status, Status::Suspended(Limit::Instructions));
+                    assert_eq!(at.pc, target);
+                    expected.push(observation(&at, pos + 1));
+                    writeln!(input, "{}", pos + 1).unwrap();
+                    (run(at.pc, &at.state.registers, &at.state.memory, 1), 1)
+                } else {
+                    (run(m.program.entry(), &regs, &memory, limit), limit)
+                };
                 assert_eq!(paused.status, Status::Suspended(Limit::Instructions));
                 assert_eq!(paused.pc, full.state.trace[limit]);
-                expected.push(observation(&paused, limit));
+                expected.push(observation(&paused, slice));
                 let resumed = run(
                     paused.pc,
                     &paused.state.registers,
@@ -500,14 +525,14 @@ fn check_state_dispatch(
                 assert!(resumed.state.memory == full.state.memory);
                 assert_eq!(resumed.state.trace, full.state.trace[limit..]);
                 expected.push(observation(&resumed, budget));
-                writeln!(input, "{limit}").unwrap();
+                writeln!(input, "{slice}").unwrap();
             } else {
                 expected.push(observation(&full, budget));
             }
             writeln!(input, "{budget}").unwrap();
         }
     }
-    assert_eq!(expected.len() - before, 160);
+    assert_eq!(expected.len() - before, 280);
 }
 
 // Exercise the join at the low counter's wrap, every label in the refill
