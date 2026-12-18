@@ -261,36 +261,28 @@ pub(crate) fn append_helpers(program: &Program, code: &mut String) {
     }
 }
 
-/// Module effects can carry expressions outside their scalar shape metadata.
-pub(crate) fn append_module_helpers(program: &Program, code: &mut String) {
-    append_zero_count_helpers(program, code);
-    if program.uses_unary_operator(UnaryOp::PopulationCount) {
-        code.push_str(POPULATION_HELPER);
-    }
-    code.push_str(&definitions(|_| true));
-    for (_, _, definition) in EXTEND_HELPERS {
-        code.push_str(definition);
-    }
-}
-
 /// Readable expression selection can eliminate an operation's last use.
 pub(crate) fn selected_helpers(code: &str) -> String {
-    let mut out = definitions(|op| code.contains(&format!("{}(", helper_name(op).unwrap())));
+    required_helpers(|name| code.contains(&format!("{name}(")))
+}
+
+pub(crate) fn required_helpers(used: impl Fn(&str) -> bool) -> String {
+    let mut out = definitions(|op| used(helper_name(op).unwrap()));
     for (name, definition) in ZERO_COUNT_HELPERS {
-        if code.contains(&format!("{name}(")) {
+        if used(name) {
             out.push_str(definition);
         }
     }
-    if code.contains("nirvana_popcount64(") {
+    if used("nirvana_popcount64") {
         out.push_str(POPULATION_HELPER);
     }
     for (_, name, definition) in EXTEND_HELPERS {
-        if code.contains(&format!("{name}(")) {
+        if used(name) {
             out.push_str(definition);
         }
     }
     for (name, definition) in SIGNED_WORD_HELPERS {
-        if code.contains(&format!("{name}(")) {
+        if used(name) {
             out.push_str(definition);
         }
     }

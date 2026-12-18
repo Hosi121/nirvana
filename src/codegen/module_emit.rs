@@ -8,6 +8,7 @@ use std::fmt::Write;
 
 use crate::codegen::emit::{Expressions, integer, validate_program};
 use crate::model::ir::{AccessKind, Control};
+use crate::model::memory::Layout;
 use crate::model::module_ir::{Instruction, Module, REGISTER_COUNT, ROOT_RETURN, Target};
 
 const RUNTIME: &str = include_str!("module_emit/runtime.h");
@@ -26,17 +27,7 @@ pub fn emit_c(module: &Module) -> Result<String, String> {
     // A fixed shape describes expression metadata; it never rewrites the
     // module's call/return dispatch or ordered lifted assignments.
     let expressions = Expressions::new(program.shape());
-    let mut code = String::from("#define _POSIX_C_SOURCE 200809L\n");
-    code.push_str(&runtime_header(module));
-    integer::append_module_helpers(program.shape(), &mut code);
-    if program
-        .instructions()
-        .iter()
-        .any(|i| matches!(i, Instruction::Divide { .. }))
-    {
-        code.push_str(crate::binary::x86::divide::C_HELPER);
-    }
-    code.push_str(&posix_header(module));
+    let mut code = String::new();
     code.push_str("\nstatic unsigned nv_run(struct nv_module *s) {\n    uint64_t *r=s->r;\n    struct nirvana_memory m={s};\n    (void)r; (void)m;\n    if(setjmp(s->jump)!=0) return s->status;\n    for(;;) {\n");
     writeln!(
         code,
@@ -190,13 +181,52 @@ pub fn emit_c(module: &Module) -> Result<String, String> {
         code.push_str("            s->pc=nv_read(s,r[4],8);\n            r[4]+=UINT64_C(8);\n            break;\n        }\n");
     }
     code.push_str("        default: return s->status=2;\n        }\n    }\n}\n");
-    code.push_str(&image_initialization(module)?);
-    Ok(code)
+    complete(module, code)
 }
 
-pub(crate) fn runtime_header(module: &Module) -> String {
-    let mut code = format!("/* execution profile: {} */\n", module.program.model_id());
-    if let Some(layout) = &module.image.memory_layout {
+/// Lower the whole module body before choosing support definitions. A
+/// transfer operand or an extracted helper can need operations missing
+/// from the scalar CFG, and a readable expression can remove the last use.
+pub(crate) fn complete(module: &Module, mut body: String) -> Result<String, String> {
+    let uses = crate::codegen::c_tokens::helper_calls(&body);
+    let mut header = String::from("#define _POSIX_C_SOURCE 200809L\n");
+    writeln!(
+        header,
+        "/* execution profile: {} */",
+        module.program.model_id()
+    )
+    .unwrap();
+    let layout = module.image.memory_layout.as_ref();
+    let imports = !module.program.imports().is_empty();
+    match uses {
+        Some(calls) => {
+            select_runtime(&mut header, &calls, imports, layout);
+            header.push_str(&integer::required_helpers(|name| calls.contains(name)));
+        }
+        None => {
+            sparse_layout(layout, &mut header);
+            header.push_str(RUNTIME);
+            header.push_str(&integer::selected_helpers(&body));
+        }
+    }
+    if module
+        .program
+        .instructions()
+        .iter()
+        .any(|i| matches!(i, Instruction::Divide { .. }))
+    {
+        header.push_str(crate::binary::x86::divide::C_HELPER);
+    }
+    if imports {
+        header.push_str(&posix_header(module));
+    }
+    body.insert_str(0, &header);
+    body.push_str(&image_initialization(module)?);
+    Ok(body)
+}
+
+fn sparse_layout(layout: Option<&Layout>, code: &mut String) {
+    if let Some(layout) = layout {
         writeln!(
             code,
             "#define NV_SPARSE_REGION_COUNT {}",
@@ -214,21 +244,48 @@ pub(crate) fn runtime_header(module: &Module) -> String {
         }
         code.push_str("}\n");
     }
-    code.push_str(RUNTIME);
-    if module.program.shape().uses_memory_checks() {
-        code.push_str(r#"
-static inline uint64_t nirvana_check_memory(struct nirvana_memory *m, uint64_t address, uint64_t width, unsigned alignment, unsigned access) {
-    struct nv_module *s=m->state;
-    (void)nv_check(s, address, width, access);
-    if (address & (alignment - UINT64_C(1))) {
-        s->status=1; s->fault_address=address; s->fault_width=width; s->fault_access=access;
-        longjmp(s->jump,1);
-    }
-    return address;
 }
-"#);
+
+// runtime.h has declarations followed by top-level static inline definitions,
+// in dependency order. Keep the original spelling and order of selected
+// definitions. The full header is also used by the standalone ABI tests.
+fn select_runtime(
+    code: &mut String,
+    calls: &std::collections::BTreeSet<&str>,
+    imports: bool,
+    layout: Option<&Layout>,
+) {
+    const START: &str = "\nstatic inline ";
+    let mut sections = RUNTIME.split(START);
+    let prelude = sections.next().unwrap();
+    let sections: Vec<_> = sections.collect();
+    let mut needed = calls.clone();
+    if imports {
+        // The POSIX bridge also uses nv_available via NV_GUEST_REMAINING.
+        needed.extend(["nv_read", "nv_write", "nv_available"]);
     }
-    code
+    let mut selected = Vec::new();
+    for part in sections.into_iter().rev() {
+        let (signature, rest) = part.split_once('(').expect("runtime function");
+        let name = signature
+            .split_ascii_whitespace()
+            .last()
+            .expect("runtime name");
+        if needed.contains(name) {
+            needed.extend(crate::codegen::c_tokens::helper_calls(rest).expect("runtime body"));
+            selected.push(part);
+        }
+    }
+    // A terminal instruction may never touch guest memory, even in a
+    // sparse image. Only the accessors reference the address translation table.
+    if needed.contains("nv_check") {
+        sparse_layout(layout, code);
+    }
+    code.push_str(prelude);
+    for part in selected.into_iter().rev() {
+        code.push_str(START);
+        code.push_str(part);
+    }
 }
 
 pub(crate) fn divide_statement(
@@ -261,7 +318,7 @@ pub(crate) fn divide_statement(
     .unwrap();
     Ok(())
 }
-pub(crate) fn posix_header(module: &Module) -> String {
+fn posix_header(module: &Module) -> String {
     use crate::binary::loader::StandardStream;
     let mut code = String::from(
         "\n#define NV_GUEST_STDOUT(s) nv_guest_stdout(s)\nstatic inline FILE *nv_guest_stdout(struct nv_module *s) {\n",
@@ -374,7 +431,7 @@ fn initial_bytes(code: &mut String, memory: &[u8]) {
     code.push_str("};\n");
 }
 
-pub(crate) fn image_initialization(module: &Module) -> Result<String, String> {
+fn image_initialization(module: &Module) -> Result<String, String> {
     let (size, base, root_sp) = image_layout(module)?;
     let program = &module.program;
     let mut code = String::new();
@@ -465,4 +522,46 @@ pub(crate) fn comment(value: &str) -> String {
         }
     }
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::codegen::c_tokens::helper_calls;
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn runtime_sections_keep_dependencies_and_the_complete_header_order() {
+        let selected = |code: &str, imports| {
+            let mut out = String::new();
+            select_runtime(&mut out, &helper_calls(code).unwrap(), imports, None);
+            out
+        };
+        let all = selected(RUNTIME, false);
+        assert_eq!(all, RUNTIME);
+        let narrow = selected("nv_step(s); nv_movs(s,8,1);", false);
+        let calls = helper_calls(&narrow).unwrap();
+        assert_eq!(
+            calls,
+            BTreeSet::from([
+                "nv_step",
+                "nv_movs",
+                "nv_string_transfer",
+                "nv_read",
+                "nv_write",
+                "nv_check"
+            ])
+        );
+        let posix = selected("nv_step(s);", true);
+        assert_eq!(
+            helper_calls(&posix).unwrap(),
+            BTreeSet::from(["nv_step", "nv_read", "nv_write", "nv_check", "nv_available"])
+        );
+        let read = selected("nirvana_load(&m,0,8);", false);
+        assert_eq!(
+            helper_calls(&read).unwrap(),
+            BTreeSet::from(["nirvana_load", "nv_read", "nv_check"])
+        );
+        assert!(selected("nv_step(s);", false).contains("struct nirvana_memory {"));
+    }
 }

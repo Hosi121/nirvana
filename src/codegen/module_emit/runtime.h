@@ -30,6 +30,8 @@ struct nv_module {
     jmp_buf jump;
 };
 
+struct nirvana_memory { struct nv_module *state; };
+
 static inline uint64_t nv_check(struct nv_module *s,uint64_t address,uint64_t width,unsigned access) {
 #if NV_SPARSE_REGION_COUNT
     const unsigned permissions=access==0 ? 0 : access==1 ? 4 : 2;
@@ -126,7 +128,6 @@ static inline void nv_stos(struct nv_module *s,unsigned width,unsigned repeat) {
 static inline void nv_movs(struct nv_module *s,unsigned width,unsigned repeat) {
     nv_string_transfer(s,width,repeat,1);
 }
-struct nirvana_memory { struct nv_module *state; };
 static inline uint64_t nirvana_offset(struct nirvana_memory *m,uint64_t address,uint64_t width) {
     return nv_check(m->state,address,width,2);
 }
@@ -140,4 +141,13 @@ static inline unsigned nv_step(struct nv_module *s) {
     if(s->instructions_left==0) { s->status=4; return 0; }
     --s->instructions_left; ++s->started;
     return 1;
+}
+static inline uint64_t nirvana_check_memory(struct nirvana_memory *m, uint64_t address, uint64_t width, unsigned alignment, unsigned access) {
+    struct nv_module *s=m->state;
+    (void)nv_check(s, address, width, access);
+    if (address & (alignment - UINT64_C(1))) {
+        s->status=1; s->fault_address=address; s->fault_width=width; s->fault_access=access;
+        longjmp(s->jump,1);
+    }
+    return address;
 }

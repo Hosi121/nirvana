@@ -23,9 +23,7 @@ use std::fmt::Write;
 use crate::codegen::emit::{Expressions, integer, validate_program};
 use crate::codegen::goto_layout::loops::LoopLayout;
 use crate::codegen::loop_labels::LoopLabels;
-use crate::codegen::module_emit::{
-    c_string, comment, image_initialization, posix_header, runtime_header,
-};
+use crate::codegen::module_emit::{c_string, comment, complete};
 use crate::codegen::module_outline::{FunctionPlan, Plan, StepSite};
 use crate::control_flow::structure::Node;
 use crate::dataflow::{
@@ -234,18 +232,7 @@ fn render(module: &Module, with_locals: bool) -> Result<COutput, String> {
             }
         }
     }
-    let mut code = String::from("#define _POSIX_C_SOURCE 200809L\n");
-    code.push_str(&runtime_header(module));
-    integer::append_module_helpers(module.program.shape(), &mut code);
-    if module
-        .program
-        .instructions()
-        .iter()
-        .any(|i| matches!(i, Instruction::Divide { .. }))
-    {
-        code.push_str(crate::binary::x86::divide::C_HELPER);
-    }
-    code.push_str(&posix_header(module));
+    let mut code = String::new();
     code.push_str(
         "\n#ifndef NV_HOST_DEPTH_LIMIT\n#define NV_HOST_DEPTH_LIMIT 64\n#endif\n#if NV_HOST_DEPTH_LIMIT < 1 || NV_HOST_DEPTH_LIMIT > 256\n#error NV_HOST_DEPTH_LIMIT_must_be_between_1_and_256\n#endif\n\n\
          struct nv_frame { struct nv_module *state; unsigned depth,yielded; };\n\
@@ -284,11 +271,6 @@ static inline int nv_begin_step(struct nv_frame *f, uint64_t pc) {
             .unwrap_or(256)
             .clamp(1, 256);
         writeln!(code, "\n#define NV_LOCAL_FRAME_DEPTH_CAP {cap}\n#define NV_EFFECTIVE_HOST_DEPTH ((NV_HOST_DEPTH_LIMIT < NV_LOCAL_FRAME_DEPTH_CAP) ? NV_HOST_DEPTH_LIMIT : NV_LOCAL_FRAME_DEPTH_CAP)").unwrap();
-    }
-    for (name, definition) in integer::SIGNED_WORD_HELPERS {
-        if bodies.contains(&format!("{name}(")) {
-            code.push_str(definition);
-        }
     }
     code.push_str(&renderer.helpers);
     code.push_str(&bodies);
@@ -343,7 +325,7 @@ static inline int nv_begin_step(struct nv_frame *f, uint64_t pc) {
         &format!("if(s->pc==UINT64_C({ROOT_RETURN})) return s->status=0;"),
     );
     code.push_str("        frame.yielded=0;\n        nv_dispatch(&frame);\n        if(s->status) return s->status;\n    }\n}\n");
-    code.push_str(&image_initialization(module)?);
+    let code = complete(module, code)?;
     if locals.is_some() && code.len() > 64 * 1024 * 1024 {
         return Err("module local C output limit".into());
     }

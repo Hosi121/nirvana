@@ -1,4 +1,5 @@
 //! Bounded lexer for the C subset emitted by this backend.
+use std::collections::BTreeSet;
 use std::ops::Range;
 
 pub(super) const MAX_BYTES: usize = 16 * 1024 * 1024;
@@ -24,9 +25,40 @@ pub(super) fn tokens(code: &str) -> Option<Vec<Token>> {
     {
         return None;
     }
+    let mut result = Vec::new();
+    scan(code, |token| {
+        if result.len() == MAX_TOKENS {
+            return None;
+        }
+        result.push(token);
+        Some(())
+    })?;
+    Some(result)
+}
+
+// Module bodies can exceed the token-vector budget. Retain only distinct
+// helper names; comments, strings, character literals and longer identifiers
+// that happen to contain a helper's name must not cause unused definitions.
+pub(super) fn helper_calls(code: &str) -> Option<BTreeSet<&str>> {
+    let mut calls = BTreeSet::new();
+    let mut previous = None;
+    scan(code, |token| {
+        let text = token.text(code);
+        if text == "("
+            && let Some(name) = previous
+        {
+            calls.insert(name);
+        }
+        previous = (token.identifier && (text.starts_with("nv_") || text.starts_with("nirvana_")))
+            .then_some(text);
+        Some(())
+    })?;
+    Some(calls)
+}
+
+fn scan(code: &str, mut visit: impl FnMut(Token) -> Option<()>) -> Option<()> {
     let bytes = code.as_bytes();
     let mut at = 0;
-    let mut result = Vec::new();
     while at < bytes.len() {
         let start = at;
         let c = bytes[at];
@@ -87,16 +119,13 @@ pub(super) fn tokens(code: &str) -> Option<Vec<Token>> {
                 1
             };
         }
-        if result.len() == MAX_TOKENS {
-            return None;
-        }
-        result.push(Token {
+        visit(Token {
             start,
             end: at,
             identifier,
-        });
+        })?;
     }
-    Some(result)
+    Some(())
 }
 
 pub(super) fn function_body(code: &str, tokens: &[Token]) -> Option<Range<usize>> {
@@ -157,4 +186,27 @@ pub(super) fn name_operations(code: &str) -> bool {
         definition = definition && line.trim_end().ends_with('\\');
     }
     false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn only_complete_helper_calls_are_dependencies() {
+        let code = r#"
+            // nv_unused(u)
+            return nv_run /* nirvana_load(foo) */ (nirvana_load64(s, 3), "nv_movs(", my_nirvana_store());
+            nv_posix_call(s, "quoted \" nirvana_sext8(");
+            other = nv_movs; ch='(';
+        "#;
+        assert_eq!(
+            helper_calls(code),
+            Some(BTreeSet::from([
+                "nv_run",
+                "nirvana_load64",
+                "nv_posix_call"
+            ]))
+        );
+        assert!(helper_calls("/* unclosed").is_none());
+    }
 }

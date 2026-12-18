@@ -622,3 +622,151 @@ unused_import:
     .to_string();
     assert!(error.contains("unsupported direct target"), "{error}");
 }
+
+fn without_imports(scratch: &native::Scratch, body: &str) -> Module {
+    let source = scratch.0.join("freestanding.S");
+    let executable = scratch.0.join("guest");
+    std::fs::write(
+        &source,
+        format!(
+            concat!(
+                ".text\n.globl main\n.type main,@function\nmain:\n{}\n",
+                ".size main,.-main\n.section .note.GNU-stack,\"\",@progbits\n"
+            ),
+            body
+        ),
+    )
+    .unwrap();
+    native::compile(
+        Command::new("cc")
+            .args([
+                "-nostdlib",
+                "-no-pie",
+                "-Wl,--build-id=none",
+                "-Wl,-e,main",
+                "-Wl,--section-start=.far=0x13370000",
+            ])
+            .arg(source)
+            .arg("-o")
+            .arg(&executable),
+    );
+    let m = module_ir::lift_elf(
+        &std::fs::read(executable).unwrap(),
+        "main",
+        LinkedOptions {
+            load_bias: 0,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert!(m.program.imports().is_empty());
+    m
+}
+
+fn emit_modes(m: &Module) -> [String; 3] {
+    [
+        nirvana::module_emit::emit_c(m).unwrap(),
+        nirvana::module_readable::emit_c(m).unwrap().code,
+        nirvana::module_readable::emit_c_with_locals(m)
+            .unwrap()
+            .code,
+    ]
+}
+
+const COPY_WORD: &str = r#"
+    sub $32,%rsp
+    movq $127,(%rsp)
+    mov %rsp,%rsi
+    lea 8(%rsp),%rdi
+    mov $1,%ecx
+    rep movsq
+    movsbl 8(%rsp),%eax
+    add $32,%rsp
+    ret"#;
+
+const SPARSE_TRAP: &str = r#"
+    ud2
+    .pushsection .far,"aw",@progbits
+    .quad 42
+    .popsection"#;
+
+#[test]
+fn module_support_follows_emitted_calls_even_without_imports() {
+    let scratch = native::Scratch::new();
+    for (body, copy) in [("mov $127,%eax\nret", false), (COPY_WORD, true)] {
+        let m = without_imports(&scratch, body);
+        for code in emit_modes(&m) {
+            for absent in [
+                "nv_posix_call(",
+                "nv_available(",
+                "nv_stos(",
+                "nirvana_srem64(",
+                "nirvana_sext16(",
+            ] {
+                assert!(!code.contains(absent), "{absent}");
+            }
+            assert!(code.contains("static inline uint64_t nv_read("));
+            for helper in ["nv_write", "nv_movs", "nv_string_transfer"] {
+                assert_eq!(
+                    code.contains(&format!("static inline void {helper}(")),
+                    copy,
+                    "{helper}"
+                );
+            }
+            if !copy {
+                assert!(!code.contains("nirvana_load("));
+            }
+            let exe = compile(&scratch, &code, "-O2");
+            assert_eq!(run(&exe).status.code(), Some(127));
+        }
+    }
+}
+
+#[test]
+fn sparse_trap_needs_no_guest_memory_accessors() {
+    let scratch = native::Scratch::new();
+    let m = without_imports(&scratch, SPARSE_TRAP);
+    assert!(m.image.memory_layout.is_some());
+    for code in emit_modes(&m) {
+        assert!(!code.contains("nv_check("));
+        let exe = compile(&scratch, &code, "-O2");
+        let output = run(&exe);
+        assert_eq!(output.status.code(), Some(11));
+        assert!(String::from_utf8_lossy(&output.stderr).contains("status=11 "));
+    }
+}
+
+#[test]
+#[ignore = "requires Clang; set NIRVANA_CLANG"]
+fn clang_accepts_module_support_at_both_optimization_levels() {
+    let scratch = native::Scratch::new();
+    let compiler = std::env::var_os("NIRVANA_CLANG").unwrap_or_else(|| "clang".into());
+    let source = scratch.0.join("generated.c");
+    let exe = scratch.0.join("program");
+    for (m, expected) in [
+        (without_imports(&scratch, "mov $127,%eax\nret"), 127),
+        (without_imports(&scratch, COPY_WORD), 127),
+        (without_imports(&scratch, SPARSE_TRAP), 11),
+        (
+            module(
+                &scratch,
+                ".text\n.globl main\n.type main,@function\nmain: mov $127,%eax\nret\n.size main,.-main",
+            ),
+            127,
+        ),
+    ] {
+        for code in emit_modes(&m) {
+            std::fs::write(&source, code).unwrap();
+            for opt in ["-O0", "-O2"] {
+                native::compile(
+                    Command::new(&compiler)
+                        .args(["-std=c11", "-Wall", "-Wextra", "-Werror", "-pedantic", opt])
+                        .arg(&source)
+                        .arg("-o")
+                        .arg(&exe),
+                );
+                assert_eq!(run(&exe).status.code(), Some(expected));
+            }
+        }
+    }
+}

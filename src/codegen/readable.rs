@@ -24,12 +24,12 @@ mod byte_guard;
 mod continuations;
 mod declarations;
 mod dispatch;
+use super::c_tokens;
 pub use continuations::{
     ContinuationEvidence, EFFECT_ORDER_MODEL_ID as CONTINUATION_EFFECT_ORDER_MODEL_ID,
     EffectOrderEvidence, MODEL_ID as CONTINUATION_MODEL_ID,
     STORE_ORDER_MODEL_ID as CONTINUATION_STORE_ORDER_MODEL_ID, StoreOrderEvidence,
 };
-mod c_tokens;
 mod gotos;
 mod idioms;
 mod late_declarations;
