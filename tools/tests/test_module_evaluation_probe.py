@@ -62,10 +62,28 @@ class ModuleEvaluationProbe(unittest.TestCase):
             memory.write_bytes(bytes([saved[0]^1])+saved[1:])
             with self.assertRaisesRegex(ValueError,'RAM digest'): module_profile.replay(out)
 
+    def test_ud2_records_an_invalid_opcode_at_the_original_pc_unless_suspended(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            elf, _ = self.build(root, 'ud2')
+            report, out = self.run_probe(root, elf)
+            self.assertEqual(report['status'], 'passed')
+            self.assertEqual(report['native_compared'], 0)
+            cases = module_profile.words(out / 'cases.tsv', 6)
+            expected = module_profile.words(out / 'expected.tsv', 94)
+            self.assertEqual(len(cases), 8)
+            self.assertEqual([row[5] for row in cases], [1024, 0, 1, 2, 4, 8, 16, 32])
+            for case, row in zip(cases, expected, strict=True):
+                budget = case[5]
+                started = int(budget > 0)
+                self.assertEqual(row[5:9], [11 if started else 4, report['entry'], started, budget - started])
+            self.assertEqual(module_profile.replay(out)['generated_rows'], 8 * 6)
+
     def test_decode_and_oracle_failures_keep_the_requested_denominator(self):
         for variant in ['unsupported','bad-oracle']:
             with self.subTest(variant=variant),tempfile.TemporaryDirectory() as directory:
-                root=Path(directory);elf,_=self.build(root,'ud2' if variant=='unsupported' else 'xor %eax,%eax\nret')
+                # A lone opcode escape at the end of the symbol is truncated.
+                root=Path(directory);elf,_=self.build(root,'.byte 0x0f' if variant=='unsupported' else 'xor %eax,%eax\nret')
                 report,_=self.run_probe(root,elf,None if variant=='unsupported' else root/'missing-oracle')
                 self.assertEqual(report['status'],'unsupported' if variant=='unsupported' else 'evaluator_error')
                 self.assertTrue(report['reason'])
