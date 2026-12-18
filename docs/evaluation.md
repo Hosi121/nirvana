@@ -48,6 +48,24 @@ python3 tools/audit_large_elf.py --verify-checkpoint tools/corpora/large-program
 
 一つのmanaged runへ入力・生成C・実行比較をまとめます。`evaluation/checkpoint.json`と`observations.tsv`は全件の集計、`leaves-checkpoint.json`は具体実行の結果です。[別ディレクトリでの再現](../tools/corpora/large-programs-v1.reproduction.json)も通り、同じ入力バイナリのhash、時間以外の全2,586行、271件の生成Cのhash、4関数の実行観測が一致しました。長期保存にはcheckpointと観測表を残し、配布ソース・実行ファイル・中間生成物は[容量管理](../README.md#開発)付きの短期出力として扱います。
 
+### 再開用Cに含める補助関数
+
+[既存11入口](../tools/corpora/large-module-entries-v2.json)で `31004aa` と `11f8ee6` の未編集の `module-locals-c` を[比較しました](research/module-support-v1.json)。GCC 13.3 と Clang 18.1.3 でそれぞれ C11、`-Wall -Wextra -Werror -pedantic`、O0とO2でオブジェクトを作ります。Clangには診断数を制限しない `-ferror-limit=0` も付けました。各処理30秒、アドレス空間1 GiB、出力16 MiBです。
+
+| 生成器 | C生成 | GCC O0 | GCC O2 | Clang O0 | Clang O2 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `31004aa` | 8/11 | 8/11 | 8/11 | 0/11 | 0/11 |
+| `11f8ee6` | 8/11 | 8/11 | 8/11 | 8/11 | 6/11 |
+
+旧版は8件ともClangで未使用関数の診断を受けました。[出力器](../src/codegen/module_emit.rs)はC本文を生成してから、実際に呼ぶ関数と、その関数から必要になる処理を選びます。コメント・文字列中の名前を除き、外部関数の橋渡しが使うメモリ操作も含めます。8ファイルから合計113個の補助関数定義を省き、20,796 bytes減りました。モジュールIRと、各ファイルの最初の関数コメントから末尾までの全バイトは同一です。比較記録の `remainder_sha256` はこの末尾までを指します。診断名は先頭4,096文字に現れたものだけです。
+
+Clang O2では `SHA3Final` と `BZ2_decompress` が時間切れでした。両版で生成に失敗したのはSQLite・Lua・bzip2の各 `main` で、共通の分母に含めています。手元で[補助関数の実行検査](../tests/module/module_emit.rs)を追加するには次を使います。外部関数なし、繰り返しコピー、離れた領域にデータのある無効命令、通常リンクの4例を3形式・2最適化で実行します。
+
+```sh
+NIRVANA_CLANG=clang-18 python3 tools/dev.py cargo test --locked --test module -- \
+  module_emit::clang_accepts_module_support_at_both_optimization_levels --ignored
+```
+
 ### zlibとLibYAMLの追加12入口
 
 [ビルド条件](../tools/corpora/large-programs-transfer-v1.json)と[12入口](../tools/corpora/large-module-entries-transfer-v1.json)を `cefd5fe` で固定しました。zlib 1.3.1 と LibYAML 0.2.5 の配布物を検査し、GCC 13.3 の `-O2 -g0` でビルドしました。作業ディレクトリを変えて各2回ビルドし、ELFのSHA-256が一致することを確認しました。シンボルを残したLinux x86-64 ELFで関数名を指定します。サイズは入口のシンボルが占めるbytesです。呼び先は含めません。
