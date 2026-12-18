@@ -325,6 +325,55 @@ pub(crate) fn posix_header(module: &Module) -> String {
     code
 }
 
+/// C11 permits an unsigned char array initialized from a string of
+/// exactly its size (6.7.9 p14). Array elements are contiguous. A
+/// trailing zero suffix, even an entire row, needs no explicit bytes.
+/// Fixed-width octal avoids trigraphs and source/execution encodings.
+fn initial_bytes(code: &mut String, memory: &[u8]) {
+    // A single byte at the end of a page should not require a long
+    // literal of leading zeroes for every page of a sparse image.
+    fn entries(memory: &[u8], width: usize) -> impl Iterator<Item = (usize, &[u8])> {
+        memory.chunks(width).enumerate().filter_map(|(i, row)| {
+            let last = row.iter().rposition(|&byte| byte != 0)?;
+            Some((i, &row[..=last]))
+        })
+    }
+    let cost = |width| {
+        entries(memory, width)
+            .map(|(i, row)| {
+                let digits = i.checked_ilog10().unwrap_or(0) as usize + 1;
+                9 + digits + row.len() * 4 + row.len().div_ceil(32) * 11
+            })
+            .sum::<usize>()
+    };
+    let width = if cost(512) <= cost(16) { 512 } else { 16 };
+    let rows = memory.len().div_ceil(width);
+    writeln!(
+        code,
+        "\nstatic const unsigned char nv_initial_image[{rows}][{width}]={{"
+    )
+    .unwrap();
+    let mut any = false;
+    for (i, bytes) in entries(memory, width) {
+        write!(code, "    [{i}]=").unwrap();
+        // Adjacent literals join into one row. Break the physical source
+        // lines much earlier than the C11 limit for the joined string.
+        for chunk in bytes.chunks(32) {
+            code.push_str("\n        \"");
+            for byte in chunk {
+                write!(code, "\\{byte:03o}").unwrap();
+            }
+            code.push('"');
+        }
+        code.push_str(",\n");
+        any = true;
+    }
+    if !any {
+        code.push_str("    {0}\n");
+    }
+    code.push_str("};\n");
+}
+
 pub(crate) fn image_initialization(module: &Module) -> Result<String, String> {
     let (size, base, root_sp) = image_layout(module)?;
     let program = &module.program;
@@ -344,24 +393,11 @@ pub(crate) fn image_initialization(module: &Module) -> Result<String, String> {
         writeln!(code, "/* guest FS stack guard; supplied by the initial image */\n#define NV_TLS_GUARD_ADDRESS UINT64_C({})",
             tls.base + crate::binary::x86::FS_GUARD_OFFSET).unwrap();
     }
-    writeln!(code, "\nstatic const uint8_t nv_initial_image[{}]={{", size).unwrap();
-    let mut any = false;
-    // One designator per nonzero row preserves sparse zero ranges without
-    // repeating a large decimal address for every byte of a dense ELF image.
-    for (row, bytes) in module.image.memory.chunks(16).enumerate() {
-        if bytes.iter().any(|byte| *byte != 0) {
-            write!(code, "    [{}]=", row * 16).unwrap();
-            for byte in bytes {
-                write!(code, "0x{byte:02x},").unwrap();
-            }
-            code.push('\n');
-            any = true;
-        }
-    }
-    if !any {
-        code.push_str("    0\n");
-    }
-    code.push_str("};\n\nstatic struct nv_module *nv_create(void) {\n    struct nv_module *s=calloc(1,sizeof(*s));\n    if(s==NULL) return NULL;\n    s->memory=malloc(sizeof(nv_initial_image));\n    if(s->memory==NULL) { free(s); return NULL; }\n    memcpy(s->memory,nv_initial_image,sizeof(nv_initial_image));\n");
+    initial_bytes(&mut code, &module.image.memory);
+    // Only the source array rounds up its final row. None of this padding
+    // belongs to the guest or to the freshly allocated memory.
+    code.push_str("\nstatic struct nv_module *nv_create(void) {\n    struct nv_module *s=calloc(1,sizeof(*s));\n    if(s==NULL) return NULL;\n");
+    writeln!(code,"    s->memory=malloc(UINT64_C({size}));\n    if(s->memory==NULL) {{ free(s); return NULL; }}\n    memcpy(s->memory,nv_initial_image,UINT64_C({size}));").unwrap();
     writeln!(code, "    s->base=UINT64_C({base}); s->size=UINT64_C({size});\n    s->pc=UINT64_C({}); s->errno_address=UINT64_C({});\n    s->r[4]=UINT64_C({root_sp});", program.entry(), program.errno_address()).unwrap();
     code.push_str(
         "    s->instructions_left=NV_INSTRUCTION_LIMIT; s->imports_left=NV_IMPORT_LIMIT;\n",

@@ -87,6 +87,60 @@ fn for_optimizations(scratch: &native::Scratch, code: &str) {
 }
 
 #[test]
+fn embedded_image_preserves_every_byte_sparse_rows_and_an_incomplete_last_row() {
+    let scratch = native::Scratch::new();
+    let mut m = module(
+        &scratch,
+        ".text\n.globl main\n.type main,@function\nmain:\n    ret\n.size main,.-main",
+    );
+    let code = |m: &Module| nirvana::module_emit::emit_c(m).unwrap();
+    assert_eq!(m.program.memory_layout(), None);
+    // This test constructs a frame without executing its instructions.
+    // Keep all layout bounds valid, including the stack return slot.
+    let bytes = &mut m.image.memory;
+    bytes.fill(0);
+    bytes.resize(bytes.len().next_multiple_of(512) + 3, 0);
+    let size = bytes.len();
+    let zero = code(&m);
+    m.image.memory[511] = 0xff;
+    let sparse = code(&m);
+    let sparse_bytes = m.image.memory.clone();
+    assert!(sparse.contains("][16]={"));
+    for (index, byte) in m.image.memory[..1536].iter_mut().enumerate() {
+        *byte = index as u8;
+    }
+    m.image.memory[2048] = b'?';
+    m.image.memory[size - 1] = 0x80;
+    let dense = code(&m);
+    assert!(dense.contains("][512]={"));
+    assert!(dense.contains(r#"\000\001\002\003"#));
+    assert!(!dense.contains("    [3]=\n"));
+    let check = |source: &str, expected: &[u8]| {
+        let program = harness(
+            source,
+            &format!(
+                r#"
+    struct nv_module *s=nv_create(); assert(s);
+    assert(s->size=={size});
+    assert(fwrite(s->memory,1,s->size,stdout)==s->size);
+    free(s->memory); free(s);
+"#
+            ),
+        );
+        for opt in ["-O0", "-O2"] {
+            let exe = compile(&scratch, &program, opt);
+            let output = run(&exe);
+            assert!(output.status.success());
+            assert_eq!(output.stdout.len(), size);
+            assert!(output.stdout == expected, "initial bytes changed at {opt}");
+        }
+    };
+    check(&zero, &vec![0; size]);
+    check(&sparse, &sparse_bytes);
+    check(&dense, &m.image.memory);
+}
+
+#[test]
 fn standalone_internal_recursion_indirect_tail_and_modified_return_slot() {
     let scratch = native::Scratch::new();
     let module = module(
