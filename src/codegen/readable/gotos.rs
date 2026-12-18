@@ -1,6 +1,7 @@
 //! Readable fallback rendering with checked natural-loop scopes and local gotos.
 use super::*;
 use crate::codegen::goto_layout::loops::{Event, LoopLayout, Transfer};
+use crate::control_flow::cfg::BlockId;
 
 fn statement(transfer: Transfer) -> Option<String> {
     match transfer {
@@ -11,7 +12,59 @@ fn statement(transfer: Transfer) -> Option<String> {
     }
 }
 
+// One private block between the condition and this exact loop's back
+// edge can be entered by guarding it instead of skipping it with continue.
+fn tail_guard(
+    next: &[Event],
+    labels: &BTreeSet<BlockId>,
+    taken: Transfer,
+    other: Transfer,
+) -> Option<bool> {
+    let [Event::Block(body), Event::Close(_), ..] = next else {
+        return None;
+    };
+    if labels.contains(body) {
+        return None;
+    }
+    match (taken, other) {
+        (Transfer::Continue, Transfer::Fallthrough) => Some(true),
+        (Transfer::Fallthrough, Transfer::Continue) => Some(false),
+        _ => None,
+    }
+}
+
 impl Printer<'_> {
+    fn header_guard(
+        &self,
+        program: &Program,
+        plan: &LoopLayout,
+        header: BlockId,
+        at: &impl Fn(u64) -> BlockId,
+    ) -> Result<Option<String>, SequenceError> {
+        let block = program.cfg().block(header);
+        let steps = &program.instructions()[block.instructions.clone()];
+        if steps.iter().any(|i| !i.assignments.is_empty()) {
+            return Ok(None);
+        }
+        let last = steps.last().expect("non-empty basic block");
+        let Control::Branch { condition, target } = &last.control else {
+            return Ok(None);
+        };
+        let taken = plan.transfer(header, at(*target));
+        let other = plan.transfer(header, at(last.address + u64::from(last.size)));
+        let invert = match (taken, other) {
+            (Some(Transfer::Break), Some(Transfer::Fallthrough)) => true,
+            (Some(Transfer::Fallthrough), Some(Transfer::Break)) => false,
+            _ => return Ok(None),
+        };
+        if needs_sequence(condition) {
+            return Ok(None);
+        }
+        let mut prelude = String::new();
+        let guard = self.branch_guard(&mut prelude, 1, condition, invert)?;
+        Ok(prelude.is_empty().then_some(guard))
+    }
+
     pub(super) fn gotos(
         &self,
         code: &mut String,
@@ -97,20 +150,45 @@ impl Printer<'_> {
             line(code, 1, &format!("goto {entry};"));
         }
         let mut indent = 1;
-        for event in events {
+        let mut consumed = None;
+        let mut guarded_tail = false;
+        for (index, &event) in events.iter().enumerate() {
             let id = match event {
-                Event::Open(_) => {
-                    line(code, indent, "for (;;) {");
+                Event::Open(header) => {
+                    // The checked syntax puts the header first in its loop.
+                    // A pre-test consumes exactly that block. Keep its label
+                    // outside so a direct edge cannot bypass the condition.
+                    if self.region
+                        && let Some(plan) = &loops
+                        && let Some(guard) = self.header_guard(program, plan, header, &block_at)?
+                    {
+                        if labels.contains(&header) {
+                            writeln!(code, "{header}:;").unwrap();
+                        }
+                        line(code, indent, &format!("while ({guard}) {{"));
+                        consumed = Some(header);
+                    } else {
+                        line(code, indent, "for (;;) {");
+                    }
                     indent += 1;
                     continue;
                 }
                 Event::Close(_) => {
+                    if guarded_tail {
+                        guarded_tail = false;
+                        indent -= 1;
+                        line(code, indent, "}");
+                    }
                     indent -= 1;
                     line(code, indent, "}");
                     continue;
                 }
                 Event::Block(id) => id,
             };
+            if let Some(header) = consumed.take() {
+                debug_assert_eq!(id, header);
+                continue;
+            }
             let block = cfg.block(id);
             if labels.contains(&id) {
                 // A header can have no emitted assignment or transfer. The null
@@ -146,11 +224,26 @@ impl Printer<'_> {
                         continue;
                     }
                     let scoped = needs_sequence(condition);
+                    let taken_transfer = transfer(id, taken);
+                    if self.region
+                        && !scoped
+                        && let Some(invert) = tail_guard(
+                            &events[index + 1..],
+                            &labels,
+                            taken_transfer,
+                            transfer(id, not_taken),
+                        )
+                    {
+                        let guard = self.branch_guard(code, indent, condition, invert)?;
+                        line(code, indent, &format!("if ({guard}) {{"));
+                        indent += 1;
+                        guarded_tail = true;
+                        continue;
+                    }
                     if scoped {
                         line(code, indent, "{");
                     }
                     let inner = indent + usize::from(scoped);
-                    let taken_transfer = transfer(id, taken);
                     let invert = taken_transfer == Transfer::Fallthrough;
                     let guard = self.branch_guard(code, inner, condition, invert)?;
                     let first = if invert {
