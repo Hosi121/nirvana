@@ -18,7 +18,11 @@ impl module_ir::Environment for Releases {
     }
 }
 
-fn yaml_oracle(dir: &Path, source: &Path) -> PathBuf {
+pub(super) fn yaml_oracle(dir: &Path, harness: &str) -> PathBuf {
+    let source = inputs("libyaml");
+    // The emitter prefix harness includes the original C file to call
+    // the internal analysis helpers before the state dispatcher.
+    let includes_emitter = harness == "yaml-emit.c";
     extract(
         &source.join("yaml-0.2.5.tar.gz"),
         "c642ae9b75fee120b2d96c712538bd2cf283228d2337df2cf2988e3c02678ef4",
@@ -32,43 +36,49 @@ fn yaml_oracle(dir: &Path, source: &Path) -> PathBuf {
                 "-O2",
                 "-g0",
                 "-Iinclude",
+                "-I.",
                 "-DYAML_VERSION_MAJOR=0",
                 "-DYAML_VERSION_MINOR=2",
                 "-DYAML_VERSION_PATCH=5",
                 "-DYAML_VERSION_STRING=\"0.2.5\"",
                 "src/api.c",
                 "src/dumper.c",
-                "src/emitter.c",
                 "src/loader.c",
                 "src/parser.c",
                 "src/reader.c",
                 "src/scanner.c",
                 "src/writer.c",
             ])
-            .arg(native::fixture_root().join("transfer/yaml-event.c"))
-            .args(["-Wl,--wrap=free", "-o"])
+            .args((!includes_emitter).then_some("src/emitter.c"))
+            .arg(native::fixture_root().join("transfer").join(harness))
+            .args((harness == "yaml-event.c").then_some("-Wl,--wrap=free"))
+            .arg("-o")
             .arg(&original),
     );
     original
 }
 
-#[test]
-#[ignore = "requires pinned LibYAML ELF and archive; see docs/evaluation.md"]
-fn yaml_events_clear_the_object_and_release_owned_fields_in_order() {
-    let dir = native::Scratch::new();
+pub(super) fn yaml_module(symbol: &str) -> Module {
     let root = inputs("libyaml");
     let elf = root.join("run-parser");
     check_hash(
         &elf,
         "90e84f9c2aba901a1186bc4b67361ad4d11a8045a18e2f9eb78ba054a7e89635",
     );
-    let original = yaml_oracle(&dir.0, &root);
-    let m = module_ir::lift_elf(
+    module_ir::lift_elf(
         &std::fs::read(elf).unwrap(),
-        "yaml_event_delete",
+        symbol,
         LinkedOptions::default(),
     )
-    .unwrap();
+    .unwrap()
+}
+
+#[test]
+#[ignore = "requires pinned LibYAML ELF and archive; see docs/evaluation.md"]
+fn yaml_events_clear_the_object_and_release_owned_fields_in_order() {
+    let dir = native::Scratch::new();
+    let m = yaml_module("yaml_event_delete");
+    let original = yaml_oracle(&dir.0, "yaml-event.c");
     let resume = resumable(&m, &dir.0, true);
     let projection = nirvana::codegen::module_region::recover(&m).unwrap();
     let reader = region(&m, &dir.0);

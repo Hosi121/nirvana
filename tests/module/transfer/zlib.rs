@@ -23,7 +23,7 @@ pub(super) fn zlib_module(symbol: &str) -> Module {
     .unwrap()
 }
 
-pub(super) fn zlib_oracle(dir: &Path, implementation: &str, harness: &str) -> PathBuf {
+pub(super) fn zlib_oracle(dir: &Path, sources: &[&str], harness: &str) -> PathBuf {
     extract(
         &inputs("zlib").join("zlib-1.3.1.tar.gz"),
         "9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23",
@@ -33,7 +33,8 @@ pub(super) fn zlib_oracle(dir: &Path, implementation: &str, harness: &str) -> Pa
     native::compile(
         Command::new("gcc")
             .current_dir(dir.join("zlib-1.3.1"))
-            .args(["-O2", "-g0", "-I.", "-DHAVE_UNISTD_H", implementation])
+            .args(["-O2", "-g0", "-I.", "-DHAVE_UNISTD_H"])
+            .args(sources)
             .arg(native::fixture_root().join("transfer").join(harness))
             .arg("-o")
             .arg(&original),
@@ -46,7 +47,7 @@ pub(super) fn zlib_oracle(dir: &Path, implementation: &str, harness: &str) -> Pa
 fn adler32_matches_original_and_bytewise_recurrence() {
     let work = native::Scratch::new();
     let dir = &work.0;
-    let original = zlib_oracle(dir, "adler32.c", "adler32.c");
+    let original = zlib_oracle(dir, &["adler32.c"], "adler32.c");
     let m = zlib_module("adler32_z");
     let resume = resumable(&m, dir, false);
     let reader = region(&m, dir);

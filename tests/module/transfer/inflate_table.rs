@@ -58,7 +58,7 @@ fn inflate_table_matches_the_native_decoder_on_success_and_both_errors() {
     const WORK_SIZE: usize = 288 * 2;
     const TABLE_SIZE: usize = 1444 * 4;
     let scratch = native::Scratch::new();
-    let original = zlib_oracle(&scratch.0, "inftrees.c", "inflate-table.c");
+    let original = zlib_oracle(&scratch.0, &["inftrees.c"], "inflate-table.c");
     let m = zlib_module("inflate_table");
     let resume = resumable(&m, &scratch.0, false);
     let reader = region(&m, &scratch.0);
