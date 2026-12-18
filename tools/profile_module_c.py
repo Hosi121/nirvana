@@ -10,7 +10,8 @@ first identical assignment in each function. These static counts measure
 the size of emitted code. Body gotos exclude the resume switch itself.
 partial_loop_heads lists the first guest PC of each local loop recovered
 in a fallback body. comparisons links each sequential comparison to its
-source and branch PCs. Dynamic costs and live bindings are separate.
+source and branch PCs. The optional inferred_operand gives static evidence
+for a role, not the provenance of an arbitrary resume value.
 """
 import argparse
 from collections import Counter
@@ -24,6 +25,10 @@ HEADER = re.compile(r"/\* function (.*) at (0x[0-9a-f]+), size \d+ \*/")
 STEP = re.compile(r"nv_step_(\d+): ; /\* (0x[0-9a-f]+) \*/")
 CASE = re.compile(r"case UINT64_C\((\d+)\):(?: goto nv_step_(\d+);)?")
 RELOAD = re.compile(r"(?:v_\d+|phi_tmp|phi_condition) = r\[\d+\];")
+ROLE = re.compile(
+    r"const (?:u?int32_t) (?P<name>\w+) = (?P<value>[^;]+); /\* inferred: "
+    r"(?P<field>r\[\d+\][+-]0x[0-9a-f]+), load (?P<load_pc>0x[0-9a-f]+), "
+    r"store (?P<store_pc>0x[0-9a-f]+) \*/")
 EXIT = ["default: s->status=2; goto nv_exit;", "}", "", "nv_exit: ;", "--f->depth;", "}"]
 
 
@@ -74,6 +79,13 @@ def profile_function(lines, start_line):
                 raise ValueError("invalid comparison")
             pending = dict(pc=current_pc, line=start_line + i,
                            condition=line[len("nv_pending = "):-1])
+            if match := ROLE.fullmatch(lines[i - 1]):
+                if not pending["condition"].startswith(match["name"] + " "):
+                    raise ValueError("inferred name and comparison disagree")
+                pending["inferred_operand"] = match.groupdict()
+        elif "/* inferred:" in line:
+            if not ROLE.fullmatch(line) or not lines[i + 1].startswith("nv_pending = "):
+                raise ValueError("invalid inferred operand")
         elif line.startswith(("nv_step_", "/*")):
             raise ValueError(f"unsupported function marker {line!r}")
         else:
@@ -83,6 +95,10 @@ def profile_function(lines, start_line):
 
     if pending is not None:
         raise ValueError("unterminated comparison")
+    for comparison in comparisons:
+        role = comparison.get("inferred_operand")
+        if role and any(int(role[key], 16) not in sites for key in ("load_pc", "store_pc")):
+            raise ValueError("missing field access site")
     reloads = Counter()
     i = resume + 1
     while RELOAD.fullmatch(lines[i]):

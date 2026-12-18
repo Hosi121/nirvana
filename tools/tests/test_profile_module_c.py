@@ -130,6 +130,21 @@ nv_resume: ;
             with self.assertRaises(ValueError):
                 profile(bad.encode())
 
+    def test_inferred_operand_requires_both_field_accesses(self):
+        source = SOURCE.replace("    nv_step_1: ; /* 0x11 */", """    nv_step_1: ; /* 0x11 */
+    const int32_t buffered_bits = nirvana_signed32(v_3); /* inferred: r[5]+0xc, load 0x10, store 0x12 */
+    nv_pending = buffered_bits > 7;""").replace("    nv_step_2: ; /* 0x12 */", """    nv_step_2: ; /* 0x12 */
+    nv_pending = -1;""")
+        row, = profile(source.encode())["functions"][0]["comparisons"]
+        self.assertEqual(row["inferred_operand"], dict(
+            name="buffered_bits", value="nirvana_signed32(v_3)", field="r[5]+0xc",
+            load_pc="0x10", store_pc="0x12"))
+        for bad in (source.replace("store 0x12", "store 0x13"),
+                    source.replace("load 0x10", "load 0x13"),
+                    source.replace("buffered_bits >", "other >")):
+            with self.assertRaises(ValueError):
+                profile(bad.encode())
+
     def test_invalid_or_truncated(self):
         for source in ("int main(void) {}", PREFIX + MAIN, SOURCE[:-3],
                        SOURCE.replace("nv_resume: ;", "resume:"),
