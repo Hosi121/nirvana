@@ -12,7 +12,7 @@ pub(super) struct Selection {
 
 type Body<'a> = BTreeMap<u64, &'a Instruction>;
 
-fn initial_target(
+pub(super) fn initial_target(
     module: &Module,
     table: &crate::jump_tables::Candidate,
     address: u64,

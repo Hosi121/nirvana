@@ -1149,8 +1149,16 @@ fn entry_projection_reaches_all_states_and_observes_actual_targets_and_ram() {
         ] {
             assert!(output.code.contains(role), "missing {role}");
         }
-        for e in &t.entries {
-            assert!(output.code.contains(&format!("case {:#x}ULL:", e.target)));
+        for (index, e) in t.entries.iter().enumerate() {
+            let key = format!("case {:#x}ULL:", e.target);
+            let note = format!("/* initial state {}, slot {index} */", index + 11);
+            assert!(
+                output
+                    .code
+                    .lines()
+                    .any(|l| l.contains(&key) && l.ends_with(&note)),
+                "missing {key} {note}"
+            );
         }
         if let Some(dir) = std::env::var_os("NIRVANA_BZIP2_ENTRY_REPLAY") {
             replay(

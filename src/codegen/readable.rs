@@ -51,6 +51,7 @@ mod structure_recovery;
 mod syntax;
 mod views;
 mod webs;
+use super::module_region::InitialTable;
 use declarations::DeclarationPlan;
 use locals::LocalPlan;
 pub(super) use pipeline::emit_region;

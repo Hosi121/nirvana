@@ -9,6 +9,8 @@ use crate::model::module_ir::{Instruction, Module, Target};
 use std::collections::{BTreeMap, BTreeSet};
 
 mod compact;
+mod initial;
+pub(super) use initial::InitialTable;
 mod slot;
 
 const MAX_REGION_STEPS: usize = 2048;
@@ -17,6 +19,7 @@ const MAX_SITES: usize = 4096;
 #[derive(Debug)]
 pub struct Region {
     program: Program,
+    initial: Option<InitialTable>,
     /// Projected steps covering several sequential machine instructions.
     runs: BTreeMap<u64, Vec<u64>>,
     /// Source branch -> local target PCs in comparison order.
@@ -48,7 +51,8 @@ impl Region {
         &self.boundaries
     }
     pub fn emit(&self) -> Result<ReadableC, String> {
-        let rendered = emit_region(&self.program, None).map_err(|e| e.to_string())?;
+        let rendered =
+            emit_region(&self.program, None, self.initial.as_ref()).map_err(|e| e.to_string())?;
         Ok(self.describe(rendered, "Result = exit PC, not the function result."))
     }
 
@@ -68,7 +72,8 @@ impl Region {
             code,
         )
         .map_err(|e| e.to_string())?;
-        let rendered = emit_region(&projected, Some(&self.returns)).map_err(|e| e.to_string())?;
+        let rendered = emit_region(&projected, Some(&self.returns), self.initial.as_ref())
+            .map_err(|e| e.to_string())?;
         Ok(self.describe(
             rendered,
             "Result = exit PC and, only when returned is set, RAX before RET.",
@@ -326,6 +331,7 @@ fn recover_inner(module: &Module, index: Option<u64>) -> Result<Region, String> 
     };
     let region = Region {
         program,
+        initial: InitialTable::read(module, &guards),
         runs,
         guards,
         boundaries,

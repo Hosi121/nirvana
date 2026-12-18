@@ -18,6 +18,7 @@ enum View<'a> {
 #[derive(Clone, Copy)]
 struct EmissionContext<'a> {
     view: View<'a>,
+    initial: Option<&'a InitialTable>,
     options: ReadableOptions,
     capture: CapturePolicy,
 }
@@ -25,6 +26,7 @@ impl EmissionContext<'_> {
     fn ordinary(options: ReadableOptions) -> Self {
         Self {
             view: View::Ordinary,
+            initial: None,
             options,
             capture: CapturePolicy::Off,
         }
@@ -33,6 +35,7 @@ impl EmissionContext<'_> {
     fn with_storage_provenance(options: ReadableOptions) -> Self {
         Self {
             view: View::Ordinary,
+            initial: None,
             options,
             capture: CapturePolicy::On(STORAGE_CAPTURE_LIMITS),
         }
@@ -119,6 +122,7 @@ fn emit_middle(
 pub(in crate::codegen) fn emit_region(
     program: &Program,
     returns: Option<&BTreeSet<u64>>,
+    initial: Option<&InitialTable>,
 ) -> Result<ReadableC, ReadableError> {
     let options = ReadableOptions {
         compact_memory: true,
@@ -126,6 +130,7 @@ pub(in crate::codegen) fn emit_region(
         ..ReadableOptions::default()
     };
     let mut context = EmissionContext::ordinary(options);
+    context.initial = initial;
     context.view = match returns {
         None => View::ExitPc,
         Some(returns) => View::Result {
@@ -458,7 +463,7 @@ fn emit_prepared_layout(
         && options.compact_memory
         && options.stack_register.is_none()
     {
-        super::region_names::recover(program, reduced.parameters())
+        super::region_names::recover(program, reduced.parameters(), context.initial)
     } else {
         super::region_names::Names::default()
     };

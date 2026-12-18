@@ -246,6 +246,7 @@ fn capture_budget_omission_preserves_normal_render_and_candidate_choice() {
         &source,
         EmissionContext {
             view: View::Ordinary,
+            initial: None,
             options,
             capture: CapturePolicy::On(StorageCaptureLimits {
                 retained_bytes: 0,

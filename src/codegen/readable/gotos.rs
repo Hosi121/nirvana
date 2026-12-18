@@ -8,14 +8,40 @@ mod outline;
 mod table;
 
 #[derive(Default)]
-pub(super) struct Labels(BTreeMap<BlockId, String>);
+pub(super) struct Labels {
+    names: BTreeMap<BlockId, String>,
+    cases: BTreeMap<(usize, u64), (u64, usize)>,
+}
 
 impl Labels {
+    pub(super) fn initial_states(&mut self, selector: Reg, first: u64, targets: &[u64]) {
+        // Shared targets have no unique state. Do not choose one
+        // arbitrarily, including when there are three or more copies.
+        let mut seen = BTreeSet::new();
+        for (slot, &target) in targets.iter().enumerate() {
+            let key = (selector.0, target);
+            if seen.insert(target) {
+                self.cases.insert(key, (first + slot as u64, slot));
+            } else {
+                self.cases.remove(&key);
+            }
+        }
+    }
+    pub(super) fn note(&self, selector: Reg, key: u64) -> String {
+        self.cases
+            .get(&(selector.0, key))
+            .map(|(state, slot)| format!(" /* initial state {state}, slot {slot} */"))
+            .unwrap_or_default()
+    }
+
     pub fn insert(&mut self, id: BlockId, name: String) {
-        self.0.entry(id).or_insert(name);
+        self.names.entry(id).or_insert(name);
     }
     pub(super) fn name(&self, id: BlockId) -> String {
-        self.0.get(&id).cloned().unwrap_or_else(|| id.to_string())
+        self.names
+            .get(&id)
+            .cloned()
+            .unwrap_or_else(|| id.to_string())
     }
     fn statement(&self, transfer: Transfer) -> Option<String> {
         match transfer {

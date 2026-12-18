@@ -285,7 +285,11 @@ impl Switch {
                 line(
                     code,
                     *indent,
-                    &format!("case {key:#x}ULL: goto {};", names.name(*target)),
+                    &format!(
+                        "case {key:#x}ULL: goto {};{}",
+                        names.name(*target),
+                        names.note(self.selector, *key)
+                    ),
                 );
             }
         } else {
@@ -294,9 +298,17 @@ impl Switch {
         }
         if let Some((last, others)) = keys.split_last() {
             for key in others {
-                line(code, *indent, &format!("case {key:#x}ULL:"));
+                line(
+                    code,
+                    *indent,
+                    &format!("case {key:#x}ULL:{}", names.note(self.selector, *key)),
+                );
             }
-            line(code, *indent, &format!("case {last:#x}ULL: {{"));
+            line(
+                code,
+                *indent,
+                &format!("case {last:#x}ULL: {{{}", names.note(self.selector, *last)),
+            );
         } else {
             line(code, *indent, "default: {");
         }

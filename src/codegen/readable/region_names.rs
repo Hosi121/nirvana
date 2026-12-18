@@ -36,8 +36,12 @@ impl Names {
     }
 }
 
-pub(super) fn recover(program: &Program, parameters: &[Reg]) -> Names {
-    let mut names = super::refill::recover(program, parameters).unwrap_or_default();
+pub(super) fn recover(
+    program: &Program,
+    parameters: &[Reg],
+    initial: Option<&InitialTable>,
+) -> Names {
+    let mut names = super::refill::recover(program, parameters, initial).unwrap_or_default();
     let _ = frame::annotate(program, parameters, &mut names);
     names
 }

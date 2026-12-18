@@ -389,7 +389,11 @@ impl Refill {
     }
 }
 
-pub(super) fn recover(program: &Program, params: &[Reg]) -> Option<Names> {
+pub(super) fn recover(
+    program: &Program,
+    params: &[Reg],
+    initial: Option<&InitialTable>,
+) -> Option<Names> {
     let defs = Defs::collect(program, params)?;
     let mut found = Vec::new();
     for block in program.cfg().blocks() {
@@ -463,6 +467,6 @@ pub(super) fn recover(program: &Program, params: &[Reg]) -> Option<Names> {
     if names.roles.is_empty() {
         return None;
     }
-    let _ = dispatch::recover(program, &defs, schema.0.base, &mut names);
+    let _ = dispatch::recover(program, &defs, schema.0.base, &mut names, initial);
     Some(names)
 }

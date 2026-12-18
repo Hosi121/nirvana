@@ -9,6 +9,9 @@ struct Dispatch {
     state: Reg,
     slot: Reg,
     pc: Reg,
+    selector: Reg,
+    table: u64,
+    branch: u64,
     field: Field,
     first: u64,
     last: u64,
@@ -100,17 +103,19 @@ fn dispatch(
     let Expr::Binary(Mul, subscript, stride) = &**scaled else {
         return None;
     };
-    if !matches!(**table, Expr::Const(_))
-        || table != base
-        || **stride != Expr::Const(4)
-        || defs.root(reg(subscript)?)? != slot
-    {
+    let Expr::Const(address) = **table else {
+        return None;
+    };
+    if table != base || **stride != Expr::Const(4) || defs.root(reg(subscript)?)? != slot {
         return None;
     }
     Some(Dispatch {
         state: value,
         slot,
         pc,
+        selector: reg(actual)?,
+        branch: end(load_pc)?.address,
+        table: address,
         field,
         first,
         last,
@@ -122,6 +127,7 @@ pub(super) fn recover(
     defs: &Defs<'_>,
     base: Reg,
     names: &mut Names,
+    initial: Option<&InitialTable>,
 ) -> Option<()> {
     let mut candidates = program
         .instructions()
@@ -192,6 +198,15 @@ pub(super) fn recover(
         roles.insert(id, name);
     }
     names.roles.extend(roles);
+    if let Some(image) = initial
+        && image.branch == d.branch
+        && image.base == d.table
+        && image.targets.len() == tags.len()
+    {
+        names
+            .labels
+            .initial_states(d.selector, d.first, &image.targets);
+    }
     let mut labels = BTreeMap::<BlockId, Vec<String>>::new();
     for (tag, owners) in tags {
         if let [id] = owners[..] {

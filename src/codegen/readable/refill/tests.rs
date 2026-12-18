@@ -90,7 +90,7 @@ fn fixture() -> Vec<IrInstruction> {
     ]
 }
 fn infer(code: Vec<IrInstruction>) -> Option<Names> {
-    recover(&Program::new(0, 13, code).unwrap(), &[Reg(0)])
+    recover(&Program::new(0, 13, code).unwrap(), &[Reg(0)], None)
 }
 
 #[test]
@@ -205,7 +205,7 @@ fn adjacent() -> Vec<IrInstruction> {
 
 #[test]
 fn reloaded_streams_must_agree_and_counts_may_flow_between_sites() {
-    let scan = |code| recover(&Program::new(0, 25, code).unwrap(), &[Reg(0)]);
+    let scan = |code| recover(&Program::new(0, 25, code).unwrap(), &[Reg(0)], None);
     let mut code = adjacent();
     let names = scan(code.clone()).unwrap();
     for (reg, name) in [
@@ -243,7 +243,11 @@ fn input_copies_through_loops_need_a_unique_immutable_origin() {
         code[0].assignments[0] = set(1, Expr::load(addr(14, 48), U64));
         defs.append(&mut code[0].assignments);
         code[0].assignments = defs;
-        recover(&Program::new(0, 18, code).unwrap(), &[Reg(14), Reg(15)])
+        recover(
+            &Program::new(0, 18, code).unwrap(),
+            &[Reg(14), Reg(15)],
+            None,
+        )
     };
     // The stream pointer comes directly from the parameter. The packed
     // state is accessed through a loop carrying an alias of that parameter.
@@ -310,7 +314,7 @@ fn state_names_need_related_bounds_pc_guard_and_writes() {
         let p = Program::new(0, 4, code).unwrap();
         let defs = Defs::collect(&p, &[Reg(0)]).unwrap();
         let mut names = Names::default();
-        dispatch::recover(&p, &defs, Reg(0), &mut names)?;
+        dispatch::recover(&p, &defs, Reg(0), &mut names, None)?;
         Some((p, names))
     };
     let good = || switch_fixture(4, 600, 4);
@@ -349,5 +353,33 @@ fn state_names_need_related_bounds_pc_guard_and_writes() {
             }
         }
         assert!(scan(code).is_none(), "mutation {i}");
+    }
+}
+
+#[test]
+fn notes_link_only_complete_initial_tables_to_the_corresponding_selector() {
+    let p = Program::new(0, 4, switch_fixture(4, 600, 4)).unwrap();
+    let defs = Defs::collect(&p, &[Reg(0)]).unwrap();
+    let notes = |branch, base, targets| {
+        let image = InitialTable {
+            branch,
+            base,
+            targets,
+        };
+        let mut names = Names::default();
+        dispatch::recover(&p, &defs, Reg(0), &mut names, Some(&image)).unwrap();
+        names.labels
+    };
+    let labels = notes(1, 600, vec![4, 5, 6]);
+    assert_eq!(labels.note(Reg(3), 5), " /* initial state 22, slot 1 */");
+    assert!(labels.note(Reg(1), 5).is_empty());
+    assert!(labels.note(Reg(3), 7).is_empty());
+    for wrong in [
+        notes(2, 600, vec![4, 5, 6]),
+        notes(1, 599, vec![4, 5, 6]),
+        notes(1, 600, vec![4, 5]),
+        notes(1, 600, vec![4, 4, 4]),
+    ] {
+        assert!(wrong.note(Reg(3), 4).is_empty());
     }
 }
