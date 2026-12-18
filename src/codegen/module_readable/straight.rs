@@ -11,6 +11,7 @@ pub(super) struct Step<'a, 'l> {
     bindings: Bindings<'l>,
     statement: String,
     mirrored: Option<Reg>,
+    stored: Option<Width>,
 }
 
 impl<'a, 'l> Step<'a, 'l> {
@@ -41,11 +42,13 @@ impl<'a, 'l> Step<'a, 'l> {
         } else {
             return Ok(None);
         };
+        let mut stored = None;
         let (statement, mirrored) = if let Some(copy) = bindings.copy(&insn.assignments) {
             copy
         } else if insn.assignments.len() > 2
             && let Some(arithmetic) = arithmetic::Arithmetic::recover(renderer, insn)
         {
+            stored = arithmetic.stored;
             arithmetic.call(renderer, expr, &bindings)?
         } else {
             return Ok(None);
@@ -55,6 +58,7 @@ impl<'a, 'l> Step<'a, 'l> {
             bindings,
             statement,
             mirrored,
+            stored,
         }))
     }
 
@@ -62,13 +66,36 @@ impl<'a, 'l> Step<'a, 'l> {
         &self,
         notes: &writeback::Notes,
         site: &StepSite,
+        test: Option<&comparison::ZeroTest>,
         indent: usize,
         code: &mut String,
-    ) {
+    ) -> bool {
         step_header(notes, code, indent, site.address, site.label);
-        line(code, indent, &self.statement);
+        let tested = self.stored.zip(test.filter(|t| t.producer == site.address));
+        if let Some((width, test)) = tested {
+            line(code, indent, "{");
+            line(
+                code,
+                indent + 1,
+                &format!(
+                    "const uint{}_t updated_word = {} /* zero test at {:#x} */",
+                    width.bits(),
+                    self.statement,
+                    test.branch
+                ),
+            );
+            line(
+                code,
+                indent + 1,
+                &format!("nv_pending = updated_word {} 0;", test.operator),
+            );
+            line(code, indent, "}");
+        } else {
+            line(code, indent, &self.statement);
+        }
         self.bindings
             .restore(self.insn, self.mirrored, indent, code);
+        tested.is_some()
     }
 }
 
@@ -147,7 +174,7 @@ impl Bindings<'_> {
     }
 }
 
-fn fits(value: &Expr, dst: Width) -> bool {
+pub(super) fn fits(value: &Expr, dst: Width) -> bool {
     match value {
         Expr::Const(n) => *n <= dst.mask(),
         Expr::Load { width, .. } | Expr::Unary(UnaryOp::Extract { width, .. }, _) => *width <= dst,

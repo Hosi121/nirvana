@@ -125,3 +125,55 @@ impl<'a> Pair<'a> {
         Ok(())
     }
 }
+
+/// A branch on the zero flag can be several stores away from the producer.
+/// Capture the result where it was computed, before a later store can alias
+/// it. The branch still reads its own raw flags on direct or interior entry.
+pub(super) struct ZeroTest {
+    pub producer: u64,
+    pub branch: u64,
+    pub operator: &'static str,
+}
+
+impl ZeroTest {
+    pub fn recover(renderer: &Renderer<'_>, sites: &[StepSite], inverted: bool) -> Option<Self> {
+        use crate::model::ir::{BinaryOp, Reg};
+        let (last, before) = sites.split_last()?;
+        let Instruction::Core(branch) = renderer.instructions[&last.address] else {
+            return None;
+        };
+        let Control::Branch { condition, .. } = &branch.control else {
+            return None;
+        };
+        if !branch.assignments.is_empty() {
+            return None;
+        }
+        let zero = Reg(x86::ZF);
+        let equal = if *condition == Expr::Register(zero) {
+            true
+        } else if *condition == Expr::binary(BinaryOp::Xor, Expr::Register(zero), Expr::Const(1)) {
+            false
+        } else {
+            return None;
+        };
+        for site in before.iter().rev().take(9) {
+            let Instruction::Core(i) = renderer.instructions[&site.address] else {
+                return None;
+            };
+            if i.control != Control::Next {
+                return None;
+            }
+            if i.assignments
+                .iter()
+                .any(|a| a.destination == Place::Register(zero))
+            {
+                return Some(Self {
+                    producer: site.address,
+                    branch: last.address,
+                    operator: if equal != inverted { "==" } else { "!=" },
+                });
+            }
+        }
+        None
+    }
+}

@@ -10,7 +10,8 @@ first identical assignment in each function. These static counts measure
 the size of emitted code. Body gotos exclude the resume switch itself.
 partial_loop_heads lists the first guest PC of each local loop recovered
 in a fallback body. comparisons links each sequential comparison to its
-source and branch PCs. The optional inferred_operand gives static evidence
+source and branch PCs. For a stored result, intervening_pcs lists the steps
+between its definition and the test. The optional inferred_operand gives static evidence
 for a role, not the provenance of an arbitrary resume value. Writebacks
 list stores in instruction order and only the recognized EAX setters.
 """
@@ -32,6 +33,8 @@ ROLE = re.compile(
     r"const (?:u?int32_t) (?P<name>\w+) = (?P<value>[^;]+); /\* inferred: "
     r"(?P<field>r\[\d+\][+-]0x[0-9a-f]+), load (?P<load_pc>0x[0-9a-f]+), "
     r"store (?P<store_pc>0x[0-9a-f]+) \*/")
+STORED = re.compile(
+    r"const uint(8|16|32|64)_t updated_word = (nv_\w+_mem\1\(.*\)); /\* zero test at (0x[0-9a-f]+) \*/")
 WRITEBACK = re.compile(
     r"/\* writeback r\[(\d+)\]\+(0x[0-9a-f]+)\.\.(0x[0-9a-f]+) "
     r"\((\d+) bytes, (\d+) stores\), r\[0\] to RET (0x[0-9a-f]+) on fallthrough \*/")
@@ -109,7 +112,7 @@ def profile_function(lines, start_line):
     loop_heads = []
     comparisons = []
     writeback_steps = []
-    current_pc = pending = None
+    current_pc = pending = delayed_branch = None
     step_gotos = resume_gotos = exit_gotos = 0
     for i in range(2, resume):
         line = lines[i]
@@ -117,8 +120,13 @@ def profile_function(lines, start_line):
             current_pc = match[2]
             if pending is not None:
                 if "branch_pc" in pending:
-                    raise ValueError("comparison spans more than two steps")
-                pending["branch_pc"] = current_pc
+                    raise ValueError("comparison passed its branch")
+                if delayed_branch is not None and delayed_branch != current_pc:
+                    if len(pending["intervening_pcs"]) >= 8:
+                        raise ValueError("stored comparison spans too many steps")
+                    pending["intervening_pcs"].append(current_pc)
+                else:
+                    pending["branch_pc"] = current_pc
             if "_" in match[1] or "/* field " in lines[i + 1]:
                 writeback_steps.append((current_pc, match[1], lines[i + 1]))
             sites.setdefault(int(current_pc, 16), match[1])
@@ -133,7 +141,7 @@ def profile_function(lines, start_line):
             if pending is None or "branch_pc" not in pending:
                 raise ValueError("comparison reset without a branch")
             comparisons.append(pending)
-            pending = None
+            pending = delayed_branch = None
         elif line.startswith("nv_pending = "):
             if pending is not None or current_pc is None or not line.endswith(";"):
                 raise ValueError("invalid comparison")
@@ -143,6 +151,16 @@ def profile_function(lines, start_line):
                 if not pending["condition"].startswith(match["name"] + " "):
                     raise ValueError("inferred name and comparison disagree")
                 pending["inferred_operand"] = match.groupdict()
+            elif match := STORED.fullmatch(lines[i - 1]):
+                if pending["condition"] not in ("updated_word == 0", "updated_word != 0"):
+                    raise ValueError("invalid stored comparison")
+                pending.update(stored_result=match[2], intervening_pcs=[])
+                delayed_branch = match[3]
+            elif "updated_word" in pending["condition"]:
+                raise ValueError("missing stored result")
+        elif "/* zero test at " in line:
+            if not STORED.fullmatch(line) or not lines[i + 1].startswith("nv_pending = updated_word "):
+                raise ValueError("invalid stored result")
         elif "/* inferred:" in line:
             if not ROLE.fullmatch(line) or not lines[i + 1].startswith("nv_pending = "):
                 raise ValueError("invalid inferred operand")

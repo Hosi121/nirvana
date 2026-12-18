@@ -51,7 +51,7 @@ impl BlockFlow<'_> {
 
     fn end(
         &self,
-        pair: Option<&comparison::Pair>,
+        pending_inverted: Option<bool>,
         expr: &Expressions,
         indent: usize,
         code: &mut String,
@@ -92,11 +92,11 @@ impl BlockFlow<'_> {
             Control::Branch { condition, target } => {
                 let yes = self.action(address, *target)?;
                 let no = self.action(address, next)?;
-                if let Some(pair) = pair {
+                if let Some(inverted) = pending_inverted {
                     // Consume once, before either transfer. Suspension before
                     // the branch discards the pending result with its frame.
                     line(code, indent, "{");
-                    let prefix = if pair.inverted {
+                    let prefix = if inverted {
                         "int const take = nv_pending < 0 ? !("
                     } else {
                         "int const take = nv_pending < 0 ? !!("
@@ -176,16 +176,22 @@ impl Renderer<'_> {
                     };
                     let sites = &function.sites[block.instructions.clone()];
                     let last = &function.shape.instructions()[block.instructions.end - 1];
-                    let pair = if let Control::Branch { target, .. } = last.control {
+                    let inverted = if let Control::Branch { target, .. } = last.control {
                         let invert = flow.action(last.address, target)?.is_none();
                         if invert && flow.action(last.address, block.end)?.is_none() {
                             None
                         } else {
-                            comparison::Pair::recover(self, sites, invert)
+                            Some(invert)
                         }
                     } else {
                         None
                     };
+                    let pair =
+                        inverted.and_then(|invert| comparison::Pair::recover(self, sites, invert));
+                    let test = inverted
+                        .filter(|_| pair.is_none())
+                        .and_then(|invert| comparison::ZeroTest::recover(self, sites, invert));
+                    let mut pending = pair.as_ref().map(|p| p.inverted);
                     for (index, site) in sites.iter().enumerate() {
                         if let Some(pair) = &pair
                             && site.address == pair.producer.address
@@ -198,12 +204,14 @@ impl Renderer<'_> {
                             site.address,
                             sites.get(index + 1),
                         )? {
-                            step.emit(self.notes, site, indent, code);
+                            if step.emit(self.notes, site, test.as_ref(), indent, code) {
+                                pending = inverted;
+                            }
                         } else {
                             self.step(site.address, site.label, expr, local, indent, code)?;
                         }
                     }
-                    flow.end(pair.as_ref(), expr, indent, code)?;
+                    flow.end(pending, expr, indent, code)?;
                 }
             }
         }

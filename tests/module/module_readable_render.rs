@@ -916,3 +916,79 @@ fn straight_copies_capture_sources_before_checked_stores() {
     );
     assert_eq!(total, 46 * 6);
 }
+
+#[test]
+fn stored_zero_test_uses_the_producer_even_after_aliasing_writes() {
+    use crate::support::module_fixture::{self, Case};
+    let scratch = native::Scratch::new();
+    let source = r#"
+    addl $1,(%rdi)
+    movl $7,(%rdi)
+    movl $0,4(%rdi)
+    je wrapped
+    movl $11,8(%rdi)
+    jmp rest
+wrapped:
+    movl $22,8(%rdi)
+    jmp rest
+"#;
+    let m = with_irreducible_tail(&scratch, source);
+    let pcs = m
+        .program
+        .instructions()
+        .iter()
+        .filter(|i| i.address() >= m.program.entry())
+        .take(4)
+        .map(|i| i.address())
+        .collect::<Vec<_>>();
+    let c = nirvana::module_readable::emit_c_with_locals(&m)
+        .unwrap()
+        .code;
+    assert!(c.contains(&format!("/* zero test at {:#x} */", pcs[3])));
+    assert!(c.contains("nv_pending = updated_word == 0;"));
+    let mut regs = m.initial_registers();
+    // On interior entry, even a noncanonical ZF is used by the raw Jcc.
+    regs[17] = 4;
+    let mut cases = Vec::new();
+    let mut rows = Vec::new();
+    for &pc in &pcs {
+        for low in [0, u32::MAX as u64] {
+            for budget in [0, 1, 2, 3, 64] {
+                let c = Case {
+                    pc,
+                    input: [low, 0, 0, 0],
+                    budget,
+                    patch: None,
+                };
+                let (row, _) = module_fixture::expected_with_state(&m, &c, Some(&regs));
+                if budget == 64 {
+                    assert_eq!(row[2], if pc == pcs[0] && low == 0 { 11 } else { 22 });
+                }
+                cases.push(c);
+                rows.push(row);
+            }
+        }
+    }
+    let total = module_fixture::check_generated_with_state(
+        &m,
+        &cases,
+        &rows,
+        &scratch.0,
+        true,
+        &[64],
+        Some(&regs),
+    );
+    assert_eq!(total, 40 * 6);
+    // A different flag producer or an invalidating shift must stop recovery.
+    for broken in [
+        source.replace("movl $7,(%rdi)", "add $1,%ecx"),
+        source.replace("addl $1,(%rdi)", "test %edi,%edi\n    shll %cl,(%rdi)"),
+        source.replace("je wrapped", "jb wrapped"),
+    ] {
+        let m = with_irreducible_tail(&scratch, &broken);
+        let c = nirvana::module_readable::emit_c_with_locals(&m)
+            .unwrap()
+            .code;
+        assert!(!c.contains("/* zero test at "));
+    }
+}

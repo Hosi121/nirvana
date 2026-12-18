@@ -130,6 +130,24 @@ nv_resume: ;
             with self.assertRaises(ValueError):
                 profile(bad.encode())
 
+    def test_stored_result_spans_only_declared_intervening_steps(self):
+        source = SOURCE.replace("    nv_step_1: ; /* 0x11 */", """    const uint32_t updated_word = nv_add_mem32(r, m, v_1 + 12, 1); /* zero test at 0x12 */
+    nv_pending = updated_word != 0;
+    nv_step_1: ; /* 0x11 */""").replace("    nv_step_2: ; /* 0x12 */", """    nv_step_2: ; /* 0x12 */
+    nv_pending = -1;""")
+        row, = profile(source.encode())["functions"][0]["comparisons"]
+        self.assertEqual((row["pc"], row["branch_pc"], row["intervening_pcs"]),
+                         ("0x10", "0x12", ["0x11"]))
+        self.assertEqual(row["condition"], "updated_word != 0")
+        self.assertEqual(row["stored_result"], "nv_add_mem32(r, m, v_1 + 12, 1)")
+        for bad in (source.replace("at 0x12 */", "at 0x11 */"),
+                    source.replace("at 0x12 */", "at 0x13 */"),
+                    source.replace("updated_word !=", "other !="),
+                    source.replace("nv_add_mem32", "nv_add_mem64"),
+                    source.replace(" /* zero test at 0x12 */", "")):
+            with self.assertRaises(ValueError):
+                profile(bad.encode())
+
     def test_inferred_operand_requires_both_field_accesses(self):
         source = SOURCE.replace("    nv_step_1: ; /* 0x11 */", """    nv_step_1: ; /* 0x11 */
     const int32_t buffered_bits = nirvana_signed32(v_3); /* inferred: r[5]+0xc, load 0x10, store 0x12 */

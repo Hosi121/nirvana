@@ -3,7 +3,7 @@
 //! write the address snapshot, load, store and flag suffix stay in the helper.
 use super::*;
 use crate::binary::x86::{self, Alu, Operand, Operation, Shift};
-use crate::model::ir::{Assignment, IrInstruction, Place, Reg, Width};
+use crate::model::ir::{Assignment, BinaryOp, IrInstruction, Place, Reg, Width};
 
 #[derive(PartialEq, Eq)]
 pub(super) struct Template<'a> {
@@ -92,6 +92,7 @@ pub(super) struct Arithmetic<'a> {
     first: &'a Expr,
     second: &'a Expr,
     destination: Option<Reg>,
+    pub stored: Option<Width>,
 }
 
 impl<'a> Arithmetic<'a> {
@@ -119,6 +120,11 @@ impl<'a> Arithmetic<'a> {
         {
             return None;
         }
+        let stored = if write && memory {
+            stored_word(tail)
+        } else {
+            None
+        };
         let (effects, result, destination) = if write && !memory {
             // A partial-register insert also reads the previous destination.
             // Keep those writes on the normal path.
@@ -131,7 +137,7 @@ impl<'a> Arithmetic<'a> {
             };
             (effects, Some(&out.value), Some(reg))
         } else {
-            (tail, None, None)
+            (tail, stored.map(|(value, _)| value), None)
         };
         let suffix = if memory { "_mem" } else { "" };
         let name = format!("nv_{name}{suffix}{}", width.bits());
@@ -156,6 +162,7 @@ impl<'a> Arithmetic<'a> {
             first: &first.value,
             second: &second.value,
             destination,
+            stored: stored.map(|(_, width)| width),
         })
     }
 
@@ -185,4 +192,35 @@ impl<'a> Arithmetic<'a> {
             self.destination,
         ))
     }
+}
+
+// Return the exact stored word only if the final ZF tests that same value.
+// A shift with count zero, for example, can retain an earlier ZF.
+fn stored_word(tail: &[Assignment]) -> Option<(&Expr, Width)> {
+    let store = tail
+        .iter()
+        .position(|a| matches!(a.destination, Place::Memory { .. }))?;
+    let Place::Memory { width, .. } = tail[store].destination else {
+        return None;
+    };
+    let result = &tail[store].value;
+    let Expr::Register(reg) = *result else {
+        return None;
+    };
+    let definition = tail[..store]
+        .iter()
+        .rev()
+        .find(|a| a.destination == Place::Register(reg))?;
+    let suffix = &tail[store + 1..];
+    if !straight::fits(&definition.value, width) && width != Width::U64
+        || suffix.iter().any(|a| a.destination == Place::Register(reg))
+    {
+        return None;
+    }
+    let flag = suffix
+        .iter()
+        .rev()
+        .find(|a| a.destination == Place::Register(Reg(x86::ZF)))?;
+    (flag.value == Expr::binary(BinaryOp::Eq, result.clone(), Expr::Const(0)))
+        .then_some((result, width))
 }

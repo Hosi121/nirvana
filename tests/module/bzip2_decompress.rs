@@ -164,6 +164,9 @@ fn header_wait_and_instruction_suspension() {
     };
     assert_eq!(predicate("/* 0x1b19c */"), "buffered_bits > 7;");
     assert_eq!(predicate("/* 0x1b164 */"), "input_remaining == 0;");
+    assert_eq!(predicate("/* 0x1b18a */"), "updated_word != 0;");
+    assert!(iteration.contains("const uint32_t updated_word = nv_add_mem32("));
+    assert!(iteration.contains("/* zero test at 0x1b196 */"));
     assert!(iteration.contains("const int32_t buffered_bits = nirvana_signed32(v_"));
     assert!(iteration.contains("r[3]+0x24, load 0x1b150, store 0x1b17e"));
     assert!(iteration.contains("const uint32_t input_remaining = (uint32_t)v_"));
