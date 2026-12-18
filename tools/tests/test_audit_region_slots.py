@@ -36,6 +36,26 @@ done:
 
 
 class RegionSlots(unittest.TestCase):
+    def test_shared_refill_costs_one_body_and_all_call_site_effects(self):
+        helper = b"""static inline int refill_byte(int x) {
+    write32(x, read8(x));
+    return 1;
+}
+"""
+        caller = SOURCE.replace(b"    while", b"""    /* refill_byte(0) */
+    refill_byte(1);
+    refill_byte(2);
+    while""")
+        code = caller.replace(b"uint64_t nirvana_readable", helper + b"uint64_t nirvana_readable")
+        row = audit.measure(code, 16, 10)
+        self.assertEqual((row["lines"], row["reads"], row["writes"]), (16, 4, 3))
+        self.assertEqual(row["refill"], dict(calls=2, lines=4, bytes=len(helper)-1, reads=1,
+                                             writes=1, caller_lines=12))
+        for invalid in (caller, code.replace(helper, helper * 2),
+                        code.replace(b"return 1;", b"return refill_byte(3);")):
+            with self.assertRaises(ValueError):
+                audit.measure(invalid, 16, 10)
+
     def test_entry_views_are_separate_from_slot_counts_and_require_own_signature(self):
         pc = SOURCE.replace(b"Start at 0x10 with live inputs after dispatch at 0xa.", b"Entry-only region.")
         pc = pc.replace(b"    while", b"    uint32_t value3;\n    while")

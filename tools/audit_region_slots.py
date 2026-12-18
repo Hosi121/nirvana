@@ -30,8 +30,20 @@ def table_from(data):
     return table
 
 
+def executable(text):
+    return re.sub(r"/\*.*?\*/|//[^\n]*|'(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\"", " ", text, flags=re.S)
+
+
+def memory_sites(text, operation):
+    return len(re.findall(rf"\b{operation}(?:8|16|32|64)\(", text))
+
+
 def measure(data, entry=None, branch=None, *, result=False):
-    """Count function text only. Ignore helper declarations, macros and comments."""
+    """Include generated refill code once and count its memory sites per call.
+
+    The expanded counts are static call sites, not dynamic accesses. Runtime
+    support and macros are outside the measured code in every revision.
+    """
     code = data.decode()
     ty = "struct nirvana_result" if result else "uint64_t"
     header, separator, rest = code.partition(f"{ty} nirvana_readable(")
@@ -45,8 +57,23 @@ def measure(data, entry=None, branch=None, *, result=False):
     if not end:
         raise ValueError("missing function end")
     body = separator + body + "\n}"
+    calls = len(re.findall(r"\brefill_byte\s*\(", executable(body)))
+    helpers = re.findall(r"^static inline int refill_byte\(.*?^\}", header, flags=re.S | re.M)
+    if len(helpers) != int(bool(calls)):
+        raise ValueError("inconsistent refill helper and calls")
+    extra = {}
+    reads = writes = 0
+    if calls:
+        helper, = helpers
+        clean = executable(helper)
+        if len(re.findall(r"\brefill_byte\s*\(", clean)) != 1:
+            raise ValueError("recursive refill helper")
+        reads, writes = (memory_sites(clean, op) for op in ("read", "write"))
+        extra["refill"] = dict(calls=calls, lines=len(helper.splitlines()), bytes=len(helper.encode()),
+                               reads=reads, writes=writes, caller_lines=len(body.splitlines()))
+        body = helper + "\n" + body
     lines = body.splitlines()
-    text = re.sub(r"/\*.*?\*/|//[^\n]*|'(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\"", " ", body, flags=re.S)
+    text = executable(body)
     boundaries = re.findall(r"Stop before (.+?) at (0x[0-9a-f]+) \(([0-9]+)\)", header)
     if len(boundaries) != header.count("Stop before ") or any(int(pc, 16) != int(n) for _, pc, n in boundaries):
         raise ValueError("inconsistent exit metadata")
@@ -57,11 +84,11 @@ def measure(data, entry=None, branch=None, *, result=False):
                 continues=len(re.findall(r"\bcontinue\s*;", text)),
                 anonymous=len(re.findall(r"\bvalue\d+\b", text)),
                 bare_declarations=len(re.findall(r"^\s*(?:u?int(?:8|16|32|64)_t)\s+\w+;", text, re.M)),
-                reads=len(re.findall(r"\bread(?:8|16|32|64)\(", text)),
-                writes=len(re.findall(r"\bwrite(?:8|16|32|64)\(", text)),
+                reads=memory_sites(text, "read") + (calls - 1) * reads,
+                writes=memory_sites(text, "write") + (calls - 1) * writes,
                 forever=text.count("for (;;)"), conditional=len(re.findall(r"\bwhile\s*\(", text)),
                 parameters=[int(r) for r in re.findall(r": input machine register (\d+) \*/", header)],
-                boundaries=[[kind, pc] for kind, pc, _ in boundaries])
+                boundaries=[[kind, pc] for kind, pc, _ in boundaries], **extra)
 
 
 def summary(rows):
