@@ -16,11 +16,35 @@ impl Scratch {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let path =
-            std::env::temp_dir().join(format!("nirvana-native-{}-{nonce}", std::process::id()));
-        std::fs::create_dir(&path).unwrap();
-        Self(path)
+        Self::create(&std::env::temp_dir(), nonce)
     }
+
+    fn create(parent: &Path, nonce: u128) -> Self {
+        // Parallel tests can observe the same clock tick. Only the thread
+        // that created a directory may populate or remove it.
+        let mut attempt = 0;
+        loop {
+            let path = parent.join(format!(
+                "nirvana-native-{}-{nonce}-{attempt}",
+                std::process::id()
+            ));
+            match std::fs::create_dir(&path) {
+                Ok(()) => return Self(path),
+                Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => attempt += 1,
+                Err(err) => panic!("could not create {}: {err}", path.display()),
+            }
+        }
+    }
+}
+
+#[test]
+fn scratch_owns_only_its_directory_even_at_the_same_clock_tick() {
+    let parent = Scratch::new();
+    let first = Scratch::create(&parent.0, 0);
+    let second = Scratch::create(&parent.0, 0);
+    assert_ne!(first.0, second.0);
+    drop(second);
+    assert!(first.0.is_dir());
 }
 
 impl Drop for Scratch {
