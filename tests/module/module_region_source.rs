@@ -900,3 +900,116 @@ int main(void) {
     std::fs::write(&source, c.code + harness).unwrap();
     compile_region(&source, &scratch.0.join("check-signed"), None, &[]);
 }
+
+#[test]
+fn large_entry_preserves_vector_preflight_and_the_physical_site_bound() {
+    use nirvana::{
+        codegen::module_region,
+        ir::{Reg, RunStatus},
+        module_ir::Limit,
+    };
+    let scratch = native::Scratch::new();
+    let asm = scratch.0.join("long.S");
+    let binary = scratch.0.join("long");
+    let build = |count| {
+        std::fs::write(
+            &asm,
+            format!(
+                r#"
+.text
+.globl fixture
+.type fixture,@function
+fixture:
+    .rept {count}
+    nop
+    .endr
+    movdqu (%rdi),%xmm0
+    movaps %xmm0,16(%rdi)
+    mov (%rdi),%rax
+    ret
+.size fixture,.-fixture
+.section .note.GNU-stack,"",@progbits
+"#
+            ),
+        )
+        .unwrap();
+        fixture::build("cc", &asm, &binary, "-O2", false);
+        module_ir::lift_elf(
+            &std::fs::read(&binary).unwrap(),
+            "fixture",
+            LinkedOptions {
+                load_bias: 0,
+                stack_size: 4096,
+            },
+        )
+        .unwrap()
+    };
+    let m = build(2050);
+    let region = module_region::recover(&m).unwrap();
+    assert_eq!(region.boundaries().len(), 1);
+    let (&ret, &kind) = region.boundaries().first_key_value().unwrap();
+    assert_eq!(kind, "RET");
+    assert_eq!(region.runs().values().map(Vec::len).sum::<usize>(), 2053);
+    let c = region.emit_result().unwrap();
+    assert_eq!(c.parameters, [Reg(7)]);
+    for (base, len) in [(32, 32), (33, 32), (32, 24), (32, 15)] {
+        let mut args = m.initial_registers();
+        args[7] = base;
+        let mem = (1..=len).collect::<Vec<u8>>();
+        let original = m
+            .program
+            .run_from(
+                m.program.entry(),
+                &args,
+                base,
+                &mem,
+                Limits {
+                    instructions: 2053,
+                    imports: 0,
+                },
+                &mut RejectImports,
+            )
+            .unwrap();
+        let count = args.len();
+        args.resize(region.program().register_count(), 0);
+        let view = region
+            .program()
+            .run_with_memory(&args, base, &mem, 4096)
+            .unwrap();
+        match (original.status, view.status) {
+            (Status::Suspended(Limit::Instructions), RunStatus::Returned(pc)) => {
+                assert_eq!((base, len, pc), (32, 32, ret));
+                assert_eq!(&view.state.memory[16..], &mem[..16]);
+            }
+            (Status::Alignment(f) | Status::Fault(f), RunStatus::Fault(other)) => {
+                assert_ne!((base, len), (32, 32));
+                assert_eq!(module_ir::Fault::from(other), f);
+                assert_eq!(f.width, 16);
+                assert_eq!(view.state.memory, mem);
+            }
+            pair => panic!("base={base} len={len}: {pair:?}"),
+        }
+        assert_eq!(view.state.memory, original.state.memory);
+        assert_eq!(&view.state.registers[..count], &original.state.registers);
+    }
+    let source = scratch.0.join("long.c");
+    let harness = format!(
+        r#"
+#include <assert.h>
+#include <string.h>
+int main(void) {{
+    uint8_t mem[32]={{0}};
+    for (int i=0;i<16;i++) mem[i]=(uint8_t)(i+1);
+    struct nirvana_result r=nirvana_readable(32,mem,32,sizeof(mem));
+    assert(r.returned && r.pc=={ret} && r.rax==UINT64_C(0x0807060504030201));
+    assert(!memcmp(mem,mem+16,16));
+}}
+"#
+    );
+    std::fs::write(&source, c.code + &harness).unwrap();
+    compile_region(&source, &scratch.0.join("check-long"), None, &[]);
+    assert_eq!(
+        module_region::recover(&build(4093)).unwrap_err(),
+        "region source instruction limit"
+    );
+}

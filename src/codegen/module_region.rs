@@ -8,11 +8,17 @@ use crate::model::ir::{Assignment, BinaryOp, Control, Expr, IrInstruction, Progr
 use crate::model::module_ir::{Instruction, Module, Target};
 use std::collections::{BTreeMap, BTreeSet};
 
+mod compact;
 mod slot;
+
+const MAX_REGION_STEPS: usize = 2048;
+const MAX_SITES: usize = 4096;
 
 #[derive(Debug)]
 pub struct Region {
     program: Program,
+    /// Projected steps covering several sequential machine instructions.
+    runs: BTreeMap<u64, Vec<u64>>,
     /// Source branch -> local target PCs in comparison order.
     guards: BTreeMap<u64, Vec<u64>>,
     /// Exit before executing these instructions (including RET).
@@ -29,6 +35,11 @@ pub struct Region {
 impl Region {
     pub fn program(&self) -> &Program {
         &self.program
+    }
+    /// Each key is the first PC of a straight run. All other physical
+    /// sites in the projected program still denote single instructions.
+    pub fn runs(&self) -> &BTreeMap<u64, Vec<u64>> {
+        &self.runs
     }
     pub fn guards(&self) -> &BTreeMap<u64, Vec<u64>> {
         &self.guards
@@ -68,6 +79,10 @@ impl Region {
         let mut header = format!(
             "/* Entry-only region. {result}\n   Observes RAM; no register writeback or PC resumption.\n"
         );
+        if !self.runs.is_empty() {
+            let count: usize = self.runs.values().map(Vec::len).sum();
+            header.push_str(&format!("   {count} straight-line instructions in {} ordered runs. No intermediate PC observations.\n",self.runs.len()));
+        }
         if let Some(pc) = self.dispatch {
             let cfg = self.program.cfg();
             let entry = cfg.block(cfg.entry()).start;
@@ -145,7 +160,11 @@ fn recover_inner(module: &Module, index: Option<u64>) -> Result<Region, String> 
     } else {
         entry
     };
-    if body.len() > 2048 {
+    // The ordinary projection keeps one site per instruction. For a
+    // larger entry, bound the raw site count separately and check the
+    // exact ordered effects of any merged straight runs before emission.
+    let compact = dispatch.is_none() && body.len() > MAX_REGION_STEPS;
+    if body.len() > MAX_SITES || !compact && body.len() > MAX_REGION_STEPS {
         return Err("region source instruction limit".into());
     }
     let mut hints = BTreeMap::<u64, BTreeSet<u64>>::new();
@@ -202,7 +221,7 @@ fn recover_inner(module: &Module, index: Option<u64>) -> Result<Region, String> 
                 code.push(i.clone());
                 continue;
             }
-            Instruction::Vector(v) if dispatch.is_some() && slot::register_only(v) => {
+            Instruction::Vector(v) if compact || dispatch.is_some() && slot::register_only(v) => {
                 code.push(v.clone().into_checked_core().map_err(|e| e.to_string())?);
                 continue;
             }
@@ -275,9 +294,25 @@ fn recover_inner(module: &Module, index: Option<u64>) -> Result<Region, String> 
             assignments,
             control,
         });
-        if code.len() > 4096 {
+        if code.len() > MAX_SITES {
             return Err("region guard site limit".into());
         }
+    }
+    let mut runs = BTreeMap::new();
+    if compact {
+        if code.len() > MAX_SITES {
+            return Err("region guard site limit".into());
+        }
+        let packed = compact::pack(entry, &code)?;
+        if packed.code.len() > MAX_REGION_STEPS {
+            return Err("region source instruction limit".into());
+        }
+        code = packed.code;
+        runs = packed.runs;
+        let kept = |pc: &u64| code.binary_search_by_key(pc, |i| i.address).is_ok();
+        guards.retain(|pc, _| kept(pc));
+        boundaries.retain(|pc, _| kept(pc));
+        returns.retain(kept);
     }
     let program = Program::new(entry, src.register_count() + 1, code).map_err(|e| e.to_string())?;
     let continuations = if dispatch.is_some() {
@@ -291,6 +326,7 @@ fn recover_inner(module: &Module, index: Option<u64>) -> Result<Region, String> 
     };
     let region = Region {
         program,
+        runs,
         guards,
         boundaries,
         returns,

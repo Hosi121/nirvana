@@ -71,11 +71,6 @@ fn decompress() -> module_ir::Module {
 #[ignore = "requires pinned bzip2 ELF; see docs/evaluation.md"]
 fn header_slots_stop_at_the_exact_shared_pc_and_preserve_ram() {
     let m = decompress();
-    assert!(
-        module_region::recover(&m)
-            .unwrap_err()
-            .contains("source instruction limit")
-    );
     let mut total = 0;
     for (slot, entry, wanted, success) in [
         (0, 0x1b150, b'Z', 0x1b0e3),
@@ -647,4 +642,329 @@ fn every_slot_reaches_each_listed_boundary_with_the_same_memory() {
     }
     assert_eq!(covered, 101);
     assert_eq!(total, 640);
+}
+
+struct EntryCase {
+    registers: Vec<u64>,
+    before: Vec<u8>,
+    pc: u64,
+    ret: Option<u64>,
+    after: Vec<u8>,
+}
+
+fn entry_case(
+    m: &module_ir::Module,
+    region: &module_region::Region,
+    registers: &[u64],
+    memory: Vec<u8>,
+) -> EntryCase {
+    let program = region.program();
+    let mut input = registers.to_vec();
+    input.resize(program.register_count(), 0);
+    let base = m.image.memory_base;
+    let view = program
+        .execute_with_memory(&input, base, &memory, 8192)
+        .unwrap_or_else(|error| {
+            let report = m
+                .program
+                .run_from(
+                    m.program.entry(),
+                    registers,
+                    base,
+                    &memory,
+                    Limits {
+                        instructions: 8192,
+                        imports: 0,
+                    },
+                    &mut RejectImports,
+                )
+                .unwrap();
+            let state = m.image.memory_offset(registers[7] + 8, 4).unwrap();
+            panic!(
+                "state {}, region {error:?}, module {:?} at {:#x}",
+                memory[state], report.status, report.pc
+            )
+        });
+    let (&last, prefix) = view.trace.split_last().unwrap();
+    let entry = m.program.entry();
+    let root = m
+        .program
+        .functions()
+        .iter()
+        .find(|f| f.address == entry)
+        .unwrap();
+    let end = entry + root.size;
+    if last < end {
+        assert!(region.boundaries().contains_key(&last));
+        assert_eq!(view.value, last);
+    }
+    // Table tests have no guest instruction. Expand straight runs before
+    // comparing the *entire* observed prefix to the original module.
+    let mut trace = Vec::new();
+    for &pc in prefix.iter().filter(|&&pc| pc < end) {
+        if let Some(run) = region.runs().get(&pc) {
+            trace.extend_from_slice(run);
+        } else {
+            trace.push(pc);
+        }
+    }
+    let observed = m
+        .program
+        .run_from(
+            entry,
+            registers,
+            base,
+            &memory,
+            Limits {
+                instructions: trace.len(),
+                imports: 0,
+            },
+            &mut RejectImports,
+        )
+        .unwrap();
+    assert_eq!(observed.status, Status::Suspended(Limit::Instructions));
+    assert_eq!(observed.pc, view.value);
+    assert_eq!(observed.state.trace, trace);
+    assert!(observed.state.memory == view.memory);
+    assert_eq!(
+        &view.registers[..registers.len()],
+        &observed.state.registers
+    );
+    let ret =
+        (region.boundaries().get(&last) == Some(&"RET")).then_some(observed.state.registers[0]);
+    EntryCase {
+        registers: registers.to_owned(),
+        before: memory,
+        pc: observed.pc,
+        ret,
+        after: observed.state.memory,
+    }
+}
+
+fn compare_root_c(output: &ReadableC, cases: &[EntryCase], base: u64, with_result: bool) -> usize {
+    let scratch = native::Scratch::new();
+    let source = scratch.0.join("root.c");
+    let binary = scratch.0.join("root");
+    let params = output.parameters.len();
+    let args = (0..params)
+        .map(|n| format!("args[{n}]"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let memory_size = cases[0].before.len();
+    let call = format!("nirvana_readable({args},memory,UINT64_C({base}),sizeof(memory))");
+    let check = if with_result {
+        format!(
+            "struct nirvana_result r={call}; assert(r.pc==pc && (uint64_t)r.returned==returned); if(returned) assert(r.rax==rax);"
+        )
+    } else {
+        format!("assert({call}==pc);")
+    };
+    let harness = format!(
+        r#"
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+static uint8_t memory[{memory_size}], expected[{memory_size}];
+int main(void) {{
+    uint64_t args[{params}],pc,returned,rax;
+    for (unsigned i=0; i<{}; ++i) {{
+        assert(fread(args,sizeof(args),1,stdin)==1);
+        assert(fread(memory,sizeof(memory),1,stdin)==1);
+        assert(fread(&pc,sizeof(pc),1,stdin)==1);
+        assert(fread(&returned,sizeof(returned),1,stdin)==1);
+        assert(fread(&rax,sizeof(rax),1,stdin)==1);
+        assert(fread(expected,sizeof(expected),1,stdin)==1);
+        {check}
+        assert(!memcmp(memory, expected, sizeof(memory)));
+    }}
+    assert(getchar()==EOF);
+}}
+"#,
+        cases.len()
+    );
+    std::fs::write(&source, output.code.clone() + &harness).unwrap();
+    let mut packets = Vec::new();
+    for c in cases {
+        for r in &output.parameters {
+            packets.extend_from_slice(&c.registers[r.0].to_le_bytes());
+        }
+        packets.extend_from_slice(&c.before);
+        for x in [c.pc, u64::from(c.ret.is_some()), c.ret.unwrap_or_default()] {
+            packets.extend_from_slice(&x.to_le_bytes());
+        }
+        packets.extend_from_slice(&c.after);
+    }
+    for opt in ["-O0", "-O2"] {
+        native::compile_c(
+            &source,
+            &binary,
+            &[opt, "-fsanitize=undefined", "-fno-sanitize-recover=all"],
+        );
+        let result =
+            native::run_output_bytes(&binary, Some(&packets), std::time::Duration::from_secs(10));
+        assert!(
+            result.status.success(),
+            "entry results {with_result} {opt}: {}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+    }
+    2 * cases.len()
+}
+
+#[test]
+#[ignore = "requires pinned bzip2 ELF; see docs/evaluation.md"]
+fn entry_projection_reaches_all_states_and_observes_actual_targets_and_ram() {
+    let path = std::env::var_os("NIRVANA_BZIP2_ELF").expect("set NIRVANA_BZIP2_ELF");
+    let m = module_ir::lift_elf(
+        &std::fs::read(path).unwrap(),
+        "BZ2_decompress",
+        LinkedOptions {
+            load_bias: 0x10000,
+            stack_size: 131072,
+        },
+    )
+    .unwrap();
+    let r = module_region::recover(&m).unwrap();
+    let t = &m.jump_tables[0];
+    assert_eq!(t.branch, 0x19cf1);
+    assert_eq!(r.guards()[&t.branch].len(), 40);
+    assert_eq!(r.boundaries().len(), 12);
+    assert_eq!(r.boundaries()[&0x1b33b], "RET");
+    assert_eq!(r.runs().len(), 331);
+    assert_eq!(r.runs().values().map(Vec::len).sum::<usize>(), 1661);
+    assert_eq!(r.program().instructions().len(), 930);
+    let state = m.image.stack_pointer - 0x18000;
+    let stream = state + 0x10000;
+    let data = stream + 128;
+    let d = m.image.memory_offset(state, 65536).unwrap();
+    let z = m.image.memory_offset(stream, 160).unwrap();
+    let table = m.image.memory_offset(t.table, 160).unwrap();
+    let mut registers = m.initial_registers();
+    registers[7] = state;
+    let input = |number: u32, bytes: &[u8]| {
+        let mut mem = m.image.memory.clone();
+        mem[d..d + 65536].fill(0);
+        mem[z..z + 160].fill(0);
+        mem[d..d + 8].copy_from_slice(&stream.to_le_bytes());
+        mem[d + 8..d + 12].copy_from_slice(&number.to_le_bytes());
+        // The variable-length states restore the required bit count in
+        // EBP. Asking for zero bits would consume a code immediately and
+        // follow the uninitialized Huffman table instead of waiting.
+        mem[d + 0xfa64..d + 0xfa68].copy_from_slice(&9u32.to_le_bytes());
+        mem[z..z + 8].copy_from_slice(&data.to_le_bytes());
+        mem[z + 8..z + 12].copy_from_slice(&(bytes.len() as u32).to_le_bytes());
+        mem[z + 128..z + 128 + bytes.len()].copy_from_slice(bytes);
+        mem
+    };
+    let mut cases = Vec::new();
+    for n in 10..=50 {
+        let c = entry_case(&m, &r, &registers, input(n, &[]));
+        assert_eq!(c.ret, Some(0), "state {n}");
+        cases.push(c);
+    }
+    // Zero width skips the refill, reaching an unset code table. The
+    // projected IR must still check the failing read in sequence. Readable
+    // C aborts on invalid accesses, so test the two interpreters here.
+    for n in [36, 38, 40] {
+        let mut mem = input(n, &[]);
+        mem[d + 0xfa64..d + 0xfa68].fill(0);
+        let base = m.image.memory_base;
+        let original = m
+            .program
+            .run_from(
+                m.program.entry(),
+                &registers,
+                base,
+                &mem,
+                Limits {
+                    instructions: 8192,
+                    imports: 0,
+                },
+                &mut RejectImports,
+            )
+            .unwrap();
+        let expected = module_ir::Fault {
+            address: 0,
+            width: 4,
+            access: nirvana::ir::AccessKind::Read,
+        };
+        assert_eq!(original.status, Status::Fault(expected), "state {n}");
+        let mut args = registers.clone();
+        args.resize(r.program().register_count(), 0);
+        let view = r
+            .program()
+            .run_with_memory(&args, base, &mem, 8192)
+            .unwrap();
+        let nirvana::ir::RunStatus::Fault(f) = view.status else {
+            panic!("state {n}: {:?}", view.status);
+        };
+        assert_eq!(module_ir::Fault::from(f), expected);
+        let pc = view.state.instruction.unwrap();
+        assert!(
+            pc == original.pc
+                || r.runs()
+                    .get(&pc)
+                    .is_some_and(|run| run.contains(&original.pc))
+        );
+        assert_eq!(
+            &view.state.registers[..registers.len()],
+            &original.state.registers
+        );
+        assert!(view.state.memory == original.state.memory);
+    }
+    for n in [0, 9, 51, u32::MAX] {
+        let c = entry_case(&m, &r, &registers, input(n, &[]));
+        assert_eq!(c.ret, None);
+        cases.push(c);
+    }
+    for bytes in [
+        b"B" as &[u8],
+        b"BZ",
+        b"BZh",
+        b"BZh!",
+        b"BZh0",
+        b"BZh1",
+        b"BZh9",
+        b"BZh:",
+        b"bad",
+        b"BB",
+        b"BZx",
+    ] {
+        let mut mem = input(10, bytes);
+        mem[d + 0xfa24..d + 0xfa90].fill(0xa5);
+        mem[z + 12..z + 16].fill(0xff);
+        let c = entry_case(&m, &r, &registers, mem);
+        let expected = match bytes {
+            b"B" | b"BZ" | b"BZh" => Some(0),
+            b"BZh1" | b"BZh9" => None, // stop before the allocator
+            _ => Some(u64::from((-5i32) as u32)),
+        };
+        assert_eq!(c.ret, expected, "{bytes:?}");
+        cases.push(c);
+    }
+    // The PC of a RET may be selected by a mutated table. An unknown
+    // target is a residual exit and must not claim an executed RET.
+    let inside = r.runs().values().next().unwrap()[1];
+    for pc in [t.entries[1].target, 0x1b33b, inside] {
+        let mut mem = input(11, b"h");
+        mem[table..table + 4].copy_from_slice(&(pc.wrapping_sub(t.bias) as u32).to_le_bytes());
+        let c = entry_case(&m, &r, &registers, mem);
+        if pc == t.entries[1].target {
+            assert_eq!(c.ret, Some(0));
+        } else {
+            assert_eq!((c.pc, c.ret), (pc, None));
+        }
+        cases.push(c);
+    }
+    let mut checked = 0;
+    for with_result in [false, true] {
+        let output = if with_result {
+            r.emit_result()
+        } else {
+            r.emit()
+        }
+        .unwrap();
+        checked += compare_root_c(&output, &cases, m.image.memory_base, with_result);
+    }
+    assert_eq!(checked, 236);
 }
