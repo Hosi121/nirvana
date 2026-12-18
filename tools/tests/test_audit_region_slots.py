@@ -36,6 +36,42 @@ done:
 
 
 class RegionSlots(unittest.TestCase):
+    def test_nested_refill_sites_include_reloads_and_leave_cached_calls_direct(self):
+        refill = b"""static inline int refill_byte(int x) {
+    write32(x, read8(x));
+    return 1;
+}
+"""
+        ensure = b"""static inline int ensure_bits(int x) {
+    while (x--) {
+        if (!refill_byte(read64(x))) return 0;
+    }
+    return 1;
+}
+"""
+        direct = b"    refill_byte(0);\n"
+        caller = SOURCE.replace(b"    while", direct + b"""    /* ensure_bits(3) */
+    ensure_bits(1);
+    ensure_bits(2);
+    while""")
+        code = caller.replace(b"uint64_t nirvana_readable", refill + ensure + b"uint64_t nirvana_readable")
+        for sample, calls in [(code, 3), (code.replace(direct, b""), 2)]:
+            row = audit.measure(sample, 16, 10)
+            self.assertEqual(row["refill"]["calls"], calls)
+            self.assertEqual(row["ensure"], dict(calls=2, lines=6, bytes=len(ensure)-1,
+                                                  reads=1, writes=0))
+            self.assertEqual((row["conditional"], row["expanded_conditional"]), (2, 3))
+            self.assertEqual((row["reads"], row["writes"]), (4 + calls, 1 + calls))
+            self.assertEqual(row["lines"], row["refill"]["caller_lines"] + 10)
+        for invalid in (code.replace(ensure, b""), code.replace(refill, b""),
+                        code.replace(ensure, ensure * 2), code.replace(b"read64(x)", b"x"),
+                        code.replace(b"while (x--)", b"if (x--)"),
+                        code.replace(b"read64(x)", b"read64(x) + read32(x)"),
+                        code.replace(b"refill_byte(read64(x))", b"ensure_bits(read64(x))"),
+                        code.replace(b"read8(x)", b"ensure_bits(x)")):
+            with self.assertRaises(ValueError):
+                audit.measure(invalid, 16, 10)
+
     def test_shared_refill_costs_one_body_and_all_call_site_effects(self):
         helper = b"""static inline int refill_byte(int x) {
     write32(x, read8(x));

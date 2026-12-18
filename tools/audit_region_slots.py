@@ -38,6 +38,40 @@ def memory_sites(text, operation):
     return len(re.findall(rf"\b{operation}(?:8|16|32|64)\(", text))
 
 
+def calls_to(text, name):
+    return len(re.findall(rf"\b{name}\s*\(", text))
+
+
+def shared_bodies(header, caller):
+    """Expand the two supported helper edges for static site counts only."""
+    text = executable(caller)
+    outer = calls_to(text, "ensure_bits")
+    inner = calls_to(text, "refill_byte") + outer
+    extra = {}
+    bodies = []
+    for name, key, calls in (("refill_byte", "refill", inner), ("ensure_bits", "ensure", outer)):
+        matches = re.findall(rf"^static inline int {name}\(.*?^\}}", header, flags=re.S | re.M)
+        if len(matches) != int(bool(calls)):
+            raise ValueError(f"inconsistent {name} helper and calls")
+        if not calls:
+            continue
+        helper, = matches
+        clean = executable(helper)
+        if calls_to(clean, "refill_byte") != 1 or calls_to(clean, "ensure_bits") != int(key == "ensure"):
+            raise ValueError(f"unexpected call graph in {name}")
+        reads, writes = (memory_sites(clean, op) for op in ("read", "write"))
+        details = dict(calls=calls, lines=len(helper.splitlines()), bytes=len(helper.encode()),
+                       reads=reads, writes=writes)
+        if key == "refill":
+            details["caller_lines"] = len(caller.splitlines())
+        elif (calls_to(clean, "while") != 1 or calls_to(clean, "read64") != 1 or
+              (reads, writes) != (1, 0)):
+            raise ValueError("unexpected effects in ensure_bits")
+        extra[key] = details
+        bodies.append(helper)
+    return "\n".join([*bodies, caller]), extra
+
+
 def measure(data, entry=None, branch=None, *, result=False):
     """Include generated refill code once and count its memory sites per call.
 
@@ -56,24 +90,16 @@ def measure(data, entry=None, branch=None, *, result=False):
     body, end, _ = rest.partition("\n}\n")
     if not end:
         raise ValueError("missing function end")
-    body = separator + body + "\n}"
-    calls = len(re.findall(r"\brefill_byte\s*\(", executable(body)))
-    helpers = re.findall(r"^static inline int refill_byte\(.*?^\}", header, flags=re.S | re.M)
-    if len(helpers) != int(bool(calls)):
-        raise ValueError("inconsistent refill helper and calls")
-    extra = {}
-    reads = writes = 0
-    if calls:
-        helper, = helpers
-        clean = executable(helper)
-        if len(re.findall(r"\brefill_byte\s*\(", clean)) != 1:
-            raise ValueError("recursive refill helper")
-        reads, writes = (memory_sites(clean, op) for op in ("read", "write"))
-        extra["refill"] = dict(calls=calls, lines=len(helper.splitlines()), bytes=len(helper.encode()),
-                               reads=reads, writes=writes, caller_lines=len(body.splitlines()))
-        body = helper + "\n" + body
+    body, extra = shared_bodies(header, separator + body + "\n}")
     lines = body.splitlines()
     text = executable(body)
+
+    def expanded(operation):
+        return memory_sites(text, operation) + sum(
+            (item["calls"] - 1) * item[operation + "s"] for item in extra.values())
+
+    conditional = calls_to(text, "while")
+    repeated = extra.get("ensure", {}).get("calls", 1) - 1
     boundaries = re.findall(r"Stop before (.+?) at (0x[0-9a-f]+) \(([0-9]+)\)", header)
     if len(boundaries) != header.count("Stop before ") or any(int(pc, 16) != int(n) for _, pc, n in boundaries):
         raise ValueError("inconsistent exit metadata")
@@ -84,9 +110,9 @@ def measure(data, entry=None, branch=None, *, result=False):
                 continues=len(re.findall(r"\bcontinue\s*;", text)),
                 anonymous=len(re.findall(r"\bvalue\d+\b", text)),
                 bare_declarations=len(re.findall(r"^\s*(?:u?int(?:8|16|32|64)_t)\s+\w+;", text, re.M)),
-                reads=memory_sites(text, "read") + (calls - 1) * reads,
-                writes=memory_sites(text, "write") + (calls - 1) * writes,
-                forever=text.count("for (;;)"), conditional=len(re.findall(r"\bwhile\s*\(", text)),
+                reads=expanded("read"), writes=expanded("write"),
+                forever=text.count("for (;;)"), conditional=conditional,
+                expanded_conditional=conditional + repeated,
                 parameters=[int(r) for r in re.findall(r": input machine register (\d+) \*/", header)],
                 boundaries=[[kind, pc] for kind, pc, _ in boundaries], **extra)
 
