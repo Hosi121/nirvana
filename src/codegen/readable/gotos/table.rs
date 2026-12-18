@@ -3,6 +3,8 @@
 //! edge crosses. Explicit branches into shared tails retain their labels.
 use super::*;
 
+mod follow;
+
 type Routes = BTreeMap<BlockId, Vec<(BlockId, Transfer)>>;
 
 struct Ladder {
@@ -147,6 +149,7 @@ pub(super) struct Switch {
     end: usize,
     cases: BTreeMap<usize, Vec<u64>>,
     jumps: Vec<(u64, BlockId)>,
+    pub(super) breaks: BTreeSet<(BlockId, BlockId)>,
 }
 
 pub(super) fn recover(
@@ -226,7 +229,7 @@ pub(super) fn recover(
     output.push(events[default]);
     let end = output.len();
     output.extend_from_slice(&suffix);
-    Some(Switch {
+    let mut plan = Switch {
         events: output,
         omit_labels,
         selector,
@@ -234,10 +237,17 @@ pub(super) fn recover(
         end,
         cases,
         jumps,
-    })
+        breaks: BTreeSet::new(),
+    };
+    plan.share_follow(&routes, entry);
+    Some(plan)
 }
 
 impl Switch {
+    pub(super) fn is_boundary(&self, i: usize) -> bool {
+        i == self.end || self.cases.contains_key(&i)
+    }
+
     // The last arm executes the original return, including its result
     // contract. Every other arm ends with a return, goto or a closed loop.
     pub fn boundary(

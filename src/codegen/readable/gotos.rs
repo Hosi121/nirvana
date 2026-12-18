@@ -3,6 +3,7 @@ use super::*;
 use crate::codegen::goto_layout::loops::{Event, LoopLayout, Transfer};
 use crate::control_flow::cfg::BlockId;
 
+mod guards;
 mod outline;
 mod table;
 
@@ -139,6 +140,7 @@ impl Printer<'_> {
             _ => None,
         });
         let mut labels = BTreeSet::new();
+        let mut incoming = BTreeMap::new();
         if first != Some(entry) {
             labels.insert(entry);
         }
@@ -146,6 +148,7 @@ impl Printer<'_> {
             for target in targets(id) {
                 if let Transfer::Goto(target) = transfer(id, target) {
                     labels.insert(target);
+                    *incoming.entry(target).or_default() += 1;
                 }
             }
         }
@@ -163,11 +166,46 @@ impl Printer<'_> {
         } else {
             &events
         };
+        let transfer = |from, to| {
+            if switch
+                .as_ref()
+                .is_some_and(|s| s.breaks.contains(&(from, to)))
+            {
+                Transfer::Break
+            } else {
+                transfer(from, to)
+            }
+        };
+        let guards = if self.region && events.len() <= 4096 {
+            guards::Layout {
+                events,
+                entry,
+                switch: switch.as_ref(),
+                incoming: &incoming,
+                labels: &labels,
+            }
+            .guards(program, &targets, &transfer)
+        } else {
+            guards::Guards::default()
+        };
+        for &i in &guards.end {
+            let Event::Block(label) = events[i] else {
+                unreachable!()
+            };
+            labels.remove(&label);
+        }
+        let mut inside_guard = false;
         let mut indent = 1;
         let mut bodies = outline::Bodies::default();
         let mut consumed = None;
         let mut guarded_tail = false;
         for (index, &event) in events.iter().enumerate() {
+            if guards.end.contains(&index) {
+                debug_assert!(inside_guard);
+                inside_guard = false;
+                indent -= 1;
+                line(code, indent, "}");
+            }
             if let Some(plan) = &switch {
                 plan.boundary(self, code, &mut indent, index);
             }
@@ -243,9 +281,17 @@ impl Printer<'_> {
                         }
                         continue;
                     }
+                    if let Some(&invert) = guards.start.get(&id) {
+                        let guard = self.branch_guard(code, indent, condition, invert)?;
+                        line(code, indent, &format!("if ({guard}) {{"));
+                        indent += 1;
+                        inside_guard = true;
+                        continue;
+                    }
                     let scoped = needs_sequence(condition);
                     let taken_transfer = transfer(id, taken);
                     if self.region
+                        && !inside_guard
                         && !scoped
                         && let Some(invert) = tail_guard(
                             &events[index + 1..],

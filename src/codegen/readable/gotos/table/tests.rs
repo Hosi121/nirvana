@@ -138,3 +138,67 @@ fn a_break_holds_the_following_case_next_to_its_loop() {
     ]);
     assert_eq!(cuts(&events, &routes), Some(BTreeSet::from([0, 5, 6])));
 }
+
+#[test]
+fn a_shared_tail_follows_the_switch_but_nested_loops_keep_their_own_exits() {
+    use Event::*;
+    let p = Program::new(0, 2, sample()).unwrap();
+    let b = |pc| p.cfg().block_at(pc).unwrap();
+    let make = || Switch {
+        first: 0,
+        end: 9,
+        selector: Reg(0),
+        events: vec![
+            Block(b(0)),
+            Block(b(1)),
+            Block(b(2)),
+            Open(b(3)),
+            Block(b(3)),
+            Close(b(3)),
+            Block(b(4)),
+            Block(b(5)),
+            Block(b(6)),
+            Block(b(7)),
+        ],
+        cases: BTreeMap::from([(0, vec![11]), (3, vec![12]), (7, vec![13]), (8, vec![])]),
+        jumps: vec![],
+        omit_labels: BTreeSet::new(),
+        breaks: BTreeSet::new(),
+    };
+    let mut routes = BTreeMap::from([
+        (b(0), vec![(b(1), Fallthrough)]),
+        (b(1), vec![(b(2), Fallthrough)]),
+        (b(2), vec![]),
+        (b(3), vec![(b(1), Goto(b(1))), (b(4), Break)]),
+        (b(4), vec![(b(1), Goto(b(1)))]),
+        (b(5), vec![(b(1), Goto(b(1)))]),
+        (b(6), vec![]),
+        (b(7), vec![(b(1), Goto(b(1)))]),
+    ]);
+    let mut plan = make();
+    plan.share_follow(&routes, b(0));
+    assert_eq!(plan.end, 7);
+    assert_eq!(plan.events[7..], [Block(b(1)), Block(b(2)), Block(b(7))]);
+    assert_eq!(plan.cases.keys().copied().collect::<Vec<_>>(), [0, 1, 5, 6]);
+    assert_eq!(
+        plan.breaks,
+        BTreeSet::from([(b(0), b(1)), (b(4), b(1)), (b(5), b(1))])
+    );
+    assert!(!plan.omit_labels.contains(&b(1)));
+
+    // Neither a loop break entering the middle nor a fallthrough out
+    // of the chosen range may be rerouted by moving a case suffix.
+    for (src, dst, kind) in [(3, 2, Break), (2, 3, Fallthrough)] {
+        let mut invalid = routes.clone();
+        invalid.get_mut(&b(src)).unwrap().push((b(dst), kind));
+        let mut fallback = make();
+        fallback.share_follow(&invalid, b(0));
+        assert_eq!(fallback.events, make().events);
+        assert!(fallback.breaks.is_empty());
+    }
+    routes.get_mut(&b(3)).unwrap().remove(0);
+    routes.get_mut(&b(7)).unwrap().clear();
+    let mut plan = make();
+    plan.share_follow(&routes, b(0));
+    assert!(plan.omit_labels.contains(&b(1)));
+}
