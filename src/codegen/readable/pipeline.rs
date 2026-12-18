@@ -524,6 +524,9 @@ fn emit_prepared_layout(
             region_names: &region_names,
         },
     );
+    if !matches!(context.view, View::Ordinary) {
+        let _ = super::bit_slice::annotate(program, &mut locals, &mut names);
+    }
     if let View::Result { returns, .. } = context.view {
         let _ = super::return_codes::annotate(
             program,

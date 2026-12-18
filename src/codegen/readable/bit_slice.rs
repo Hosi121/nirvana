@@ -5,6 +5,9 @@ use crate::model::ir::UnaryOp;
 use BinaryOp::{And, Shl, Shr, Sub};
 use Expr::{Binary, Const, Register};
 
+mod values;
+pub(super) use values::annotate;
+
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub(super) enum Mask {
     All,
@@ -29,7 +32,7 @@ fn count(expr: &Expr) -> Option<Reg> {
     Some(*r)
 }
 
-fn low_word(expr: &Expr) -> &Expr {
+pub(super) fn low_word(expr: &Expr) -> &Expr {
     match expr {
         Expr::Unary(
             UnaryOp::Extract {
