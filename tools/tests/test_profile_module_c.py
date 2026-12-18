@@ -91,6 +91,8 @@ class ProfileTests(unittest.TestCase):
                          [{"assignment": "phi_tmp = r[0];", "copies": 2}])
         self.assertEqual(big["resume_lines"], 13)
         self.assertEqual(big["resume_defaults"], 1)
+        self.assertEqual(big["body_reloads"], 1)
+        self.assertEqual(report["totals"]["body_reloads"], 1)
         self.assertEqual(big["resume_reloads"], 4)
         self.assertEqual(big["repeated_resume_reloads"], 1)
         self.assertEqual(small["name"], "a/b")

@@ -8,6 +8,7 @@ Resume lines span nv_resume through the switch close. Reloads count emitted
 assignments there (including defaults), with repetitions counted after the
 first identical assignment in each function. These static counts measure
 the size of emitted code. Body gotos exclude the resume switch itself.
+body_reloads counts standalone named-local loads from registers before nv_resume.
 body_budget_returns counts the explicit early returns at step labels.
 Legacy budget checks using goto remain in body_exit_gotos.
 partial_loop_heads lists the first guest PC of each local loop recovered
@@ -280,6 +281,7 @@ def profile_function(lines, start_line):
                 locals_fallback=reasons["locals"], goto_fallback=reasons["goto"],
                 lines=len(lines), steps=steps, duplicate_steps=steps - len(cases),
                 register_only_steps=register_only, resume_cases=len(cases),
+                body_reloads=sum(bool(RELOAD.fullmatch(line)) for line in lines[:resume]),
                 body_step_gotos=step_gotos, body_resume_gotos=resume_gotos,
                 body_exit_gotos=exit_gotos, body_budget_returns=budget_returns,
                 partial_loop_heads=loop_heads, partial_ifs=if_sites, placed_cases=placed,
@@ -310,7 +312,7 @@ def profile(source):
         raise ValueError("missing function or resume marker")
     functions.sort(key=lambda row: -row["lines"])
     totals = {key: sum(row[key] for row in functions)
-              for key in ("direct_comparisons", "body_step_gotos", "body_resume_gotos", "body_exit_gotos",
+              for key in ("direct_comparisons", "body_reloads", "body_step_gotos", "body_resume_gotos", "body_exit_gotos",
                           "body_budget_returns", "lines", "steps", "duplicate_steps", "register_only_steps",
                           "resume_cases", "resume_lines", "resume_defaults", "resume_predicates",
                           "resume_reloads", "repeated_resume_reloads")}

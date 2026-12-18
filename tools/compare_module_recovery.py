@@ -26,7 +26,7 @@ def recount(data, symbol, mode):
         raise ValueError("expected one body for the entry symbol")
     f = functions[0]
     metrics = {k: f[k] for k in ("pc", "lines", "steps", "resume_cases", "duplicate_steps",
-                                 "register_only_steps", "body_step_gotos", "body_resume_gotos",
+                                 "register_only_steps", "body_reloads", "body_step_gotos", "body_resume_gotos",
                                  "body_budget_returns", "direct_comparisons", "locals_fallback", "goto_fallback")}
     for k in ("partial_loop_heads", "partial_ifs", "placed_cases"):
         metrics[k] = len(f[k])
