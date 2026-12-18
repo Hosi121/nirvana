@@ -332,6 +332,25 @@ fn compare(module: &Module, cases: &[Case], scratch: &native::Scratch) {
     let old = nirvana::module_emit::emit_c(module).unwrap();
     let new = nirvana::module_readable::emit_c(module).unwrap();
     let locals = nirvana::module_readable::emit_c_with_locals(module).unwrap();
+    let plan = nirvana::module_outline::recover(&module.program).unwrap();
+    let sites: usize = plan.functions.iter().map(|f| f.sites.len()).sum();
+    let resumes: usize = plan.functions.iter().map(|f| f.resumes.len()).sum();
+    for output in [&new, &locals] {
+        assert!(!output.code.contains("if(0) goto nv_step_"));
+        let mut guards = output
+            .code
+            .lines()
+            .filter(|line| line.contains("if (!nv_begin_step(f, "));
+        assert_eq!(guards.clone().count(), sites);
+        assert_eq!(
+            guards
+                .clone()
+                .filter(|line| line.trim_start().starts_with("nv_step_"))
+                .count(),
+            resumes
+        );
+        assert!(guards.all(|line| line.contains(")) { return; }")));
+    }
     assert!(
         new.report.structured_functions > 0,
         "fixture must exercise structured emission"

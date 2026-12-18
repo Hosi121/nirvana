@@ -215,7 +215,7 @@ fn header_wait_and_instruction_suspension() {
         if let Some((before, after)) = body.split_once(&guard) {
             let case = format!("case UINT64_C({slot}):");
             assert!(before.trim_end().ends_with(&case));
-            let step = format!("if (!nv_begin_step(f, {pc:#x})) return;");
+            let step = format!("if (!nv_begin_step(f, {pc:#x})) {{ return; }}");
             let line = after.trim_start().lines().next().unwrap();
             assert!(line.starts_with("nv_step_") && line.contains(&step));
             assert_eq!(body.matches(&step).count(), 1);
@@ -313,15 +313,15 @@ fn header_wait_and_instruction_suspension() {
     // The shared writeback is reached with different EAX values. Keep
     // the order of the vector and scalar stores, including interior reentry.
     assert!(iteration.contains("_result_i32_0;"));
-    assert!(body.contains("_result_i32_0: if (!nv_begin_step(f, 0x1bab8)) return;"));
-    assert!(body.contains("_result_i32_neg5: if (!nv_begin_step(f, 0x1b144)) return;"));
+    assert!(body.contains("_result_i32_0: if (!nv_begin_step(f, 0x1bab8)) { return; }"));
+    assert!(body.contains("_result_i32_neg5: if (!nv_begin_step(f, 0x1b144)) { return; }"));
     assert!(body.contains("eax = 0xfffffffb (i32 -5), writeback 0x1b260"));
     assert!(body.contains("eax = 0x0 (i32 0), writeback 0x1b260"));
     assert!(body.contains("writeback 0x1b260 if taken at 0x1b0cf"));
-    assert!(body.contains("_result_i32_0: if (!nv_begin_step(f, 0x1bdde)) return;"));
+    assert!(body.contains("_result_i32_0: if (!nv_begin_step(f, 0x1bdde)) { return; }"));
     assert_eq!(body.matches("), writeback 0x1b260").count(), 20);
     let save = body
-        .split_once("_writeback: if (!nv_begin_step(f, 0x1b260)) return;")
+        .split_once("_writeback: if (!nv_begin_step(f, 0x1b260)) { return; }")
         .unwrap()
         .1
         .split_once("nv_begin_step(f, 0x1b313)")

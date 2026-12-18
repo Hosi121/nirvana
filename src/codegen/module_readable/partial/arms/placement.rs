@@ -169,6 +169,7 @@ pub(in crate::codegen::module_readable::partial) fn place<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::codegen::module_outline::StepSite;
     use crate::model::{
         ir::{IrInstruction, Program},
         module_ir::Function,

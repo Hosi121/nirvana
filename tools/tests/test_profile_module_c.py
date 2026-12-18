@@ -118,6 +118,28 @@ nv_resume: ;
         self.assertEqual(big["resume_cases"], 1)
         self.assertEqual(big["duplicate_steps"], 1)
 
+    def test_only_repeated_structured_steps_can_omit_the_label(self):
+        body = BODY.replace("    /* goto fallback: loop */\n", "")
+        start = "nv_step_0: ; /* 0x10 */"
+        guard = "if (!nv_begin_step(f, 0x10)) { return; }"
+        repeated = "nv_step_0: " + guard + "\n    " + guard
+        source = PREFIX + body.replace(start, repeated) + MAIN
+        fn = profile(source.encode())["functions"][0]
+        old = profile((PREFIX + body + MAIN).encode())["functions"][0]
+        self.assertEqual(fn["resume_pcs_sha256"], old["resume_pcs_sha256"])
+        self.assertEqual(fn["steps"], 4)
+        self.assertEqual(fn["duplicate_steps"], 1)
+        self.assertEqual(fn["body_budget_returns"], 2)
+        self.assertEqual(fn["body_step_gotos"], 0)
+        with self.assertRaisesRegex(ValueError, "unique step"):
+            span(source.encode(), 0x10, 0x12)
+        for change in (guard + "\n    nv_step_0: " + guard, repeated.replace("0x10", "0x20", 1),
+                       repeated[:-1], repeated.replace("{ return; }", "return;"),
+                       repeated + " /* field r[0]+0x10 (8 bytes) */",
+                       "/* goto fallback: loop */\n    " + repeated):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                profile(source.replace(repeated, change).encode())
+
     def test_body_transfers_exclude_the_resume_switch(self):
         source = SOURCE.replace("    nv_step_1: ; /* 0x11 */", """    goto nv_resume;
     for (;;) {

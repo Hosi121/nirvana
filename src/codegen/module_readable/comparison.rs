@@ -108,7 +108,13 @@ impl<'a> Pair<'a> {
                 (literal, args)
             }
         };
-        step_header(renderer.notes, code, indent, address, self.producer.label);
+        step_header(
+            renderer.notes,
+            code,
+            indent,
+            address,
+            Some(self.producer.label),
+        );
         let outer = indent;
         let indent = if let Some(role) = role {
             let input = if role.register == c.register {

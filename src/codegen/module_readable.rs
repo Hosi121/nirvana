@@ -24,7 +24,7 @@ use crate::codegen::emit::{Expressions, integer, validate_program};
 use crate::codegen::goto_layout::loops::LoopLayout;
 use crate::codegen::loop_labels::LoopLabels;
 use crate::codegen::module_emit::{c_string, comment, complete};
-use crate::codegen::module_outline::{FunctionPlan, Plan, StepSite};
+use crate::codegen::module_outline::{FunctionPlan, Plan};
 use crate::control_flow::structure::Node;
 use crate::dataflow::{
     module_local_plan::{self, Locals},
@@ -457,14 +457,7 @@ impl Renderer<'_> {
             );
         }
         let defaults = local.map(resume_defaults).unwrap_or_default();
-        // Structured recovery may duplicate a tail. All occurrences need a
-        // source label, even though the resume map intentionally picks one.
         let rechecks = if let Some(structured) = &function.structured {
-            for site in &function.sites {
-                if function.resumes.get(&site.address) != Some(&site.label) {
-                    line(code, 1, &format!("if(0) goto nv_step_{};", site.label));
-                }
-            }
             let labels = LoopLabels::analyze(structured.body())
                 .ok_or("module outline supplied unavailable loop labels")?;
             let mut site = 0;
@@ -569,7 +562,15 @@ impl Renderer<'_> {
                         );
                     }
                     *site += 1;
-                    self.step(planned, expressions, local, indent, code, None)?;
+                    // Tail copies still consume an instruction. Only the first
+                    // occurrence can be entered from the resume switch.
+                    let resume = *function
+                        .resumes
+                        .get(address)
+                        .ok_or("missing resume entry")?;
+                    let label = (planned.label == resume).then_some(resume);
+                    step_header(self.notes, code, indent, *address, label);
+                    self.step_effects(*address, expressions, local, indent, code, None)?;
                 }
                 Node::If {
                     condition,
@@ -664,21 +665,19 @@ impl Renderer<'_> {
         Ok(format!("{name}(f)"))
     }
 
-    fn step(
+    fn step_effects(
         &self,
-        site: &StepSite,
+        address: u64,
         expressions: &Expressions,
         local: Option<&Locals>,
         indent: usize,
         code: &mut String,
         dispatch: Option<&mut selectors::Dispatch>,
     ) -> Result<(), String> {
-        let (address, label) = (site.address, site.label);
         let instruction = self
             .instructions
             .get(&address)
             .ok_or("module step lacks original instruction")?;
-        step_header(self.notes, code, indent, address, label);
         let named = local.filter(|p| !p.register_steps.contains(&address));
         let local_step = named
             .map(|local| local.steps.get(&address).ok_or("missing local step"))
@@ -953,14 +952,17 @@ fn step_header(
     code: &mut String,
     indent: usize,
     address: u64,
-    label: usize,
+    label: Option<usize>,
 ) {
+    let marker = label.map_or_else(String::new, |n| {
+        format!("nv_step_{n}{}: ", notes.suffix(address))
+    });
+    // Bracing these repeated checks keeps GCC's warning pass cheap on large functions.
     line(
         code,
         indent,
         &format!(
-            "nv_step_{label}{}: if (!nv_begin_step(f, {address:#x})) return;{}",
-            notes.suffix(address),
+            "{marker}if (!nv_begin_step(f, {address:#x})) {{ return; }}{}",
             notes.comment(address)
         ),
     );

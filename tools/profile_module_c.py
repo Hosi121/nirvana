@@ -11,7 +11,7 @@ assignments there (including defaults), with repetitions counted after the
 first identical assignment in each function. These static counts measure
 the size of emitted code. Body gotos exclude the resume switch itself.
 body_reloads counts standalone named-local loads from registers before nv_resume.
-body_budget_returns counts the explicit early returns at step labels.
+body_budget_returns counts early returns at all steps, including unlabelled copies.
 Legacy budget checks using goto remain in body_exit_gotos.
 partial_loop_heads lists the first guest PC of each local loop recovered
 in a fallback body. placed_cases links key groups to their first step and
@@ -31,8 +31,9 @@ import re
 
 HEADER = re.compile(r"/\* function (.*) at (0x[0-9a-f]+), size \d+ \*/")
 LABEL = r"(\d+(?:_writeback|_result_i32_(?:neg)?\d+)?)"
-STEP = re.compile(r"nv_step_" + LABEL
-                  + r": if \(!nv_begin_step\(f, (0x[0-9a-f]+)\)\) return;((?: /\* .*? \*/)*)")
+STEP = re.compile(r"(?:nv_step_" + LABEL
+                  + r": )?if \(!nv_begin_step\(f, (0x[0-9a-f]+)\)\) "
+                  + r"(?:return;|\{ return; \})((?: /\* .*? \*/)*)")
 LEGACY_STEP = re.compile(r"nv_step_" + LABEL + r": ; /\* (0x[0-9a-f]+) \*/")
 RECHECK = re.compile(r"nv_pending = !{1,2}\([^;]+\);")
 CASE = re.compile(r"case UINT64_C\((\d+)\):(?: (" + RECHECK.pattern + r"))?(?: goto nv_step_" + LABEL + r";)?")
@@ -154,9 +155,17 @@ def profile_function(lines, start_line):
                     pending["intervening_pcs"].append(current_pc)
                 else:
                     pending["branch_pc"] = current_pc
-            if "_" in match[1] or "/* field " in notes:
-                writeback_steps.append((current_pc, match[1], notes))
-            sites.setdefault(int(current_pc, 16), match[1])
+            pc = int(current_pc, 16)
+            label = match[1]
+            if label is None:
+                # Structured tails can repeat a checked step. Only its first
+                # occurrence has a label and can be entered on resume.
+                if pc not in sites or reasons["goto"] is not None or not line.endswith("{ return; }"):
+                    raise ValueError("unexpected unlabelled step")
+            else:
+                if "_" in label or "/* field " in notes:
+                    writeback_steps.append((current_pc, label, notes))
+                sites.setdefault(pc, label)
             steps += 1
             if lines[i - 1] == "for (;;) {":
                 loop_heads.append(match[2])
@@ -168,7 +177,8 @@ def profile_function(lines, start_line):
             while j > 1 and (key := SELECTOR_KEY.fullmatch(lines[j])):
                 keys.append(int(key[1]))
                 j -= 1
-            if not guard or not step or guard[1] != step[2] or not keys or len(set(keys)) != len(keys):
+            if (not guard or not step or not step[1] or guard[1] != step[2]
+                    or not keys or len(set(keys)) != len(keys)):
                 raise ValueError("invalid placed case guard or first step")
             placed.append(dict(keys=keys[::-1], pc=step[2], label=step[1], line=start_line + i))
         elif match := re.fullmatch(r"/\* (goto|locals) fallback: (.*) \*/", line):
@@ -214,7 +224,7 @@ def profile_function(lines, start_line):
                 raise ValueError("definition before a step")
             refill_definitions.append(dict(pc=current_pc, line=start_line + i,
                                            name=match[1], register=int(match[2])))
-        elif line.startswith(("nv_step_", "/*")):
+        elif line.startswith(("nv_step_", "if (!nv_begin_step(", "/*")):
             raise ValueError(f"unsupported function marker {line!r}")
         else:
             step_gotos += line.count("goto nv_step_")

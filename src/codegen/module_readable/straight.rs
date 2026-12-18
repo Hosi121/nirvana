@@ -70,7 +70,7 @@ impl<'a, 'l> Step<'a, 'l> {
         indent: usize,
         code: &mut String,
     ) -> bool {
-        step_header(notes, code, indent, site.address, site.label);
+        step_header(notes, code, indent, site.address, Some(site.label));
         let tested = self.stored.zip(test.filter(|t| t.producer == site.address));
         if let Some((width, test)) = tested {
             line(code, indent, "{");

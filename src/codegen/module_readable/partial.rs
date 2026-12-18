@@ -248,7 +248,15 @@ impl Renderer<'_> {
                                 producer = Some(index);
                             }
                         } else {
-                            self.step(site, expr, local, indent, code, Some(&mut dispatch))?;
+                            step_header(self.notes, code, indent, site.address, Some(site.label));
+                            self.step_effects(
+                                site.address,
+                                expr,
+                                local,
+                                indent,
+                                code,
+                                Some(&mut dispatch),
+                            )?;
                         }
                     }
                     if let Some(index) = producer {
