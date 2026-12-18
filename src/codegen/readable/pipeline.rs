@@ -422,8 +422,22 @@ fn emit_prepared_layout(
     let mut names = BTreeMap::new();
     let mut arguments = Vec::new();
     let mut code = String::from("#include <stdint.h>\n");
+    let refill = if !matches!(context.view, View::Ordinary)
+        && options.compact_memory
+        && options.stack_register.is_none()
+    {
+        super::refill::recover(program, reduced.parameters())
+    } else {
+        None
+    };
+    if refill.is_some() {
+        code.push_str("/* Input roles inferred from the byte refill and cursor updates. */\n");
+    }
+    let refill = refill.unwrap_or_default();
     for (index, reg) in reduced.parameters().iter().enumerate() {
-        let name = if options.compact_memory && options.stack_register == Some(*reg) {
+        let name = if let Some(role) = refill.get(*reg) {
+            role.into()
+        } else if options.compact_memory && options.stack_register == Some(*reg) {
             "stack_base".into()
         } else if options.compact_memory
             && let Some(object) = views
@@ -471,6 +485,7 @@ fn emit_prepared_layout(
         super::locals::LayoutOptions {
             readable: options,
             prefer_updates,
+            refill: &refill,
         },
     );
     let hints = if options.recover_objects && program.uses_memory() {

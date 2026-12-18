@@ -26,9 +26,10 @@ pub(super) struct LocalPlan {
     pub stack_roles: Option<StackRoles>,
     pub stack_cells: Option<CellBindings>,
 }
-pub(super) struct LayoutOptions {
+pub(super) struct LayoutOptions<'a> {
     pub readable: ReadableOptions,
     pub prefer_updates: bool,
+    pub refill: &'a super::refill::Names,
 }
 
 impl LocalPlan {
@@ -39,11 +40,12 @@ impl LocalPlan {
         mut names: BTreeMap<usize, String>,
         widths: &ValueWidths,
         nodes: &[Node],
-        layout: LayoutOptions,
+        layout: LayoutOptions<'_>,
     ) -> Self {
         let LayoutOptions {
             readable: options,
             prefer_updates,
+            refill,
         } = layout;
         let eligible: Vec<_> = read
             .iter()
@@ -112,15 +114,18 @@ impl LocalPlan {
                 semantic_colors(&eligible, &storage, refined, nodes, stack_roles.as_ref())
             })
             .unwrap_or_else(|| storage.clone());
-        let source_candidate = (stack_roles.is_some() || stack_cells.is_some())
+        let lineages = if stack_roles.is_some() || stack_cells.is_some() {
+            source_lineages(&eligible, stack_roles.as_ref(), stack_cells.as_ref())
+        } else {
+            refill.lineages(&eligible)
+        };
+        let source_candidate = (options.coalesce_locals && !lineages.is_empty())
             .then(|| {
                 let initial: Vec<_> = eligible
                     .iter()
                     .copied()
                     .zip(colors.iter().copied())
                     .collect();
-                let lineages =
-                    source_lineages(&eligible, stack_roles.as_ref(), stack_cells.as_ref());
                 crate::dataflow::source_locals::recover(program, &initial, &lineages)
             })
             .flatten();
@@ -151,11 +156,7 @@ impl LocalPlan {
                     .collect();
                 let widths: Vec<_> = eligible.iter().map(|&r| (r, widths.width(r))).collect();
                 crate::dataflow::source_locals::recover_copies(
-                    program,
-                    &initial,
-                    &widths,
-                    &roles,
-                    &source_lineages(&eligible, stack_roles.as_ref(), stack_cells.as_ref()),
+                    program, &initial, &widths, &roles, &lineages,
                 )
             })
             .flatten();
@@ -203,9 +204,18 @@ impl LocalPlan {
                 ))
             })
             .collect();
+        let stems: BTreeMap<_, _> = groups
+            .iter()
+            .filter_map(|(&color, registers)| {
+                let stem = refill
+                    .common(registers)
+                    .or_else(|| roles.get(&color).map(|role| role.stem()))?;
+                Some((color, stem))
+            })
+            .collect();
         let mut role_counts = BTreeMap::new();
-        for role in roles.values() {
-            *role_counts.entry(role.stem()).or_insert(0usize) += 1;
+        for &stem in stems.values() {
+            *role_counts.entry(stem).or_insert(0usize) += 1;
         }
         let single_local = groups.len() == 1;
         let mut serials = BTreeMap::new();
@@ -217,10 +227,12 @@ impl LocalPlan {
                 .map(|&reg| widths.width(reg))
                 .max_by_key(|width| width.bits())
                 .unwrap_or(Width::U64);
-            let role = roles.get(&color).copied();
+            let role = roles
+                .get(&color)
+                .copied()
+                .filter(|role| stems.get(&color) == Some(&role.stem()));
             let name = if options.compact_memory {
-                if let Some(role) = role {
-                    let stem = role.stem();
+                if let Some(&stem) = stems.get(&color) {
                     if role_counts[stem] == 1 {
                         stem.into()
                     } else {
