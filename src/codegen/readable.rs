@@ -42,6 +42,7 @@ mod prepare;
 mod printer;
 mod provenance;
 mod refill;
+mod region_names;
 mod return_codes;
 mod shift_counts;
 mod signed_guard;

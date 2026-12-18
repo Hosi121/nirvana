@@ -13,38 +13,7 @@ mod origins;
 #[cfg(test)]
 mod tests;
 
-#[derive(Default)]
-pub(super) struct Names {
-    roles: BTreeMap<usize, &'static str>,
-    pub labels: super::gotos::Labels,
-}
-
-impl Names {
-    pub fn get(&self, reg: Reg) -> Option<&'static str> {
-        self.roles.get(&reg.0).copied()
-    }
-
-    pub fn common(&self, regs: &[Reg]) -> Option<&'static str> {
-        let first = self.get(*regs.first()?)?;
-        regs.iter()
-            .all(|&r| self.get(r) == Some(first))
-            .then_some(first)
-    }
-
-    // The existing source-local allocator proposes a partition and checks
-    // read correspondence for the complete map, including unknown values.
-    pub fn lineages(&self, eligible: &[Reg]) -> Vec<(Reg, usize)> {
-        let mut ids = BTreeMap::new();
-        eligible
-            .iter()
-            .filter_map(|&reg| {
-                let label = self.get(reg)?;
-                let next = ids.len();
-                Some((reg, *ids.entry(label).or_insert(next)))
-            })
-            .collect()
-    }
-}
+use super::region_names::Names;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct Field {

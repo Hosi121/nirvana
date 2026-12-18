@@ -1087,6 +1087,9 @@ fn entry_projection_reaches_all_states_and_observes_actual_targets_and_ram() {
         );
         assert_eq!(output.code.matches("!refill_byte(").count(), 41);
         for fragment in [
+            "frame_base = stack_pointer - 296;",
+            "read32(frame_base + 64)",
+            "write32(frame_base + 16,",
             "uint32_t state = read32(bit_state + 8);",
             "uint32_t state_index = (uint64_t)state - 11;",
             "switch ((uint64_t)target_pc)",

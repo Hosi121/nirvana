@@ -454,20 +454,19 @@ fn emit_prepared_layout(
     let mut names = BTreeMap::new();
     let mut arguments = Vec::new();
     let mut code = String::from("#include <stdint.h>\n");
-    let refill = if !matches!(context.view, View::Ordinary)
+    let mut region_names = if !matches!(context.view, View::Ordinary)
         && options.compact_memory
         && options.stack_register.is_none()
     {
-        super::refill::recover(program, reduced.parameters())
+        super::region_names::recover(program, reduced.parameters())
     } else {
-        None
+        super::region_names::Names::default()
     };
-    if refill.is_some() {
+    if region_names.roles.values().any(|&name| name == "bit_state") {
         code.push_str("/* Input roles inferred from the byte refill and cursor updates. */\n");
     }
-    let mut refill = refill.unwrap_or_default();
     for (index, reg) in reduced.parameters().iter().enumerate() {
-        let name = if let Some(role) = refill.get(*reg) {
+        let name = if let Some(role) = region_names.get(*reg) {
             role.into()
         } else if options.compact_memory && options.stack_register == Some(*reg) {
             "stack_base".into()
@@ -517,7 +516,7 @@ fn emit_prepared_layout(
         super::locals::LayoutOptions {
             readable: options,
             prefer_updates,
-            refill: &refill,
+            region_names: &region_names,
         },
     );
     if let View::Result { returns, .. } = context.view {
@@ -526,7 +525,7 @@ fn emit_prepared_layout(
             returns,
             &mut locals,
             &mut names,
-            &mut refill.labels,
+            &mut region_names.labels,
         );
     }
     let hints = if options.recover_objects && program.uses_memory() {
@@ -800,7 +799,7 @@ fn emit_prepared_layout(
     let continuation_evidence = recovered.as_ref().map(|(_, evidence)| *evidence);
     let (fallback_reason, display_structure_evidence) = match (context.view, structured) {
         (View::Result { returns, .. }, structure) => {
-            printer.gotos(&mut code, program, Some(returns), &refill.labels)?;
+            printer.gotos(&mut code, program, Some(returns), &region_names.labels)?;
             (structure.err(), None)
         }
         (_, Ok(function)) => {
@@ -849,7 +848,7 @@ fn emit_prepared_layout(
             (None, Some(function.evidence()))
         }
         (_, Err(reason)) => {
-            printer.gotos(&mut code, program, None, &refill.labels)?;
+            printer.gotos(&mut code, program, None, &region_names.labels)?;
             (Some(reason), None)
         }
     };

@@ -29,7 +29,7 @@ pub(super) struct LocalPlan {
 pub(super) struct LayoutOptions<'a> {
     pub readable: ReadableOptions,
     pub prefer_updates: bool,
-    pub refill: &'a super::refill::Names,
+    pub region_names: &'a super::region_names::Names,
 }
 
 impl LocalPlan {
@@ -45,7 +45,7 @@ impl LocalPlan {
         let LayoutOptions {
             readable: options,
             prefer_updates,
-            refill,
+            region_names,
         } = layout;
         let eligible: Vec<_> = read
             .iter()
@@ -117,7 +117,7 @@ impl LocalPlan {
         let lineages = if stack_roles.is_some() || stack_cells.is_some() {
             source_lineages(&eligible, stack_roles.as_ref(), stack_cells.as_ref())
         } else {
-            refill.lineages(&eligible)
+            region_names.lineages(&eligible)
         };
         let source_candidate = (options.coalesce_locals && !lineages.is_empty())
             .then(|| {
@@ -207,7 +207,7 @@ impl LocalPlan {
         let stems: BTreeMap<_, _> = groups
             .iter()
             .filter_map(|(&color, registers)| {
-                let stem = refill
+                let stem = region_names
                     .common(registers)
                     .or_else(|| roles.get(&color).map(|role| role.stem()))?;
                 Some((color, stem))
