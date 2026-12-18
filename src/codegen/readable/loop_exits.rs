@@ -113,7 +113,11 @@ impl Pass {
                 }
                 Node::Loop(body) => {
                     self.visit(body, depth + 1)?;
-                    if let Some(mut tail) = self.exit(body)? {
+                    let exit = self.exit(body)?;
+                    if conditional_tail(body) {
+                        self.changes += 1;
+                    }
+                    if let Some(mut tail) = exit {
                         rebase(&mut tail, 0)?;
                         self.changes += 1;
                         result.push(node);
@@ -200,6 +204,48 @@ impl Pass {
     }
 }
 
+/// With no later transfer, falling off either arm repeats this same loop.
+/// Keep the original test and edge polarity for the graph checker. The C
+/// printer can invert the condition when the true arm is now empty.
+fn conditional_tail(body: &mut Vec<Node>) -> bool {
+    let end = body.len() - usize::from(matches!(body.last(), Some(Node::Continue)));
+    let Some(at) = body[..end]
+        .iter()
+        .rposition(|node| !matches!(node, Node::Step { .. } | Node::Evaluate(_)))
+    else {
+        return false;
+    };
+    if !(1..=12).contains(&(end - at - 1)) {
+        return false;
+    }
+    let Node::If {
+        taken, not_taken, ..
+    } = &body[at]
+    else {
+        return false;
+    };
+    let skip_taken = matches!(taken.as_slice(), [Node::Continue]) && not_taken.is_empty();
+    let skip_other = matches!(not_taken.as_slice(), [Node::Continue]) && taken.is_empty();
+    if !skip_taken && !skip_other {
+        return false;
+    }
+    let mut work = body.split_off(at + 1);
+    work.truncate(end - at - 1);
+    if let Node::If {
+        taken, not_taken, ..
+    } = &mut body[at]
+    {
+        if skip_taken {
+            taken.clear();
+            *not_taken = work;
+        } else {
+            not_taken.clear();
+            *taken = work;
+        }
+    }
+    true
+}
+
 fn terminal(nodes: &[Node]) -> bool {
     matches!(
         nodes.last(),
@@ -261,6 +307,59 @@ mod tests {
                 destination: Place::Register(Reg(1)),
                 value: Expr::load(Expr::Const(pc), Width::U8),
             }],
+        }
+    }
+
+    #[test]
+    fn short_conditional_suffix_keeps_its_actions_and_loop_destination() {
+        for explicit in [false, true] {
+            for inverted in [false, true] {
+                let work = vec![step(9), Evaluate(Expr::load(Expr::Const(42), Width::U32))];
+                let mut test = guard(vec![Continue]);
+                if inverted
+                    && let If {
+                        taken, not_taken, ..
+                    } = &mut test
+                {
+                    std::mem::swap(taken, not_taken);
+                }
+                let mut body = vec![step(1), test];
+                body.extend(work.clone());
+                if explicit {
+                    body.push(Continue);
+                }
+                let result = recover(&[Loop(body)]).unwrap();
+                let Loop(body) = &result[0] else { panic!() };
+                let [
+                    _,
+                    If {
+                        taken, not_taken, ..
+                    },
+                ] = &body[..]
+                else {
+                    panic!()
+                };
+                let (skip, keep) = if inverted {
+                    (not_taken, taken)
+                } else {
+                    (taken, not_taken)
+                };
+                assert!(skip.is_empty());
+                assert_eq!(*keep, work);
+            }
+        }
+    }
+
+    #[test]
+    fn keep_a_long_or_branching_suffix_and_a_continue_with_effects() {
+        for body in [
+            vec![guard(vec![Continue]), step(2), guard(vec![Break])],
+            vec![guard(vec![step(3), Continue]), step(2)],
+            std::iter::once(guard(vec![Continue]))
+                .chain((0..13).map(step))
+                .collect(),
+        ] {
+            assert!(recover(&[Loop(body), Return(Expr::Const(0))]).is_none());
         }
     }
 

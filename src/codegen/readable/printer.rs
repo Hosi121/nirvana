@@ -1279,7 +1279,13 @@ impl Printer<'_> {
                         line(code, indent, "{");
                     }
                     let inner = indent + usize::from(scoped);
-                    let guard = self.branch_guard(code, inner, condition, false)?;
+                    let invert = self.region && taken.is_empty() && !not_taken.is_empty();
+                    let (taken, not_taken) = if invert {
+                        (not_taken, taken)
+                    } else {
+                        (taken, not_taken)
+                    };
+                    let guard = self.branch_guard(code, inner, condition, invert)?;
                     line(code, inner, &format!("if ({guard}) {{"));
                     self.nodes_with_facts(code, taken, inner + 1, nonlocal, &facts, labels)?;
                     if !not_taken.is_empty() {
