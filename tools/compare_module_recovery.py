@@ -21,15 +21,23 @@ FLAGS = ["gcc", "-x", "c", "-std=c11", "-Wall", "-Wextra", "-Werror", "-pedantic
 def recount(data, symbol, mode):
     if mode == "module-result-c":
         return measure(data, result=True)
-    functions = [f for f in profile(data)["functions"] if f["name"] == symbol]
+    report = profile(data)
+    functions = [f for f in report["functions"] if f["name"] == symbol]
     if len(functions) != 1:
         raise ValueError("expected one body for the entry symbol")
     f = functions[0]
-    metrics = {k: f[k] for k in ("pc", "lines", "steps", "resume_cases", "duplicate_steps",
+    metrics = {k: f[k] for k in ("pc", "lines", "steps", "resume_cases", "resume_pcs_sha256", "duplicate_steps",
                                  "register_only_steps", "body_reloads", "body_step_gotos", "body_resume_gotos",
                                  "body_budget_returns", "direct_comparisons", "locals_fallback", "goto_fallback")}
     for k in ("partial_loop_heads", "partial_ifs", "placed_cases"):
         metrics[k] = len(f[k])
+    # Also check the complete closure. The same entry can be emitted with
+    # a changed set of guest functions or interior PCs in one of its callees.
+    closure = sorted((int(fn["pc"], 16), fn["resume_pcs_sha256"]) for fn in report["functions"])
+    metrics["module_functions"] = len(closure)
+    metrics["module_resume_cases"] = report["totals"]["resume_cases"]
+    metrics["module_resume_sha256"] = sha256(
+        "".join(f"{pc} {digest}\n" for pc, digest in closure).encode("ascii"))
     return metrics
 
 
@@ -134,8 +142,13 @@ def summary(rows):
     counts = dict(total=len(rows))
     for mode, compiles in MODES.items():
         counts[mode] = {}
-        for step in (["generate", "O0", "O2"] if compiles else ["generate"]):
+        for step in (["generate", "measured", "O0", "O2", "compiled_pair"] if compiles else ["generate"]):
             def passed(which):
+                if step == "measured":
+                    return {i for i, r in enumerate(rows) if "entry" in r[which][mode]}
+                if step == "compiled_pair":
+                    return {i for i, r in enumerate(rows)
+                            if all(r[which][mode][opt]["status"] == "passed" for opt in ("O0", "O2"))}
                 return {i for i, r in enumerate(rows)
                         if (r[which][mode] if step == "generate" else r[which][mode][step])["status"] == "passed"}
             old, new = passed("before"), passed("after")
@@ -154,7 +167,8 @@ def compare(before, after, manifest):
         bucket = "small" if size < 1024 else "medium" if size < 4096 else "large"
         second = right[key]
         common = {}
-        for mode, fields in (("module-ir", ("sha256",)), ("module-locals-c", ("pc", "resume_cases")),
+        for mode, fields in (("module-ir", ("sha256",)),
+                             ("module-locals-c", ("pc", "resume_cases", "resume_pcs_sha256", "module_resume_sha256")),
                              ("module-result-c", ("parameters", "boundaries"))):
             a, b = first[mode], second[mode]
             if mode != "module-ir":
@@ -164,8 +178,9 @@ def compare(before, after, manifest):
         rows.append(dict(project=project, symbol=symbol, symbol_bytes=size, binary_sha256=elf,
                          stratum=bucket, equal=common, before=first, after=second))
     strata = {k: summary([r for r in rows if r["stratum"] == k]) for k in ("small", "medium", "large")}
+    projects = {k: summary([r for r in rows if r["project"] == k]) for k in sorted({r["project"] for r in rows})}
     return dict(schema="nirvana-module-recovery-comparison-v1", contract=contract,
-                before=old, after=new, summary=summary(rows), strata=strata, cases=rows)
+                before=old, after=new, summary=summary(rows), projects=projects, strata=strata, cases=rows)
 
 
 def main():

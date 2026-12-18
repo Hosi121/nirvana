@@ -93,11 +93,16 @@ class ModuleComparisonTests(unittest.TestCase):
         self.assertEqual([s["total"] for s in result["strata"].values()], [1, 1, 1])
         self.assertEqual(result["summary"]["module-locals-c"]["generate"], dict(before=2, after=1, both=1))
         self.assertEqual(result["summary"]["module-result-c"]["O2"], dict(before=2, after=0, both=0))
+        self.assertEqual(result["summary"], result["projects"]["example"])
+        self.assertEqual(result["summary"]["module-result-c"]["compiled_pair"], dict(before=2, after=0, both=0))
+        self.assertEqual(result["summary"]["module-result-c"]["measured"], dict(before=2, after=2, both=2))
         f, mid, big = result["cases"]
         self.assertEqual(f["after"]["module-locals-c"]["O0"]["status"], "not_attempted")
         self.assertEqual(f["after"]["module-result-c"]["O2"]["status"], "timeout")
         self.assertEqual(mid["before"]["module-locals-c"]["entry"]["resume_cases"], 1)
         self.assertTrue(mid["equal"]["module-result-c"]["boundaries"])
+        self.assertTrue(mid["equal"]["module-locals-c"]["resume_pcs_sha256"])
+        self.assertTrue(mid["equal"]["module-locals-c"]["module_resume_sha256"])
         self.assertEqual(big["equal"], {})
         self.assertEqual(big["after"]["module-ir"]["diagnostic"], "test.c: failure")
 
@@ -110,6 +115,35 @@ class ModuleComparisonTests(unittest.TestCase):
         changes = compare(self.a, self.b, self.manifest)["cases"][0]["equal"]
         self.assertFalse(changes["module-ir"]["sha256"])
         self.assertFalse(changes["module-result-c"]["boundaries"])
+
+    def test_resume_fingerprint_ignores_order_but_detects_replaced_pc_in_callee(self):
+        def rewrite(root, case_pc, *, reverse=False, callee=False):
+            report = json.loads((root / "report.json").read_text())
+            entry = SOURCE.replace(b"function f at", b"function mid at")
+            extra = f"    nv_step_1: ; /* {case_pc:#x} */\n".encode()
+            first = b"    case UINT64_C(1): goto nv_step_0;\n"
+            other = f"    case UINT64_C({case_pc}): goto nv_step_1;\n".encode()
+            changed = entry.replace(b"size 2", b"size 4").replace(b"nv_resume: ;", extra + b"nv_resume: ;")
+            changed = changed.replace(first, other + first if reverse else first + other)
+            if callee:
+                body = changed[changed.index(b"/* function"):changed.index(b"int main")]
+                body = body.replace(b"mid at 0x1", b"callee at 0x4").replace(b"nv_fn_f_1", b"nv_fn_callee_4")
+                body = body.replace(b"/* 0x1 */", b"/* 0x4 */").replace(b"UINT64_C(1)", b"UINT64_C(4)")
+                changed = entry.replace(b"int main", body + b"int main")
+            row = report["cases"][1]["outputs"]["module-locals-c"]
+            row.update(stdout_bytes=len(changed), stdout_sha256=sha256(changed))
+            (root / "example-mid-module-locals-c.stdout").write_bytes(changed)
+            (root / "report.json").write_text(json.dumps(report))
+
+        for callee in (False, True):
+            pc = 5 if callee else 2
+            rewrite(self.a, pc, callee=callee)
+            for offset in (0, 1):
+                rewrite(self.b, pc + offset, reverse=True, callee=callee)
+                checks = compare(self.a, self.b, self.manifest)["cases"][1]["equal"]["module-locals-c"]
+                self.assertTrue(checks["pc"] and checks["resume_cases"])
+                self.assertEqual(checks["resume_pcs_sha256"], callee or offset == 0)
+                self.assertEqual(checks["module_resume_sha256"], offset == 0)
 
     def test_rejects_wrong_output_file(self):
         (self.b / "example-mid-module-locals-c.stdout").write_text("different")

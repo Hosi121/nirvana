@@ -2,7 +2,9 @@
 """Rank functions in unedited --emit module-locals-c output by physical lines.
 
 Function lines include the identifying comment through the closing brace.
-Steps count emitted sites, resume_cases count distinct PCs. register_only_steps
+Steps count emitted sites, resume_cases count distinct PCs. resume_pcs_sha256
+hashes their sorted decimal values, one per line, including the last LF.
+register_only_steps
 counts explicitly marked sites in partially recovered functions only.
 Resume lines span nv_resume through the switch close. Reloads count emitted
 assignments there (including defaults), with repetitions counted after the
@@ -281,6 +283,8 @@ def profile_function(lines, start_line):
                 locals_fallback=reasons["locals"], goto_fallback=reasons["goto"],
                 lines=len(lines), steps=steps, duplicate_steps=steps - len(cases),
                 register_only_steps=register_only, resume_cases=len(cases),
+                resume_pcs_sha256=hashlib.sha256(
+                    "".join(f"{pc}\n" for pc in sorted(cases)).encode("ascii")).hexdigest(),
                 body_reloads=sum(bool(RELOAD.fullmatch(line)) for line in lines[:resume]),
                 body_step_gotos=step_gotos, body_resume_gotos=resume_gotos,
                 body_exit_gotos=exit_gotos, body_budget_returns=budget_returns,
