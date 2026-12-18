@@ -9,6 +9,7 @@ use Width::{U8, U32, U64};
 mod counts;
 mod dispatch;
 mod origins;
+mod width;
 
 #[cfg(test)]
 mod tests;
@@ -467,6 +468,7 @@ pub(super) fn recover(
     if names.roles.is_empty() {
         return None;
     }
+    let _ = width::recover(program, &defs, params, &mut names);
     let _ = dispatch::recover(program, &defs, schema.0.base, &mut names, initial);
     Some(names)
 }

@@ -1125,6 +1125,21 @@ fn entry_projection_reaches_all_states_and_observes_actual_targets_and_ram() {
                 .count(),
             37
         );
+        assert_eq!(
+            output
+                .code
+                .matches("UINT32_C(1) << (bit_width & 31)")
+                .count(),
+            3
+        );
+        assert_eq!(output.code.matches("buffered_bits - bit_width").count(), 3);
+        assert_eq!(
+            output
+                .code
+                .matches("nirvana_signed32(bit_width) > nirvana_signed32(buffered_bits)")
+                .count(),
+            3
+        );
         // All state entries plus the initial header refill. The dynamic
         // widths place the counter on the right side of the comparison.
         assert_eq!(

@@ -383,3 +383,99 @@ fn notes_link_only_complete_initial_tables_to_the_corresponding_selector() {
         assert!(wrong.note(Reg(3), 4).is_empty());
     }
 }
+
+#[test]
+fn only_name_a_dynamic_width_when_guard_subtraction_and_mask_agree() {
+    use BinaryOp::{And, Eq, Ne, Shr, Xor};
+    let trunc = |x| {
+        Expr::unary(
+            UnaryOp::Extract {
+                start: 0,
+                width: U32,
+            },
+            x,
+        )
+    };
+    let pair = Expr::binary;
+    let guard = |x: Expr, y: Expr| {
+        let result = trunc(pair(Sub, x.clone(), y.clone()));
+        let sign = pair(Shr, result.clone(), Const(31));
+        let eq = pair(Eq, x.clone(), y.clone());
+        let bits = pair(And, pair(Xor, x.clone(), y), pair(Xor, x, result));
+        let overflow = pair(Ne, pair(And, bits, Const(1 << 31)), Const(0));
+        pair(Xor, pair(Or, eq, pair(Xor, sign, overflow)), Const(1))
+    };
+    let offset = |r| pair(And, r, Const(31));
+    let slice = |w, b| {
+        pair(
+            And,
+            trunc(pair(Sub, trunc(pair(Shl, Const(1), offset(w))), Const(1))),
+            pair(Shr, b, offset(r(5))),
+        )
+    };
+    let fixture = || {
+        vec![
+            IrInstruction {
+                address: 0,
+                size: 1,
+                assignments: vec![set(1, Expr::load(addr(0, 80), U32)), set(2, r(1))],
+                control: Control::Branch {
+                    condition: guard(r(2), r(3)),
+                    target: 2,
+                },
+            },
+            IrInstruction {
+                address: 1,
+                size: 1,
+                assignments: vec![
+                    set(5, trunc(pair(Sub, r(3), r(2)))),
+                    set(6, slice(r(2), r(4))),
+                ],
+                control: Control::Return(r(6)),
+            },
+            IrInstruction {
+                address: 2,
+                size: 1,
+                assignments: vec![],
+                control: Control::Return(Const(0)),
+            },
+        ]
+    };
+    let infer = |code| {
+        let program = Program::new(0, 7, code).unwrap();
+        let params = [Reg(0), Reg(3), Reg(4)];
+        let defs = Defs::collect(&program, &params).unwrap();
+        let mut names = Names::default();
+        names
+            .roles
+            .extend([(3, "buffered_bits"), (4, "bit_buffer")]);
+        width::recover(&program, &defs, &params, &mut names)?;
+        Some(names)
+    };
+    let names = infer(fixture()).unwrap();
+    assert_eq!(names.common(&[Reg(1), Reg(2)]), Some("bit_width"));
+    assert_eq!(names.get(Reg(5)), Some("bit_offset"));
+    for i in 0..7 {
+        let mut bad = fixture();
+        match i {
+            0 => {
+                bad[0].control = Control::Branch {
+                    condition: guard(r(1), r(3)),
+                    target: 2,
+                }
+            }
+            1 => bad[1].assignments[0] = set(5, trunc(pair(Sub, r(3), r(1)))),
+            2 => bad[1].assignments[1] = set(6, slice(r(1), r(4))),
+            3 => bad[1].assignments[1] = set(6, slice(r(2), r(1))),
+            4 => bad[1].assignments.insert(1, set(2, Const(3))),
+            5 => bad[0].assignments[1] = set(2, r(0)),
+            _ => {
+                bad[0].control = Control::Branch {
+                    condition: guard(r(3), r(2)),
+                    target: 2,
+                }
+            }
+        }
+        assert!(infer(bad).is_none(), "mutation {i}");
+    }
+}

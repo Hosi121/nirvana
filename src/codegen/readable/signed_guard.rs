@@ -194,6 +194,28 @@ fn recover(
     })
 }
 
+// Candidates for naming the width of a bit extraction. Report the
+// operands of the comparison motif only. Actual rendering independently
+// checks high bits against the chosen storage before removing any mask.
+pub(super) fn word_bound(condition: &Expr) -> Option<(Reg, Reg, bool)> {
+    let Comparison {
+        register,
+        width: Width::U32,
+        right: Operand::Register(count),
+        operator,
+    } = recover(condition, false, |_, _| true)?
+    else {
+        return None;
+    };
+    match operator {
+        ">" => Some((register, count, false)),
+        "<=" => Some((register, count, true)),
+        "<" => Some((count, register, false)),
+        ">=" => Some((count, register, true)),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
