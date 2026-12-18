@@ -26,7 +26,7 @@ const EXTEND_HELPERS: [(Width, &str, &str); 4] = [
 
 // All conversions to int64_t are in range; the subtraction fits the returned
 // signed word. No implementation-defined unsigned-to-signed conversion occurs.
-const SIGNED_WORD_HELPERS: [(&str, &str); 3] = [
+pub(crate) const SIGNED_WORD_HELPERS: [(&str, &str); 3] = [
     (
         "nirvana_signed8",
         "\nstatic inline int8_t nirvana_signed8(uint64_t value) { return (int8_t)((int64_t)(value & UINT64_C(127)) - (int64_t)(value & UINT64_C(128))); }\n",

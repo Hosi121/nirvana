@@ -5,6 +5,7 @@
 //! the outer dispatcher resumes the same guest PC. Labels at every original
 //! step also permit entry in either arm of a branch or in the middle of a loop.
 
+mod comparison;
 mod partial;
 mod resume;
 use resume::resume_defaults;
@@ -97,6 +98,7 @@ fn render(module: &Module, locals: Option<&module_local_plan::Plan>) -> Result<C
         instructions,
         helpers: String::new(),
         next_helper: 0,
+        flag_helpers: Default::default(),
         locals,
         tails: &tails,
         keys: &keys,
@@ -234,6 +236,11 @@ fn render(module: &Module, locals: Option<&module_local_plan::Plan>) -> Result<C
             .clamp(1, 256);
         writeln!(code, "\n#define NV_LOCAL_FRAME_DEPTH_CAP {cap}\n#define NV_EFFECTIVE_HOST_DEPTH ((NV_HOST_DEPTH_LIMIT < NV_LOCAL_FRAME_DEPTH_CAP) ? NV_HOST_DEPTH_LIMIT : NV_LOCAL_FRAME_DEPTH_CAP)").unwrap();
     }
+    for (name, definition) in integer::SIGNED_WORD_HELPERS {
+        if bodies.contains(&format!("{name}(")) {
+            code.push_str(definition);
+        }
+    }
     code.push_str(&renderer.helpers);
     code.push_str(&bodies);
     for import in &plan.imports {
@@ -300,6 +307,7 @@ struct Renderer<'a> {
     instructions: BTreeMap<u64, &'a Instruction>,
     helpers: String,
     next_helper: usize,
+    flag_helpers: std::collections::BTreeSet<(crate::model::ir::Width, bool)>,
     locals: Option<&'a module_local_plan::Plan>,
     tails: &'a crate::codegen::module_tail_dispatch::Plan,
     keys: &'a crate::codegen::module_switch_keys::Plan,
@@ -357,6 +365,9 @@ impl Renderer<'_> {
             {
                 writeln!(declarations,"    uint64_t nv_key_{id}=UINT64_C(0); unsigned nv_key_valid_{id}=0; (void)nv_key_{id}; (void)nv_key_valid_{id};").unwrap();
             }
+        }
+        if function.structured.is_none() {
+            declarations.push_str("    int nv_pending = -1; (void)nv_pending;\n");
         }
         let depth_limit = if self.locals.is_some() {
             "NV_EFFECTIVE_HOST_DEPTH"
@@ -612,13 +623,7 @@ impl Renderer<'_> {
             .instructions
             .get(&address)
             .ok_or("module step lacks original instruction")?;
-        line(
-            code,
-            indent,
-            &format!("nv_step_{label}: ; /* {address:#x} */"),
-        );
-        line(code, indent, &format!("s->pc=UINT64_C({address});"));
-        line(code, indent, "if(!nv_step(s)) goto nv_exit;");
+        step_header(code, indent, address, label);
         line(code, indent, "{");
         let inner = indent + 1;
         let named = local.filter(|p| !p.register_steps.contains(&address));
@@ -949,6 +954,16 @@ impl Renderer<'_> {
             .iter()
             .find(|import| import.import.address == value)
     }
+}
+
+fn step_header(code: &mut String, indent: usize, address: u64, label: usize) {
+    line(
+        code,
+        indent,
+        &format!("nv_step_{label}: ; /* {address:#x} */"),
+    );
+    line(code, indent, &format!("s->pc=UINT64_C({address});"));
+    line(code, indent, "if(!nv_step(s)) goto nv_exit;");
 }
 
 fn line(code: &mut String, indent: usize, text: &str) {

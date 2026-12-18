@@ -44,7 +44,13 @@ impl BlockFlow<'_> {
         })
     }
 
-    fn end(&self, expr: &Expressions, indent: usize, code: &mut String) -> Result<(), String> {
+    fn end(
+        &self,
+        pair: Option<&comparison::Pair>,
+        expr: &Expressions,
+        indent: usize,
+        code: &mut String,
+    ) -> Result<(), String> {
         let shape = &self.function.shape;
         let block = shape.cfg().block(self.from);
         let last = &shape.instructions()[block.instructions.end - 1];
@@ -81,14 +87,34 @@ impl BlockFlow<'_> {
             Control::Branch { condition, target } => {
                 let yes = self.action(address, *target)?;
                 let no = self.action(address, next)?;
-                // Preserve evaluation even for a degenerate two-way edge.
-                let (prefix, suffix) = match (&yes, &no) {
-                    (None, None) => ("(void)(", ");".to_string()),
-                    (None, Some(other)) => ("if (!(", format!(")) {{ {other} }}")),
-                    (Some(first), _) => ("if (", format!(") {{ {first} }}")),
-                };
-                expr.statement(code, indent, condition, prefix, &suffix)
-                    .map_err(|e| e.to_string())?;
+                if let Some(pair) = pair {
+                    // Consume once, before either transfer. Suspension before
+                    // the branch discards the pending result with its frame.
+                    line(code, indent, "{");
+                    let prefix = if pair.inverted {
+                        "int const take = nv_pending < 0 ? !("
+                    } else {
+                        "int const take = nv_pending < 0 ? !!("
+                    };
+                    expr.statement(code, indent + 1, condition, prefix, ") : nv_pending;")
+                        .map_err(|e| e.to_string())?;
+                    line(code, indent + 1, "nv_pending = -1;");
+                    let action = yes
+                        .as_ref()
+                        .or(no.as_ref())
+                        .ok_or("missing comparison edge")?;
+                    line(code, indent + 1, &format!("if (take) {{ {action} }}"));
+                    line(code, indent, "}");
+                } else {
+                    // Preserve evaluation even for a degenerate two-way edge.
+                    let (prefix, suffix) = match (&yes, &no) {
+                        (None, None) => ("(void)(", ");".to_string()),
+                        (None, Some(other)) => ("if (!(", format!(")) {{ {other} }}")),
+                        (Some(first), _) => ("if (", format!(") {{ {first} }}")),
+                    };
+                    expr.statement(code, indent, condition, prefix, &suffix)
+                        .map_err(|e| e.to_string())?;
+                }
                 if yes.is_some()
                     && let Some(other) = no
                 {
@@ -103,7 +129,7 @@ impl BlockFlow<'_> {
 
 impl Renderer<'_> {
     pub(super) fn partial(
-        &self,
+        &mut self,
         function: &FunctionPlan,
         expr: &Expressions,
         local: Option<&Locals>,
@@ -135,16 +161,34 @@ impl Renderer<'_> {
                 }
                 Event::Block(from) => {
                     let block = cfg.block(from);
-                    for site in &function.sites[block.instructions.clone()] {
-                        self.step(site.address, site.label, expr, local, indent, code)?;
-                    }
-                    BlockFlow {
+                    let flow = BlockFlow {
                         function,
                         loops: layout.as_ref(),
                         from,
                         local,
+                    };
+                    let sites = &function.sites[block.instructions.clone()];
+                    let last = &function.shape.instructions()[block.instructions.end - 1];
+                    let pair = if let Control::Branch { target, .. } = last.control {
+                        let invert = flow.action(last.address, target)?.is_none();
+                        if invert && flow.action(last.address, block.end)?.is_none() {
+                            None
+                        } else {
+                            comparison::Pair::recover(self, sites, invert)
+                        }
+                    } else {
+                        None
+                    };
+                    for site in sites {
+                        if let Some(pair) = &pair
+                            && site.address == pair.producer.address
+                        {
+                            pair.emit(self, expr, local, indent, code)?;
+                        } else {
+                            self.step(site.address, site.label, expr, local, indent, code)?;
+                        }
                     }
-                    .end(expr, indent, code)?;
+                    flow.end(pair.as_ref(), expr, indent, code)?;
                 }
             }
         }

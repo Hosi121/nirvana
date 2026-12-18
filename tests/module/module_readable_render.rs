@@ -277,6 +277,24 @@ loop_body:
 loop_test:
     test %ecx,%ecx
     jnz loop_body
+    movabs $0x112233448000005a,%rax
+    cmp $7,%eax
+    jle letter
+    inc %edx
+letter:
+    cmp $90,%al
+    je unsigned_word
+    inc %edx
+unsigned_word:
+    cmp $7,%ax
+    ja nonadjacent
+    inc %edx
+nonadjacent:
+    cmp $3,%eax
+    mov $3,%eax
+    jne rest
+    inc %edx
+rest:
     mov $3,%ecx
     test %edi,%edi
     jz right
@@ -333,6 +351,12 @@ all_done:
             .unwrap();
         assert_eq!(body.matches("for (;;) {").count(), 1);
         assert!(body.contains("break;"));
+        assert!(body.contains("nv_test32(r, "));
+        assert!(body.contains("nv_pending = nirvana_signed32("));
+        assert!(body.contains("nv_pending = (uint8_t)") && body.contains(" == 'Z';"));
+        assert!(body.contains("nv_pending = (uint16_t)"));
+        // The intervening MOV preserves flags while replacing the operand.
+        assert_eq!(body.matches("nv_cmp32(r, ").count(), 1);
         assert!(body.contains("goto nv_step_"));
         assert!(!body.contains("goto nv_step_1;"));
     }
@@ -353,6 +377,24 @@ all_done:
         .map(|c| module_fixture::expected(&module, c).0)
         .collect();
     module_fixture::check_generated(&module, &cases, &rows, &scratch.0, true);
+    // Direct entry at a Jcc may carry flags unrelated to the operands,
+    // including non-boolean words. XOR with 1 is then not logical negation.
+    let mut regs = module.initial_registers();
+    regs[0] = 0x8000_005a;
+    regs[16..20].copy_from_slice(&[2, 3, 4, 5]);
+    let rows: Vec<_> = cases
+        .iter()
+        .map(|c| module_fixture::expected_with_state(&module, c, Some(&regs)).0)
+        .collect();
+    module_fixture::check_generated_with_state(
+        &module,
+        &cases,
+        &rows,
+        &scratch.0,
+        true,
+        &[64],
+        Some(&regs),
+    );
     assert!(output.code.contains("goto fallback"));
     assert!(!output.code.contains("function*/??/name"));
     assert!(!output.code.contains("??/"));

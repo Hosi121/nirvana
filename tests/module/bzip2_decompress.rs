@@ -154,6 +154,34 @@ fn header_wait_and_instruction_suspension() {
     assert!(!prefix.contains("goto nv_step_"));
     assert!(prefix.contains("for (;;) {"));
     let (iteration, _) = rest.split_once("/* 0x1b1a1 */").unwrap();
+    // Follow the normal path from the source operand. The saved flags
+    // remain authoritative when execution starts at the jump itself.
+    let predicate = |pc: &str| {
+        body.split_once(pc)
+            .unwrap()
+            .1
+            .split("nv_step_")
+            .next()
+            .unwrap()
+            .lines()
+            .find_map(|line| line.trim().strip_prefix("nv_pending = "))
+            .unwrap()
+    };
+    let bits = predicate("/* 0x1b19c */");
+    assert!(
+        bits.starts_with("nirvana_signed32(v_") && bits.ends_with(") > 7;"),
+        "{bits}"
+    );
+    let remaining = predicate("/* 0x1b164 */");
+    assert!(
+        remaining.starts_with("(uint32_t)v_") && remaining.ends_with(" == 0;"),
+        "{remaining}"
+    );
+    let byte = predicate("/* 0x1b1ac */");
+    assert!(
+        byte.starts_with("(uint8_t)v_") && byte.ends_with(" == 'Z';"),
+        "{byte}"
+    );
     assert!(iteration.contains("break;"));
     assert!(iteration.contains("/* 0x1b166 */"));
     assert!(iteration.contains("/* 0x1bd50 */"));
