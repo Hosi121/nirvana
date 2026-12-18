@@ -51,14 +51,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         Some(mode) if (mode == "run" && args.len() == 4) || (mode == "image" && args.len() == 3) => {
             let bytes = std::fs::read(&args[1])?;
-            let options = LinkedOptions {
-                load_bias: if bytes.get(16..18) == Some(&[2, 0]) {
-                    0
-                } else {
-                    0x10000
-                },
-                ..Default::default()
-            };
+            let options = LinkedOptions::for_elf(&bytes);
             let module = module_ir::lift_elf_at(&bytes, number(&args[2])?, options)?;
             if mode == "image" {
                 let layout = module.image.memory_layout.as_ref();

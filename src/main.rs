@@ -165,14 +165,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         if !symbol_given {
             symbol = "main".into();
         }
-        let options = nirvana::linked_elf::LinkedOptions {
-            load_bias: if bytes.get(16..18) == Some(&[2, 0]) {
-                0
-            } else {
-                0x10000
-            },
-            ..Default::default()
-        };
+        let options = nirvana::linked_elf::LinkedOptions::for_elf(&bytes);
         let selection = match entry {
             Some(address) => nirvana::linked_elf::Selection::Address(address),
             None => nirvana::linked_elf::Selection::Name(&symbol),

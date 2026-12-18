@@ -33,6 +33,18 @@ impl Default for LinkedOptions {
     }
 }
 
+impl LinkedOptions {
+    /// Use the CLI's default placement for a linked file. ET_EXEC is fixed
+    /// at its link-time addresses. Validation remains the loader's job.
+    pub fn for_elf(object: &[u8]) -> Self {
+        let mut options = Self::default();
+        if object.get(16..18) == Some(&[2, 0]) {
+            options.load_bias = 0;
+        }
+        options
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ImportSlot {
     pub name: String,

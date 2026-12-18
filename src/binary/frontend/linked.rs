@@ -5,17 +5,6 @@ use crate::binary::linked_elf::{self, BinaryImage, LinkedOptions};
 use crate::binary::x86::{self, DecodedInstruction, EffectLiftError, Operand, Operation};
 use crate::model::effects::CallTarget;
 
-fn options(object: &[u8]) -> LinkedOptions {
-    LinkedOptions {
-        load_bias: if object.get(16..18) == Some(&[2, 0]) {
-            0
-        } else {
-            0x10000
-        },
-        ..Default::default()
-    }
-}
-
 /// Load a selected sized function from ET_EXEC or PIE, then use the pure
 /// integer lifter. Guest memory is supplied separately to the resulting IR.
 pub fn lift_linked_elf(
@@ -48,7 +37,7 @@ pub fn lift_elf_auto(object: &[u8], symbol: &str) -> Result<LiftedFunction, Fron
     if object.get(16..18) == Some(&[1, 0]) {
         super::lift_elf(object, symbol)
     } else {
-        lift_linked_elf(object, symbol, options(object))
+        lift_linked_elf(object, symbol, LinkedOptions::for_elf(object))
     }
 }
 
@@ -59,7 +48,7 @@ pub fn lift_elf_effects_auto(
     if object.get(16..18) == Some(&[1, 0]) {
         super::lift_elf_effects(object, symbol, Default::default())
     } else {
-        lift_linked_elf_effects(object, symbol, options(object))
+        lift_linked_elf_effects(object, symbol, LinkedOptions::for_elf(object))
     }
 }
 

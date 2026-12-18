@@ -12,7 +12,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .collect::<Vec<_>>()
         .try_into()
         .map_err(|_| "usage: measure_module_region ELF SYMBOL")?;
-    let module = module_ir::lift_elf(&std::fs::read(elf)?, &symbol, Default::default())?;
+    let bytes = std::fs::read(elf)?;
+    let options = nirvana::linked_elf::LinkedOptions::for_elf(&bytes);
+    let module = module_ir::lift_elf(&bytes, &symbol, options)?;
     let src = &module.program;
     let root = src
         .functions()

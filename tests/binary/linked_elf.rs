@@ -415,12 +415,14 @@ fn rejects_unknown_copy_tls_ifunc_rel_overlaps_and_bad_dynamic_tables() {
 #[test]
 fn supports_sectionless_dynamic_symbols_and_fixed_exec_bias() {
     let mut b = fixture();
+    assert_eq!(LinkedOptions::for_elf(&b), LinkedOptions::default());
     put64(&mut b, 40, 0);
     put16(&mut b, 60, 0);
     put16(&mut b, 62, 0);
     assert_eq!(load(&b).unwrap().image.function.address, 0x10400);
     put16(&mut b, 16, 2);
     assert!(load(&b).is_err());
+    assert_eq!(LinkedOptions::for_elf(&b).load_bias, 0);
     let image = linked_elf::load(
         &b,
         "fixture",
