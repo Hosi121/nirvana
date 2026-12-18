@@ -862,6 +862,50 @@ fn entry_projection_reaches_all_states_and_observes_actual_targets_and_ram() {
         assert_eq!(c.ret, Some(0), "state {n}");
         cases.push(c);
     }
+    // Reach a successful refill at every state and force the total byte
+    // counter to carry. With an initial signed count of -8 every path
+    // must also revisit the same test and take the no-input edge.
+    for n in 10..=50 {
+        for bits in [0i32, -8] {
+            let mut mem = input(n, &[0xff]);
+            mem[d + 32..d + 36].copy_from_slice(&0xdead_beefu32.to_le_bytes());
+            mem[d + 36..d + 40].copy_from_slice(&bits.to_le_bytes());
+            mem[z + 12..z + 16].fill(0xff);
+            mem[z + 16..z + 20].copy_from_slice(&9u32.to_le_bytes());
+            if matches!(n, 37 | 39 | 41) {
+                // The next bit finishes a code longer than the permitted
+                // maximum. Return data error before accessing the table.
+                mem[d + 0xfa64..d + 0xfa68].copy_from_slice(&21u32.to_le_bytes());
+            }
+            let c = entry_case(&m, &r, &registers, mem);
+            assert_eq!(&c.after[z..z + 8], (data + 1).to_le_bytes(), "state {n}");
+            assert_eq!(&c.after[z + 8..z + 16], [0; 8]);
+            assert_eq!(&c.after[z + 16..z + 20], 10u32.to_le_bytes());
+            assert_eq!(&c.after[d + 32..d + 36], 0xadbe_efffu32.to_le_bytes());
+            if bits < 0 {
+                assert_eq!(c.ret, Some(0));
+                assert_eq!(&c.after[d + 8..d + 12], n.to_le_bytes());
+                assert_eq!(&c.after[d + 36..d + 40], [0; 4]);
+            }
+            cases.push(c);
+        }
+    }
+    // Make the stream account fields, remaining count or cursor overlap
+    // the packed word. Legal guest aliases expose reordered helper stores.
+    for offset in [20, 24, 32] {
+        let mut mem = input(11, &[0xff]);
+        mem[d + 32..d + 36].fill(0xff);
+        mem[d..d + 8].copy_from_slice(&(state + offset as u64).to_le_bytes());
+        mem[d + offset..d + offset + 8].copy_from_slice(&data.to_le_bytes());
+        mem[d + offset + 8..d + offset + 12].copy_from_slice(&1u32.to_le_bytes());
+        let c = entry_case(&m, &r, &registers, mem);
+        assert_eq!(
+            &c.after[d + offset..d + offset + 8],
+            (data + 1).to_le_bytes()
+        );
+        assert_eq!(&c.after[d + offset + 8..d + offset + 12], [0; 4]);
+        cases.push(c);
+    }
     // Zero width skips the refill, reaching an unset code table. The
     // projected IR must still check the failing read in sequence. Readable
     // C aborts on invalid accesses, so test the two interpreters here.
@@ -1026,6 +1070,21 @@ fn entry_projection_reaches_all_states_and_observes_actual_targets_and_ram() {
         }
         .unwrap();
         assert!(output.code.contains("switch ("));
+        assert_eq!(
+            output
+                .code
+                .matches("static inline int refill_byte(")
+                .count(),
+            1
+        );
+        assert_eq!(output.code.matches("!refill_byte(").count(), 41);
+        assert_eq!(
+            output
+                .code
+                .matches("input_stream = read64(state_base);")
+                .count(),
+            37
+        );
         // All state entries plus the initial header refill. The dynamic
         // widths place the counter on the right side of the comparison.
         assert_eq!(
@@ -1055,5 +1114,5 @@ fn entry_projection_reaches_all_states_and_observes_actual_targets_and_ram() {
         }
         checked += compare_root_c(&output, &cases, m.image.memory_base, with_result);
     }
-    assert_eq!(checked, 484);
+    assert_eq!(checked, 824);
 }

@@ -3,6 +3,7 @@ use super::*;
 use crate::codegen::goto_layout::loops::{Event, LoopLayout, Transfer};
 use crate::control_flow::cfg::BlockId;
 
+mod outline;
 mod table;
 
 fn statement(transfer: Transfer) -> Option<String> {
@@ -163,6 +164,7 @@ impl Printer<'_> {
             &events
         };
         let mut indent = 1;
+        let mut bodies = outline::Bodies::default();
         let mut consumed = None;
         let mut guarded_tail = false;
         for (index, &event) in events.iter().enumerate() {
@@ -182,6 +184,7 @@ impl Printer<'_> {
                             writeln!(code, "{header}:;").unwrap();
                         }
                         line(code, indent, &format!("while ({guard}) {{"));
+                        bodies.start(header, &events[index + 1..], code.len());
                         consumed = Some(header);
                     } else {
                         line(code, indent, "for (;;) {");
@@ -189,12 +192,13 @@ impl Printer<'_> {
                     indent += 1;
                     continue;
                 }
-                Event::Close(_) => {
+                Event::Close(header) => {
                     if guarded_tail {
                         guarded_tail = false;
                         indent -= 1;
                         line(code, indent, "}");
                     }
+                    bodies.end(header, code.len());
                     indent -= 1;
                     line(code, indent, "}");
                     continue;
@@ -293,6 +297,9 @@ impl Printer<'_> {
             plan.boundary(self, code, &mut indent, events.len());
         }
         debug_assert_eq!(indent, 1);
+        if let Some(shared) = bodies.share(self, code) {
+            *code = shared;
+        }
         Ok(())
     }
 }

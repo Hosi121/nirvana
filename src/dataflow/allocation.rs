@@ -7,7 +7,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-use crate::control_flow::cfg::Target;
+use crate::control_flow::cfg::{BlockId, Target};
 use crate::model::ir::{Control, Expr, Place, Program, Reg};
 
 const MAX_ELIGIBLE: usize = 4096;
@@ -52,6 +52,122 @@ struct BlockFacts {
     definitions: Live,
 }
 
+struct Boundaries {
+    reachable: BTreeSet<BlockId>,
+    incoming: Vec<Live>,
+    outgoing: Vec<Live>,
+}
+
+// Use the same bounded transfer functions for individual registers and
+// for a projection onto the actual C slots after checked coalescing.
+fn boundaries(
+    program: &Program,
+    indices: &BTreeMap<usize, usize>,
+    budget: &mut Budget,
+) -> Option<Boundaries> {
+    let cfg = program.cfg();
+    let points = program.instructions().iter().try_fold(0usize, |n, i| {
+        n.checked_add(i.assignments.len())?.checked_add(1)
+    })?;
+    if points > MAX_POINTS
+        || cfg
+            .blocks()
+            .len()
+            .checked_mul(indices.len())?
+            .checked_mul(4)?
+            > MAX_STATE_CELLS
+    {
+        return None;
+    }
+    let reachable = cfg.reachable_blocks();
+    let mut facts = vec![BlockFacts::default(); cfg.blocks().len()];
+    for &id in &reachable {
+        let block = &mut facts[id.index()];
+        for instruction in &program.instructions()[cfg.block(id).instructions.clone()] {
+            for assignment in &instruction.assignments {
+                let mut uses = Live::new();
+                reads(&assignment.value, indices, &mut uses, budget, 0)?;
+                if let Place::Memory { address, .. } = &assignment.destination {
+                    reads(address, indices, &mut uses, budget, 0)?;
+                }
+                budget.spend(uses.len())?;
+                block.uses.extend(uses.difference(&block.definitions));
+                if let Place::Register(reg) = assignment.destination
+                    && let Some(&index) = indices.get(&reg.0)
+                {
+                    block.definitions.insert(index);
+                }
+            }
+            let mut uses = Live::new();
+            control_reads(&instruction.control, indices, &mut uses, budget)?;
+            budget.spend(uses.len())?;
+            block.uses.extend(uses.difference(&block.definitions));
+        }
+    }
+
+    let mut incoming = vec![Live::new(); cfg.blocks().len()];
+    let mut outgoing = incoming.clone();
+    let mut pending: VecDeque<_> = reachable.iter().rev().copied().collect();
+    let mut queued = vec![false; cfg.blocks().len()];
+    for &id in &reachable {
+        queued[id.index()] = true;
+    }
+    let mut steps = MAX_STEPS;
+    while let Some(id) = pending.pop_front() {
+        steps = steps.checked_sub(1)?;
+        queued[id.index()] = false;
+        let mut after = Live::new();
+        for edge in &cfg.block(id).successors {
+            let Target::Block(target) = edge.target else {
+                return None;
+            };
+            budget.spend(incoming[target.index()].len())?;
+            after.extend(&incoming[target.index()]);
+        }
+        let facts = &facts[id.index()];
+        budget.spend(facts.uses.len() + after.len())?;
+        let mut before = facts.uses.clone();
+        before.extend(after.difference(&facts.definitions));
+        outgoing[id.index()] = after;
+        if incoming[id.index()] != before {
+            incoming[id.index()] = before;
+            for &predecessor in &cfg.block(id).predecessors {
+                if reachable.contains(&predecessor) && !queued[predecessor.index()] {
+                    queued[predecessor.index()] = true;
+                    pending.push_back(predecessor);
+                }
+            }
+        }
+    }
+    Some(Boundaries {
+        reachable,
+        incoming,
+        outgoing,
+    })
+}
+
+/// Only reachable blocks where *no* selected slot is live on entry.
+/// All members of each slot must be supplied by the renderer. Copy reads
+/// through the same slot remain uses, even if the C assignment is omitted.
+pub(crate) fn dead_on_entry(
+    program: &Program,
+    slots: &BTreeMap<usize, usize>,
+) -> Option<BTreeSet<BlockId>> {
+    if slots.is_empty()
+        || slots.len() > MAX_ELIGIBLE
+        || slots.keys().any(|&id| id >= program.register_count())
+    {
+        return None;
+    }
+    let info = boundaries(program, slots, &mut Budget(MAX_WORK))?;
+    Some(
+        info.reachable
+            .into_iter()
+            .filter(|id| info.incoming[id.index()].is_empty())
+            .collect(),
+    )
+}
+
 /// Deterministic storage coloring for exactly the supplied registers. A strict
 /// greedy baseline competes with a copy-aware candidate; fewer storage slots
 /// wins, then fewer remaining copies. A failed candidate keeps the baseline.
@@ -94,82 +210,13 @@ pub fn allocate_locals_with_hints(
     for (index, value) in indices.values_mut().enumerate() {
         *value = index;
     }
-    let cfg = program.cfg();
-    let points = program.instructions().iter().try_fold(0usize, |n, i| {
-        n.checked_add(i.assignments.len())?.checked_add(1)
-    })?;
-    if points > MAX_POINTS
-        || cfg
-            .blocks()
-            .len()
-            .checked_mul(indices.len())?
-            .checked_mul(4)?
-            > MAX_STATE_CELLS
-    {
-        return None;
-    }
-    let reachable = cfg.reachable_blocks();
     let mut budget = Budget(MAX_WORK);
-    let mut facts = vec![BlockFacts::default(); cfg.blocks().len()];
-    for &id in &reachable {
-        let block = &mut facts[id.index()];
-        for instruction in &program.instructions()[cfg.block(id).instructions.clone()] {
-            for assignment in &instruction.assignments {
-                let mut uses = Live::new();
-                reads(&assignment.value, &indices, &mut uses, &mut budget, 0)?;
-                if let Place::Memory { address, .. } = &assignment.destination {
-                    reads(address, &indices, &mut uses, &mut budget, 0)?;
-                }
-                budget.spend(uses.len())?;
-                block.uses.extend(uses.difference(&block.definitions));
-                if let Place::Register(reg) = assignment.destination
-                    && let Some(&index) = indices.get(&reg.0)
-                {
-                    block.definitions.insert(index);
-                }
-            }
-            let mut uses = Live::new();
-            control_reads(&instruction.control, &indices, &mut uses, &mut budget)?;
-            budget.spend(uses.len())?;
-            block.uses.extend(uses.difference(&block.definitions));
-        }
-    }
-
-    let mut incoming = vec![Live::new(); cfg.blocks().len()];
-    let mut outgoing = incoming.clone();
-    let mut pending: VecDeque<_> = reachable.iter().rev().copied().collect();
-    let mut queued = vec![false; cfg.blocks().len()];
-    for &id in &reachable {
-        queued[id.index()] = true;
-    }
-    let mut steps = MAX_STEPS;
-    while let Some(id) = pending.pop_front() {
-        steps = steps.checked_sub(1)?;
-        queued[id.index()] = false;
-        let mut after = Live::new();
-        for edge in &cfg.block(id).successors {
-            let Target::Block(target) = edge.target else {
-                return None;
-            };
-            budget.spend(incoming[target.index()].len())?;
-            after.extend(&incoming[target.index()]);
-        }
-        let facts = &facts[id.index()];
-        budget.spend(facts.uses.len() + after.len())?;
-        let mut before = facts.uses.clone();
-        before.extend(after.difference(&facts.definitions));
-        outgoing[id.index()] = after;
-        if incoming[id.index()] != before {
-            incoming[id.index()] = before;
-            for &predecessor in &cfg.block(id).predecessors {
-                if reachable.contains(&predecessor) && !queued[predecessor.index()] {
-                    queued[predecessor.index()] = true;
-                    pending.push_back(predecessor);
-                }
-            }
-        }
-    }
-    if !incoming[cfg.entry().index()].is_empty() {
+    let Boundaries {
+        reachable,
+        incoming,
+        outgoing,
+    } = boundaries(program, &indices, &mut budget)?;
+    if !incoming[program.cfg().entry().index()].is_empty() {
         return None;
     }
 
