@@ -51,7 +51,7 @@ impl BlockFlow<'_> {
 
     fn end(
         &self,
-        pending_inverted: Option<bool>,
+        pending: bool,
         expr: &Expressions,
         indent: usize,
         code: &mut String,
@@ -92,24 +92,12 @@ impl BlockFlow<'_> {
             Control::Branch { condition, target } => {
                 let yes = self.action(address, *target)?;
                 let no = self.action(address, next)?;
-                if let Some(inverted) = pending_inverted {
-                    // Consume once, before either transfer. Suspension before
-                    // the branch discards the pending result with its frame.
-                    line(code, indent, "{");
-                    let prefix = if inverted {
-                        "int const take = nv_pending < 0 ? !("
-                    } else {
-                        "int const take = nv_pending < 0 ? !!("
-                    };
-                    expr.statement(code, indent + 1, condition, prefix, ") : nv_pending;")
-                        .map_err(|e| e.to_string())?;
-                    line(code, indent + 1, "nv_pending = -1;");
+                if pending {
                     let action = yes
                         .as_ref()
                         .or(no.as_ref())
                         .ok_or("missing comparison edge")?;
-                    line(code, indent + 1, &format!("if (take) {{ {action} }}"));
-                    line(code, indent, "}");
+                    line(code, indent, &format!("if (nv_pending) {{ {action} }}"));
                 } else {
                     // Preserve evaluation even for a degenerate two-way edge.
                     let (prefix, suffix) = match (&yes, &no) {
@@ -139,8 +127,20 @@ impl Renderer<'_> {
         expr: &Expressions,
         local: Option<&Locals>,
         code: &mut String,
-    ) -> Result<(), String> {
+    ) -> Result<BTreeMap<u64, String>, String> {
         let cfg = function.shape.cfg();
+        let mut rechecks = BTreeMap::new();
+        // Direct CFG edges always enter at a block start. A guarded tail
+        // may bypass nv_resume at any instruction without named storage.
+        // Only specialize the suffix from the last such entry onwards.
+        let entries: std::collections::BTreeSet<_> = self
+            .tails
+            .transfers
+            .values()
+            .filter(|t| t.function == function.function.address)
+            .flat_map(|t| t.cases.keys().copied())
+            .filter(|pc| !needs_reload(local, *pc))
+            .collect();
         let layout = LoopLayout::for_steps(&function.shape);
         let flat;
         let events = if let Some(layout) = &layout {
@@ -186,17 +186,23 @@ impl Renderer<'_> {
                     } else {
                         None
                     };
+                    let start = sites
+                        .iter()
+                        .rposition(|site| entries.contains(&site.address))
+                        .unwrap_or(0);
+                    let suffix = &sites[start..];
                     let pair =
-                        inverted.and_then(|invert| comparison::Pair::recover(self, sites, invert));
+                        inverted.and_then(|invert| comparison::Pair::recover(self, suffix, invert));
                     let test = inverted
                         .filter(|_| pair.is_none())
-                        .and_then(|invert| comparison::ZeroTest::recover(self, sites, invert));
-                    let mut pending = pair.as_ref().map(|p| p.inverted);
+                        .and_then(|invert| comparison::ZeroTest::recover(self, suffix, invert));
+                    let mut producer = None;
                     for (index, site) in sites.iter().enumerate() {
                         if let Some(pair) = &pair
                             && site.address == pair.producer.address
                         {
                             pair.emit(self, expr, local, roles.get(&site.address), indent, code)?;
+                            producer = Some(index);
                         } else if let Some(step) = straight::Step::recover(
                             self,
                             expr,
@@ -205,16 +211,35 @@ impl Renderer<'_> {
                             sites.get(index + 1),
                         )? {
                             if step.emit(self.notes, site, test.as_ref(), indent, code) {
-                                pending = inverted;
+                                producer = Some(index);
                             }
                         } else {
                             self.step(site.address, site.label, expr, local, indent, code)?;
                         }
                     }
-                    flow.end(pending, expr, indent, code)?;
+                    if let Some(index) = producer {
+                        // Every sequential entry passes through the producer.
+                        // Interior reentry instead reads the exact Jcc flags
+                        // before the remaining steps, which preserve them.
+                        let Control::Branch { condition, .. } = &last.control else {
+                            return Err("comparison without a branch".into());
+                        };
+                        let prefix = if inverted == Some(true) {
+                            "nv_pending = !("
+                        } else {
+                            "nv_pending = !!("
+                        };
+                        let mut seed = String::new();
+                        expr.statement(&mut seed, 0, condition, prefix, ");")
+                            .map_err(|e| e.to_string())?;
+                        for site in &sites[index + 1..] {
+                            rechecks.insert(site.address, seed.trim().to_owned());
+                        }
+                    }
+                    flow.end(producer.is_some(), expr, indent, code)?;
                 }
             }
         }
-        Ok(())
+        Ok(rechecks)
     }
 }

@@ -30,7 +30,8 @@ LABEL = r"(\d+(?:_writeback|_result_i32_(?:neg)?\d+)?)"
 STEP = re.compile(r"nv_step_" + LABEL
                   + r": if \(!nv_begin_step\(f, (0x[0-9a-f]+)\)\) return;((?: /\* .*? \*/)*)")
 LEGACY_STEP = re.compile(r"nv_step_" + LABEL + r": ; /\* (0x[0-9a-f]+) \*/")
-CASE = re.compile(r"case UINT64_C\((\d+)\):(?: goto nv_step_" + LABEL + r";)?")
+RECHECK = re.compile(r"nv_pending = !{1,2}\([^;]+\);")
+CASE = re.compile(r"case UINT64_C\((\d+)\):(?: (" + RECHECK.pattern + r"))?(?: goto nv_step_" + LABEL + r";)?")
 JUMP = re.compile(r"goto nv_step_" + LABEL + r";")
 RELOAD = re.compile(r"(?:v_\d+|phi_tmp|phi_condition) = r\[\d+\];")
 ROLE = re.compile(
@@ -115,6 +116,7 @@ def profile_function(lines, start_line):
     reasons = {"goto": None, "locals": None}
     loop_heads = []
     comparisons = []
+    rechecks = set()
     writeback_steps = []
     current_pc = pending = delayed_branch = None
     step_gotos = resume_gotos = exit_gotos = budget_returns = 0
@@ -146,9 +148,15 @@ def profile_function(lines, start_line):
             reasons[match[1]] = unescape(match[2])
         elif match := re.fullmatch(r"/\* (\d+) register-only steps outside the direct CFG \*/", line):
             register_only = int(match[1])
-        elif line == "nv_pending = -1;":
+        elif line == "nv_pending = -1;" or line.startswith("if (nv_pending) { "):
             if pending is None or "branch_pc" not in pending:
-                raise ValueError("comparison reset without a branch")
+                raise ValueError("comparison consumed without a branch")
+            if line.startswith("if "):
+                for pc in [*pending.get("intervening_pcs", []), pending["branch_pc"]]:
+                    rechecks.add(int(pc, 16))
+                step_gotos += line.count("goto nv_step_")
+                resume_gotos += line.count("goto nv_resume;")
+                exit_gotos += line.count("goto nv_exit;")
             comparisons.append(pending)
             pending = delayed_branch = None
         elif line.startswith("nv_pending = "):
@@ -201,11 +209,16 @@ def profile_function(lines, start_line):
         case = CASE.fullmatch(lines[i])
         if not case or int(case[1]) in cases:
             raise ValueError("invalid or repeated resume case")
-        label = case[2]
+        check, label = case[2], case[3]
         i += 1
         if label is None:
             while RELOAD.fullmatch(lines[i]):
                 reloads[lines[i]] += 1
+                i += 1
+            if check:
+                raise ValueError("unexpected inline predicate")
+            if RECHECK.fullmatch(lines[i]):
+                check = lines[i]
                 i += 1
             jump = JUMP.fullmatch(lines[i])
             if not jump:
@@ -214,7 +227,10 @@ def profile_function(lines, start_line):
             i += 1
         else:
             inline.append(hex(int(case[1])))
-        cases[int(case[1])] = label
+        pc = int(case[1])
+        if bool(check) != (pc in rechecks):
+            raise ValueError(f"wrong resume predicate coverage at {pc:#x}")
+        cases[pc] = label
     if not sites or sites != cases:
         raise ValueError("step sites and resume cases disagree")
     if len(inline) != (len(cases) if reasons["locals"] is not None else register_only):
@@ -233,7 +249,7 @@ def profile_function(lines, start_line):
                 writebacks=writeback_report(writeback_steps, sites),
                 register_only_pcs=inline if register_only else [],
                 resume_start_line=start_line + resume, resume_lines=i + 2 - resume,
-                resume_defaults=defaults, most_repeated_reloads=hottest,
+                resume_defaults=defaults, resume_predicates=len(rechecks), most_repeated_reloads=hottest,
                 resume_reloads=count, repeated_resume_reloads=count - len(reloads))
 
 
@@ -257,7 +273,7 @@ def profile(source):
     totals = {key: sum(row[key] for row in functions)
               for key in ("direct_comparisons", "body_step_gotos", "body_resume_gotos", "body_exit_gotos",
                           "body_budget_returns", "lines", "steps", "duplicate_steps", "register_only_steps",
-                          "resume_cases", "resume_lines", "resume_defaults",
+                          "resume_cases", "resume_lines", "resume_defaults", "resume_predicates",
                           "resume_reloads", "repeated_resume_reloads")}
     return dict(schema="nirvana-module-c-profile-v1", sha256=hashlib.sha256(source).hexdigest(),
                 file_lines=len(lines), support_lines=len(lines) - totals["lines"],
@@ -293,6 +309,7 @@ def span(source, first, stop):
                   body_resume_gotos=text.count("goto nv_resume;"),
                   body_exit_gotos=text.count("goto nv_exit;"),
                   body_budget_returns=text.count("if (!nv_begin_step("),
+                  flag_references=len(re.findall(r"\br\[(?:1[6-9]|20)\]", text)),
                   flag_assignments=len(re.findall(r"\br\[(?:1[6-9]|20)\]\s*=(?!=)", text)))
     return result, text
 

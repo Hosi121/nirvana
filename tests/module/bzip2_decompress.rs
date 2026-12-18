@@ -190,8 +190,9 @@ fn header_wait_and_instruction_suspension() {
     assert!(iteration.contains("nv_begin_step(f, 0x1b166)"));
     assert!(iteration.contains("nv_begin_step(f, 0x1bd50)"));
     assert_eq!(iteration.matches("nv_add_mem32(").count(), 2);
+    assert_eq!(iteration.matches("if (nv_pending)").count(), 3);
     for flag in 16..=20 {
-        assert!(!iteration.contains(&format!("r[{flag}] = ")));
+        assert!(!iteration.contains(&format!("r[{flag}]")));
     }
     // The shared writeback is reached with different EAX values. Keep
     // the order of the vector and scalar stores, including interior reentry.

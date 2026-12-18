@@ -945,6 +945,95 @@ fn straight_copies_capture_sources_before_checked_stores() {
 }
 
 #[test]
+fn guarded_entry_between_a_store_and_its_branch_uses_guest_flags() {
+    use crate::support::module_fixture::{self, Case};
+    let scratch = native::Scratch::new();
+    let mut m = with_irreducible_tail(
+        &scratch,
+        r#"
+    mov (%rdi),%rax
+    and $1,%eax
+    testq $2,(%rdi)
+    jne producer
+    lea table(%rip),%rdx
+    notrack jmp *(%rdx,%rax,8)
+producer:
+    addl $1,16(%rdi)
+gap:
+    movl $5,24(%rdi)
+branch:
+    je taken
+    movl $11,8(%rdi)
+    jmp rest
+taken:
+    movl $22,8(%rdi)
+    jmp rest
+.pushsection .data
+.align 8
+table:
+    .quad producer,taken
+.popsection
+"#,
+    );
+    // Initial discovery requires a defined ZF at a table root. An open
+    // hint for a mutable slot can also identify an existing interior PC.
+    let table = &mut m.jump_tables[0];
+    let producer = table.entries[0].target;
+    let targets: Vec<_> = m
+        .program
+        .instructions()
+        .iter()
+        .map(|i| i.address())
+        .filter(|&pc| pc > producer)
+        .take(2)
+        .collect();
+    let slots = [table.entries[0].address, table.entries[1].address];
+    for (&address, &target) in slots.iter().zip(&targets) {
+        table
+            .entries
+            .push(nirvana::jump_tables::Entry { address, target });
+    }
+    let plain = nirvana::module_readable::emit_c(&m).unwrap();
+    assert!(plain.report.goto_functions > 0);
+    assert_eq!(plain.report.guarded_tail_cases, 4);
+    assert!(!plain.code.contains("zero test at"));
+    let mut cases = Vec::new();
+    let mut rows = Vec::new();
+    for selector in 0..4 {
+        for low in [0, u32::MAX as u64] {
+            for budget in [5, 6, 7, 64] {
+                let c = Case {
+                    pc: m.program.entry(),
+                    input: [selector, 0, low, 0],
+                    budget,
+                    patch: (selector < 2).then(|| {
+                        let index = selector as usize;
+                        (slots[index], targets[index], 8)
+                    }),
+                };
+                let (row, _) = module_fixture::expected(&m, &c);
+                if budget == 64 {
+                    assert_eq!(row[2], if selector < 2 || low != 0 { 22 } else { 11 });
+                    assert_eq!(row[4], if selector == 1 { 0 } else { 5 });
+                }
+                cases.push(c);
+                rows.push(row);
+            }
+        }
+    }
+    let total = module_fixture::check_generated_with_state(
+        &m,
+        &cases,
+        &rows,
+        &scratch.0,
+        true,
+        &[64],
+        None,
+    );
+    assert_eq!(total, 32 * 6);
+}
+
+#[test]
 fn stored_zero_test_uses_the_producer_even_after_aliasing_writes() {
     use crate::support::module_fixture::{self, Case};
     let scratch = native::Scratch::new();

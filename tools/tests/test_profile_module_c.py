@@ -140,6 +140,18 @@ nv_resume: ;
                          ("0x10", "0x12", ["0x11"]))
         self.assertEqual(row["condition"], "updated_word != 0")
         self.assertEqual(row["stored_result"], "nv_add_mem32(r, m, v_1 + 12, 1)")
+        seed = "nv_pending = !(r[17]);"
+        modern = (source.replace("nv_pending = -1;", "if (nv_pending) { goto nv_step_0; }")
+                  .replace("        goto nv_step_1;", f"        {seed}\n        goto nv_step_1;")
+                  .replace("18): goto", f"18): {seed} goto"))
+        big = profile(modern.encode())["functions"][0]
+        self.assertEqual(big["resume_predicates"], 2)
+        self.assertEqual(big["body_step_gotos"], 1)
+        self.assertEqual(big["resume_reloads"], 4)
+        for bad in (modern.replace(f"{seed}\n", ""), modern.replace(f"{seed} goto", "goto"),
+                    modern.replace("        goto nv_step_0;", f"        {seed}\n        goto nv_step_0;")):
+            with self.assertRaises(ValueError):
+                profile(bad.encode())
         for bad in (source.replace("at 0x12 */", "at 0x11 */"),
                     source.replace("at 0x12 */", "at 0x13 */"),
                     source.replace("updated_word !=", "other !="),

@@ -343,13 +343,17 @@ fn use_guards(local: Option<&Locals>) -> bool {
     local.is_none_or(|p| !p.register_steps.is_empty())
 }
 
+fn needs_reload(local: Option<&Locals>, target: u64) -> bool {
+    local.is_some_and(|p| p.steps.contains_key(&target))
+}
+
 fn guarded_jump(
     notes: &writeback::Notes,
     local: Option<&Locals>,
     target: u64,
     label: usize,
 ) -> String {
-    if local.is_some_and(|p| p.steps.contains_key(&target)) {
+    if needs_reload(local, target) {
         "goto nv_resume;".into()
     } else {
         format!("goto nv_step_{label}{};", notes.suffix(target))
@@ -398,7 +402,7 @@ impl Renderer<'_> {
             }
         }
         if function.structured.is_none() {
-            declarations.push_str("    int nv_pending = -1; (void)nv_pending;\n");
+            declarations.push_str("    int nv_pending = 0; (void)nv_pending;\n");
         }
         let depth_limit = if self.locals.is_some() {
             "NV_EFFECTIVE_HOST_DEPTH"
@@ -445,7 +449,7 @@ impl Renderer<'_> {
         }
         // Structured recovery may duplicate a tail. All occurrences need a
         // source label, even though the resume map intentionally picks one.
-        if let Some(structured) = &function.structured {
+        let rechecks = if let Some(structured) = &function.structured {
             for site in &function.sites {
                 if function.resumes.get(&site.address) != Some(&site.label) {
                     line(code, 1, &format!("if(0) goto nv_step_{};", site.label));
@@ -467,6 +471,7 @@ impl Renderer<'_> {
             if site != function.sites.len() {
                 return Err("module outline step count differs from structured tree".to_owned());
             }
+            BTreeMap::new()
         } else {
             if let Some(reason) = &function.fallback_reason {
                 line(
@@ -475,8 +480,8 @@ impl Renderer<'_> {
                     &format!("/* goto fallback: {} */", comment(reason)),
                 );
             }
-            self.partial(function, &expressions, local, code)?;
-        }
+            self.partial(function, &expressions, local, code)?
+        };
         code.push_str("    goto nv_exit;\n\nnv_resume: ;\n");
         let defaults = local.map(resume_defaults).unwrap_or_default();
         if let Some(local) = local {
@@ -488,6 +493,7 @@ impl Renderer<'_> {
         code.push_str("    switch(s->pc) {\n");
         for (address, label) in &function.resumes {
             let suffix = self.notes.suffix(*address);
+            let recheck = rechecks.get(address);
             if let Some(local) = local.filter(|p| !p.register_steps.contains(address)) {
                 let step = local
                     .steps
@@ -508,11 +514,15 @@ impl Renderer<'_> {
                         ),
                     );
                 }
+                if let Some(check) = recheck {
+                    line(code, 2, check);
+                }
                 line(code, 2, &format!("goto nv_step_{label}{suffix};"));
             } else {
+                let seed = recheck.map(|check| format!(" {check}")).unwrap_or_default();
                 writeln!(
                     code,
-                    "    case UINT64_C({address}): goto nv_step_{label}{suffix};"
+                    "    case UINT64_C({address}):{seed} goto nv_step_{label}{suffix};"
                 )
                 .unwrap();
             }

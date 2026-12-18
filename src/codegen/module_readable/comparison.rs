@@ -8,7 +8,6 @@ use crate::model::ir::{IrInstruction, Place, Width};
 pub(super) struct Pair<'a> {
     pub producer: &'a StepSite,
     pub branch: &'a StepSite,
-    pub inverted: bool,
     comparison: Comparison,
     effects: &'a IrInstruction,
 }
@@ -32,7 +31,6 @@ impl<'a> Pair<'a> {
         Some(Self {
             producer,
             branch,
-            inverted,
             comparison,
             effects,
         })
