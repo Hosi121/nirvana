@@ -942,6 +942,67 @@ fn entry_projection_reaches_all_states_and_observes_actual_targets_and_ram() {
         assert_eq!(c.ret, expected, "{bytes:?}");
         cases.push(c);
     }
+    // Start after block allocation. Compare each whole prefix to the same
+    // bytes fed one at a time, re-entering through the public entry after
+    // each input wait. Check the saved decompression state independently
+    // of stack scratch, plus cursor, carry and the partially assembled CRC.
+    for (bytes, states, crc) in [
+        (
+            b"\x17rE8P\x90\x83A\0\xff" as &[u8],
+            &[42u32, 43, 44, 45, 46, 47, 48, 49, 50, 1] as &[u32],
+            3180,
+        ),
+        (
+            b"1AY&SY\x91\x02\xff\x7e\0\0\0\0\0",
+            &[
+                15u32, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 28,
+            ] as &[u32],
+            3176,
+        ),
+    ] {
+        assert_eq!(states.len(), bytes.len());
+        let mut start = input(14, bytes);
+        start[d + 40..d + 44].copy_from_slice(&1u32.to_le_bytes());
+        start[z + 12..z + 16].fill(255);
+        let mut saved = start.clone();
+        for (i, &next) in states.iter().enumerate() {
+            let mut prefix = start.clone();
+            let n = i as u32 + 1;
+            prefix[z + 8..z + 12].copy_from_slice(&n.to_le_bytes());
+            let whole = entry_case(&m, &r, &registers, prefix);
+            saved[z + 8..z + 12].copy_from_slice(&1u32.to_le_bytes());
+            let byte = entry_case(&m, &r, &registers, saved);
+            assert_eq!((byte.pc, byte.ret), (whole.pc, whole.ret));
+            assert_eq!(byte.ret, Some(if next == 1 { 4 } else { 0 }));
+            assert_eq!(&byte.after[d + 8..d + 12], next.to_le_bytes());
+            assert_eq!(&byte.after[z..z + 8], (data + u64::from(n)).to_le_bytes());
+            assert_eq!(&byte.after[z + 8..z + 12], [0; 4]);
+            assert_eq!(&byte.after[z + 12..z + 16], (n - 1).to_le_bytes());
+            assert_eq!(&byte.after[z + 16..z + 20], 1u32.to_le_bytes());
+            let word = bytes[6..10]
+                .iter()
+                .take((n as usize).saturating_sub(6))
+                .fold(0u32, |x, b| (x << 8) | u32::from(*b));
+            assert_eq!(&byte.after[d + crc..d + crc + 4], word.to_le_bytes());
+            assert!(
+                byte.after[d..z + 20] == whole.after[d..z + 20],
+                "saved state at {next}, {n} bytes"
+            );
+            saved = byte.after.clone();
+            cases.extend([whole, byte]);
+        }
+        for pos in 0..6 {
+            let mut broken = start.clone();
+            broken[z + 128 + pos] ^= 0x80;
+            let error = entry_case(&m, &r, &registers, broken);
+            assert_eq!(error.ret, Some(u64::from((-4i32) as u32)));
+            assert_eq!(
+                &error.after[z..z + 8],
+                (data + pos as u64 + 1).to_le_bytes()
+            );
+            cases.push(error);
+        }
+    }
     // The PC of a RET may be selected by a mutated table. An unknown
     // target is a residual exit and must not claim an executed RET.
     let inside = r.runs().values().next().unwrap()[1];
@@ -964,7 +1025,11 @@ fn entry_projection_reaches_all_states_and_observes_actual_targets_and_ram() {
             r.emit()
         }
         .unwrap();
+        assert!(output.code.contains("switch ("));
+        for e in &t.entries {
+            assert!(output.code.contains(&format!("case {:#x}ULL:", e.target)));
+        }
         checked += compare_root_c(&output, &cases, m.image.memory_base, with_result);
     }
-    assert_eq!(checked, 236);
+    assert_eq!(checked, 484);
 }
