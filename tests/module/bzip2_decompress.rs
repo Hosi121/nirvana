@@ -149,6 +149,22 @@ fn header_wait_and_instruction_suspension() {
         .unwrap()
         .0;
     assert_eq!(body.matches("if (!nv_begin_step(f, ").count(), 2686);
+    // Initial state plus all 40 table states. Three variable-length reads
+    // compare the required width against the count on the right.
+    assert_eq!(body.matches("const int32_t buffered_bits = ").count(), 41);
+    assert_eq!(
+        body.matches("const uint32_t input_remaining = ").count(),
+        41
+    );
+    assert_eq!(body.matches(" <= buffered_bits;").count(), 3);
+    assert_eq!(
+        body.lines()
+            .filter(|line| line.contains("input_stream = r[") && line.contains("nirvana_load("))
+            .count(),
+        37
+    );
+    assert!(body.contains("load 0x19cfc via r[7] (copy 0x19be7), store 0x19d66"));
+    assert!(body.contains("load 0x1b1d0, store 0x1b21a"));
     let start = body.split_once("nv_begin_step(f, 0x1b150)").unwrap().1;
     let (prefix, rest) = start.split_once("nv_begin_step(f, 0x1b19c)").unwrap();
     assert!(prefix.contains("nv_begin_step(f, 0x1b153)"));

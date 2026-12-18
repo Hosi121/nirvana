@@ -168,10 +168,12 @@ nv_resume: ;
                 profile(bad.encode())
 
     def test_refill_definitions_differ_from_resume_copies(self):
-        source = SOURCE.replace("    v_1 = r[3];\n    nv_step_1:", """    input_cursor_2 = r[2] = r[21] = nirvana_load(&m, v_9, 8);
+        source = SOURCE.replace("    v_1 = r[3];\n    nv_step_1:", """    input_stream = r[9] = r[21] = nirvana_load(&m, v_3, 8);
+    input_cursor_2 = r[2] = r[21] = nirvana_load(&m, input_stream, 8);
     nv_step_1:""").replace("phi_tmp = r[0];", "input_cursor_2 = r[2];")
         fn = profile(source.encode())["functions"][0]
-        entry, = fn["refill_definitions"]
+        stream, entry = fn["refill_definitions"]
+        self.assertEqual((stream["register"], stream["name"]), (9, "input_stream"))
         self.assertEqual((entry["pc"], entry["register"], entry["name"]),
                          ("0x10", 2, "input_cursor_2"))
         self.assertEqual(fn["resume_reloads"], 4)
@@ -186,7 +188,17 @@ nv_resume: ;
         self.assertEqual(row["inferred_operand"], dict(
             name="buffered_bits", value="nirvana_signed32(v_3)", field="r[5]+0xc",
             load_pc="0x10", store_pc="0x12"))
-        for bad in (source.replace("store 0x12", "store 0x13"),
+        rhs = source.replace("buffered_bits > 7", "nirvana_signed32(v_5) <= buffered_bits")
+        other, = profile(rhs.encode())["functions"][0]["comparisons"]
+        self.assertEqual(other["inferred_operand"], row["inferred_operand"])
+        alias = rhs.replace("load 0x10", "load 0x10 via r[7] (copy 0x11)")
+        via, = profile(alias.encode())["functions"][0]["comparisons"]
+        self.assertEqual(via["inferred_operand"]["copy_pc"], "0x11")
+        self.assertEqual(via["inferred_operand"]["load_base"], "r[7]")
+        for bad in (alias.replace("copy 0x11", "copy 0x13"),
+                    rhs.replace("<= buffered_bits", "<= more_buffered_bits"),
+                    rhs.replace("<= buffered_bits", "<= buffered_bits + 1"),
+                    source.replace("store 0x12", "store 0x13"),
                     source.replace("load 0x10", "load 0x13"),
                     source.replace("buffered_bits >", "other >")):
             with self.assertRaises(ValueError):

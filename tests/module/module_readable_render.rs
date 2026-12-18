@@ -1515,3 +1515,124 @@ fn register_guards_compare_only_the_selected_lanes_and_resume_at_raw_flags() {
         408 * 6
     );
 }
+
+#[test]
+fn indirect_refill_reads_the_current_stream_and_tracks_a_right_hand_bit_count() {
+    use crate::support::module_fixture::{self, Case};
+    let scratch = native::Scratch::new();
+    let source = r#"
+    mov $16,%r11d
+    mov 12(%rdi),%r8d
+    jmp check
+more:
+    mov (%rdi),%r10
+    mov 8(%r10),%r9d
+    test %r9d,%r9d
+    jz rest
+    mov (%r10),%rax
+    movzbl (%rax),%edx
+    add $1,%rax
+    mov %rax,(%r10)
+    sub $1,%r9d
+    mov %r9d,8(%r10)
+    mov 8(%rdi),%ecx
+    shl $8,%ecx
+    or %edx,%ecx
+    mov %ecx,8(%rdi)
+    add $8,%r8d
+    mov %r8d,12(%rdi)
+check:
+    cmp %r8d,%r11d
+    jg more
+"#;
+    let m = with_irreducible_tail(&scratch, source);
+    let c = nirvana::module_readable::emit_c_with_locals(&m)
+        .unwrap()
+        .code;
+    for text in [
+        "input_stream = r[10] = r[21] = nirvana_load(",
+        "nirvana_load(&m, input_stream + 8, 4)",
+        " <= buffered_bits;",
+        "nv_pending = input_remaining == 0;",
+        "input_cursor = r[0] = r[21] = nirvana_load(",
+    ] {
+        assert!(c.contains(text), "{text}");
+    }
+    let state = module_fixture::state_address(&m);
+    let mut cases = Vec::new();
+    let mut rows = Vec::new();
+    for i in m
+        .program
+        .instructions()
+        .iter()
+        .filter(|i| i.address() >= m.program.entry())
+        .take(21)
+    {
+        for input in [
+            [state + 16, 0, state + 28, 0x1234_0000_0002],
+            [state + 16, 0, u64::MAX, 1],
+            [state + 16, 0, 0, 0],
+            [state, 1, state + 28, 2], // stream aliases its pointer and the buffer
+            [state + 16, 0x8000_0000_0000_0000, state + 28, 1],
+        ] {
+            for budget in [1, 5, 64] {
+                let case = Case {
+                    pc: i.address(),
+                    input,
+                    budget,
+                    patch: None,
+                };
+                let (row, _) = module_fixture::expected(&m, &case);
+                if case.pc == m.program.entry() && budget == 64 && input[3] == 0x1234_0000_0002 {
+                    assert_eq!(row[2], (16u64 << 32) | 0x3412);
+                    assert_eq!(row[3], state + 30);
+                    assert_eq!(row[4], 0x1234_0000_0000);
+                }
+                cases.push(case);
+                rows.push(row);
+            }
+        }
+    }
+    assert_eq!(
+        module_fixture::check_generated(&m, &cases, &rows, &scratch.0, true),
+        315 * 6
+    );
+    for (copy, expected) in [
+        ("mov %rdi,%rsi", true),
+        ("mov %edi,%esi", false),
+        ("mov %rdi,%rsi\n    add $1,%rdi", false),
+        ("mov %rdi,%rsi\n    movd %xmm2,%esi", false),
+    ] {
+        let variant = source
+            .replace(
+                "mov 12(%rdi),%r8d",
+                &format!("{copy}\n    mov 12(%rdi),%r8d"),
+            )
+            .replace("mov %r8d,12(%rdi)", "mov %r8d,12(%rsi)")
+            .replace("mov 8(%rdi),%ecx", "mov 8(%rsi),%ecx")
+            .replace("mov %ecx,8(%rdi)", "mov %ecx,8(%rsi)")
+            .replace("mov (%rdi),%r10", "mov (%rsi),%r10");
+        let m = with_irreducible_tail(&scratch, &variant);
+        let c = nirvana::module_readable::emit_c_with_locals(&m)
+            .unwrap()
+            .code;
+        assert_eq!(c.contains(" via r[7] (copy "), expected, "{copy}");
+        assert_eq!(c.contains("buffered_bits"), expected, "{copy}");
+    }
+    for broken in [
+        source.replace("mov (%rdi),%r10", "mov (%rsi),%r10"),
+        source.replace("mov 8(%r10),%r9d", "mov 8(%rdi),%r9d"),
+        source.replace("mov %r9d,8(%r10)", "mov %r9d,16(%r10)"),
+        source.replace(
+            "mov 8(%rdi),%ecx",
+            "mov 8(%rdi),%r11d\n    mov 8(%rdi),%ecx",
+        ),
+        source.replace("jg more", "jle more"),
+    ] {
+        let m = with_irreducible_tail(&scratch, &broken);
+        let c = nirvana::module_readable::emit_c_with_locals(&m)
+            .unwrap()
+            .code;
+        assert!(!c.contains("input_stream") && !c.contains("buffered_bits"));
+    }
+}

@@ -23,21 +23,30 @@ fn field(address: Addressing) -> Option<Field> {
     })
 }
 
+struct Load {
+    pc: u64,
+    via: Option<(u8, u64)>,
+}
+
 pub(super) struct Role {
     pub name: &'static str,
+    pub register: Reg,
     field: Field,
-    load: u64,
+    load: Load,
     store: u64,
 }
 
 impl Role {
     pub fn evidence(&self) -> String {
+        let via = self.load.via.map_or_else(String::new, |(base, pc)| {
+            format!(" via r[{base}] (copy {pc:#x})")
+        });
         format!(
-            "/* inferred: r[{}]{}{:#x}, load {:#x}, store {:#x} */",
+            "/* inferred: r[{}]{}{:#x}, load {:#x}{via}, store {:#x} */",
             self.field.base,
             if self.field.offset < 0 { "-" } else { "+" },
             self.field.offset.unsigned_abs(),
-            self.load,
+            self.load.pc,
             self.store
         )
     }
@@ -104,17 +113,59 @@ impl Path<'_> {
         operands::operation(self.module, self.instructions[&i.address])
     }
 
-    // An entry load may be separated from the loop by a state store and
-    // an unconditional jump. Search only short incoming paths, never a latch.
-    fn entry_load(&self, header: BlockId, scope: &[Event], reg: u8, source: Field) -> Option<u64> {
+    // A prologue may copy the argument pointer before the initial load.
+    // Check a unique path up to that load, stopping at a join, an opaque
+    // effect or any clobber of either register (including XMM extracts).
+    fn base_copy(&self, mut id: BlockId, before: u64, src: u8, dst: u8) -> Option<u64> {
+        let cfg = self.function.shape.cfg();
+        let mut work = 24usize;
+        let mut block = self.block(id);
+        block = &block[..block.iter().position(|i| i.address == before)?];
+        loop {
+            for i in block.iter().rev() {
+                work = work.checked_sub(1)?;
+                if let Some(Op::Mov {
+                    destination: Operand::Register(to),
+                    source: Operand::Register(from),
+                }) = self.operation(i)
+                    && (to.index, to.width, from.index, from.width) == (dst, U64, src, U64)
+                {
+                    return Some(i.address);
+                }
+                if !self.preserves(i, src, dst) {
+                    return None;
+                }
+            }
+            let [prev] = cfg.block(id).predecessors.as_slice() else {
+                return None;
+            };
+            if id == cfg.entry() {
+                return None;
+            }
+            id = *prev;
+            block = self.block(id);
+        }
+    }
+
+    fn preserves(&self, i: &IrInstruction, first: u8, second: u8) -> bool {
+        matches!(
+            self.instructions[&i.address],
+            Instruction::Core(_) | Instruction::Vector(_)
+        ) && !writes(i, first)
+            && !writes(i, second)
+    }
+
+    // Search short incoming paths, never a latch. This establishes
+    // evidence of one load and store pair, not a value invariant.
+    fn entry_load(&self, header: BlockId, scope: &[Event], reg: u8, source: Field) -> Option<Load> {
         let cfg = self.function.shape.cfg();
         let mut work = 32usize;
         for &pre in &cfg.block(header).predecessors {
             if scope.contains(&Event::Block(pre)) {
                 continue;
             }
-            let mut todo = vec![(pre, 0)];
-            while let Some((id, depth)) = todo.pop() {
+            let mut todo = std::collections::VecDeque::from([(pre, 0)]);
+            while let Some((id, depth)) = todo.pop_front() {
                 work = work.checked_sub(1)?;
                 let mut transparent = true;
                 for i in self.block(id).iter().rev() {
@@ -129,26 +180,35 @@ impl Path<'_> {
                     }) = self.operation(i)
                         && dst.index == reg
                         && dst.width == U32
-                        && field(address) == Some(source)
+                        && let Some(at) = field(address)
+                        && at.offset == source.offset
                     {
-                        return Some(i.address);
+                        if at.base == source.base {
+                            return Some(Load {
+                                pc: i.address,
+                                via: None,
+                            });
+                        }
+                        if let Some(pc) = self.base_copy(id, i.address, at.base, source.base) {
+                            return Some(Load {
+                                pc: i.address,
+                                via: Some((at.base, pc)),
+                            });
+                        }
                     }
-                    if !matches!(self.instructions[&i.address], Instruction::Core(_))
-                        || writes(i, reg)
-                        || writes(i, source.base)
-                    {
+                    if !self.preserves(i, reg, source.base) {
                         transparent = false;
                         break;
                     }
                 }
-                if transparent && depth == 0 {
+                if transparent && depth < 3 {
                     todo.extend(
                         cfg.block(id)
                             .predecessors
                             .iter()
                             .take(8)
                             .filter(|&&p| !scope.contains(&Event::Block(p)))
-                            .map(|&p| (p, 1)),
+                            .map(|&p| (p, depth + 1)),
                     );
                 }
             }
@@ -166,18 +226,22 @@ impl Path<'_> {
             return None;
         };
         let guard = cfg.block_at(target)?;
+        // A varying requirement may occupy the left operand of CMP.
+        // The accumulator is the one increased by eight in the loop.
+        use x86::ComparisonRhs::*;
+        let (accumulator, limit) = match (count.operator, count.rhs) {
+            ("<" | "<=", Immediate(0..=32) | SelfTest) => (count.register, None),
+            ("<" | "<=", Register(reg)) => (count.register, Some(reg)),
+            (">" | ">=", Register(reg)) => (reg, Some(count.register)),
+            _ => return None,
+        };
         if count.width != U32
-            || !matches!(count.operator, "<=" | "<")
-            || !matches!(
-                count.rhs,
-                x86::ComparisonRhs::Immediate(0..=32) | x86::ComparisonRhs::SelfTest
-            )
             || !scope.contains(&Event::Block(guard))
             || scope.contains(&Event::Block(cfg.block_at(cfg.block(header).end)?))
         {
             return None;
         }
-        let [load, test, jump] = self.block(guard) else {
+        let [setup @ .., load, test, jump] = self.block(guard) else {
             return None;
         };
         let Op::Mov {
@@ -192,6 +256,30 @@ impl Path<'_> {
             return None;
         };
         let available = field(address)?;
+        let bits = accumulator.0 as u8;
+        // The guard can fetch a new stream pointer on every iteration.
+        // Bind exactly that load, never reuse a previous pointer value.
+        let stream = match setup {
+            [] => None,
+            [i] => {
+                let Op::Mov {
+                    destination: Operand::Register(p),
+                    source:
+                        Operand::Memory {
+                            address,
+                            width: U64,
+                        },
+                } = self.operation(i)?
+                else {
+                    return None;
+                };
+                if p.width != U64 || p.index != available.base || p.index == bits {
+                    return None;
+                }
+                Some((i.address, field(address)?))
+            }
+            _ => return None,
+        };
         let check = x86::comparison(test, jump, false)?;
         let Control::Branch { target: empty, .. } = jump.control else {
             return None;
@@ -205,7 +293,7 @@ impl Path<'_> {
             || check.width != U32
             || dst.index as usize != check.register.0
             || dst.width != U32
-            || check.register == count.register
+            || check.register == accumulator
             || scope.contains(&Event::Block(cfg.block_at(empty)?))
             || !scope.contains(&Event::Block(update))
             || !cfg
@@ -216,7 +304,6 @@ impl Path<'_> {
         {
             return None;
         }
-        let bits = count.register.0 as u8;
         let mut scan = Scan::default();
         scan.values[bits as usize] = Some(Value::Count);
         scan.values[dst.index as usize] = Some(Value::Word(available));
@@ -230,6 +317,15 @@ impl Path<'_> {
         let (counter, store) = scan.counter?;
         let (buffer, cursor) = scan.packed?;
         if scan.values[bits as usize] != Some(Value::More)
+            || stream.is_some_and(|(_, field)| {
+                field.base != counter.base || field.base == available.base
+            })
+            || limit.is_some_and(|r| {
+                self.block(guard)
+                    .iter()
+                    .chain(body)
+                    .any(|i| writes(i, r.0 as u8))
+            })
             || cursor.base != available.base
             || counter.base != buffer.base
             || scan.next != Some(cursor)
@@ -244,6 +340,9 @@ impl Path<'_> {
         // Publish names only for definitions tied to the verified fields.
         // Other loads in the same block may have an unrelated purpose.
         let mut definitions = BTreeMap::new();
+        if let Some((pc, _)) = stream {
+            definitions.insert((pc, available.base as usize), "input_stream");
+        }
         for (pc, register, value) in scan.definitions {
             let name = match value {
                 Value::Pointer(f) if f == cursor => "input_cursor",
@@ -252,7 +351,7 @@ impl Path<'_> {
                 Value::Shifted(f) if f == buffer => "shifted_buffer",
                 Value::Byte(f) if f == cursor => "input_byte",
                 Value::Packed(b, p) if (b, p) == (buffer, cursor) => "refilled_buffer",
-                Value::More if register == count.register => "new_bit_count",
+                Value::More if register == accumulator => "new_bit_count",
                 Value::Less(f) if f == available => "remaining_bytes",
                 _ => continue,
             };
@@ -263,6 +362,7 @@ impl Path<'_> {
                 cmp.address,
                 Role {
                     name: "buffered_bits",
+                    register: accumulator,
                     field: counter,
                     load: origin,
                     store,
@@ -272,8 +372,12 @@ impl Path<'_> {
                 test.address,
                 Role {
                     name: "input_remaining",
+                    register: check.register,
                     field: available,
-                    load: load.address,
+                    load: Load {
+                        pc: load.address,
+                        via: None,
+                    },
                     store: scan.less?.1,
                 },
             ),

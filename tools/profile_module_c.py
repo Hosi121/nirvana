@@ -33,14 +33,15 @@ LEGACY_STEP = re.compile(r"nv_step_" + LABEL + r": ; /\* (0x[0-9a-f]+) \*/")
 RECHECK = re.compile(r"nv_pending = !{1,2}\([^;]+\);")
 CASE = re.compile(r"case UINT64_C\((\d+)\):(?: (" + RECHECK.pattern + r"))?(?: goto nv_step_" + LABEL + r";)?")
 JUMP = re.compile(r"goto nv_step_" + LABEL + r";")
-REFILL = (r"(?:input_cursor|bit_buffer|input_byte|shifted_buffer|refilled_buffer|"
+REFILL = (r"(?:input_stream|input_cursor|bit_buffer|input_byte|shifted_buffer|refilled_buffer|"
           r"next_cursor|remaining_bytes|new_bit_count)(?:_\d+)?")
 RELOAD = re.compile(r"(?:v_\d+|phi_tmp|phi_condition|" + REFILL + r") = r\[\d+\];")
 DEFINITION = re.compile(r"(" + REFILL + r") = r\[(\d+)\] = .+;")
 ROLE = re.compile(
     r"const (?:u?int32_t) (?P<name>\w+) = (?P<value>[^;]+); /\* inferred: "
-    r"(?P<field>r\[\d+\][+-]0x[0-9a-f]+), load (?P<load_pc>0x[0-9a-f]+), "
-    r"store (?P<store_pc>0x[0-9a-f]+) \*/")
+    r"(?P<field>r\[\d+\][+-]0x[0-9a-f]+), load (?P<load_pc>0x[0-9a-f]+)"
+    r"(?: via (?P<load_base>r\[\d+\]) \(copy (?P<copy_pc>0x[0-9a-f]+)\))?"
+    r", store (?P<store_pc>0x[0-9a-f]+) \*/")
 STORED = re.compile(
     r"const uint(8|16|32|64)_t updated_word = (nv_\w+_mem\1\(.*\)); /\* zero test at (0x[0-9a-f]+) \*/")
 WRITEBACK = re.compile(
@@ -173,9 +174,10 @@ def profile_function(lines, start_line):
             pending = dict(pc=current_pc, line=start_line + i,
                            condition=line[len("nv_pending = "):-1])
             if match := ROLE.fullmatch(lines[i - 1]):
-                if not pending["condition"].startswith(match["name"] + " "):
+                operands = re.fullmatch(r"(\S+) (?:==|!=|[<>]=?) (\S+)", pending["condition"])
+                if not operands or match["name"] not in operands.groups():
                     raise ValueError("inferred name and comparison disagree")
-                pending["inferred_operand"] = match.groupdict()
+                pending["inferred_operand"] = {k: v for k, v in match.groupdict().items() if v is not None}
             elif match := STORED.fullmatch(lines[i - 1]):
                 if pending["condition"] not in ("updated_word == 0", "updated_word != 0"):
                     raise ValueError("invalid stored comparison")
@@ -207,6 +209,8 @@ def profile_function(lines, start_line):
         role = comparison.get("inferred_operand")
         if role and any(int(role[key], 16) not in sites for key in ("load_pc", "store_pc")):
             raise ValueError("missing field access site")
+        if role and "copy_pc" in role and int(role["copy_pc"], 16) not in sites:
+            raise ValueError("missing field base copy")
     reloads = Counter()
     i = resume + 1
     while RELOAD.fullmatch(lines[i]):

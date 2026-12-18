@@ -89,8 +89,8 @@ impl<'a> Pair<'a> {
                 format!("(uint{bits}_t){input}")
             }
         };
-        let lhs = compare(&operand);
-        let (rhs, args) = match c.rhs {
+        let mut lhs = compare(&operand);
+        let (mut rhs, args) = match c.rhs {
             ComparisonRhs::SelfTest => ("0".to_owned(), operand),
             ComparisonRhs::Register(r) => {
                 let other = bindings.input(r);
@@ -110,17 +110,25 @@ impl<'a> Pair<'a> {
         };
         step_header(renderer.notes, code, indent, address, self.producer.label);
         let outer = indent;
-        let (lhs, indent) = if let Some(role) = role {
+        let indent = if let Some(role) = role {
+            let input = if role.register == c.register {
+                &mut lhs
+            } else if c.rhs == ComparisonRhs::Register(role.register) {
+                &mut rhs
+            } else {
+                return Err("refill role does not identify a comparison input".into());
+            };
             let ty = if c.signed { "int32_t" } else { "uint32_t" };
             line(code, indent, "{");
             line(
                 code,
                 indent + 1,
-                &format!("const {ty} {} = {lhs}; {}", role.name, role.evidence()),
+                &format!("const {ty} {} = {input}; {}", role.name, role.evidence()),
             );
-            (role.name.to_string(), indent + 1)
+            *input = role.name.to_string();
+            indent + 1
         } else {
-            (lhs, indent)
+            indent
         };
         line(
             code,

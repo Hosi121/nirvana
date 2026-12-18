@@ -30,9 +30,6 @@ pub(super) fn lower(
             && matches!(roles.get(site), Some(PointRole::Assignment { .. }))
         {
             named.push((id, slot, name));
-            if named.len() > 256 {
-                return None;
-            }
         } else {
             remaining[slot] = 0;
         }
@@ -57,7 +54,12 @@ pub(super) fn lower(
         for &(id, old, name) in &named {
             let key = (name, separate.then_some(old));
             let slot = *slots.entry(key).or_insert(first + labels.len());
+            // Bound the number of new slots. A repeated role across
+            // disjoint loops can cover many definitions with one slot.
             labels.insert(slot, name);
+            if labels.len() > 256 {
+                return None;
+            }
             by_value[id] = slot;
         }
         let candidate = Plan {
