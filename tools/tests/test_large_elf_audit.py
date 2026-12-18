@@ -13,6 +13,55 @@ import audit_module_entries
 
 
 class LargeElfAuditTests(unittest.TestCase):
+    def test_entry_result_and_resumable_c_have_independent_compile_records(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            exe = root / "program"
+            exe.write_bytes(b"executable")
+            project = dict(id=".", binary=exe.name, sha256=sha256(exe.read_bytes()),
+                           entries=["one", "two"])
+            manifest = root / "entries.json"
+            manifest.write_text(json.dumps(dict(projects=[project])))
+            output = root / "out"
+            logs = set()
+
+            def run(argv, stem, limit):
+                self.assertEqual(limit, 30)
+                self.assertNotIn(stem, logs)
+                logs.add(stem)
+                if argv[0] == "gcc":
+                    self.assertTrue(str(argv[-3]).endswith("-c.stdout"))
+                    self.assertIn(argv[-5], ("-O0", "-O2"))
+                    if "one-module-result-c" in str(argv[-3]) and "-O2" in argv:
+                        return dict(status="timeout")
+                elif argv[-3] == "two" and argv[-1] == "module-locals-c":
+                    return dict(status="failed")
+                return dict(status="passed")
+
+            argv = ["audit_module_entries.py", "--inputs", str(root), "--output", str(output),
+                    "--nirvana", str(exe), "--manifest", str(manifest), "--check-result"]
+            with mock.patch.object(sys, "argv", argv), \
+                    mock.patch.object(audit_module_entries.subprocess, "check_output", return_value="version"), \
+                    mock.patch.object(audit_module_entries, "command", side_effect=run), \
+                    mock.patch("builtins.print"):
+                audit_module_entries.main()
+            report = json.loads((output / "report.json").read_text())
+            self.assertEqual(report["schema"], "nirvana-large-module-probe-v2")
+            one, two = report["cases"]
+            self.assertEqual([s["status"] for s in one["compiles"]], ["passed", "passed"])
+            self.assertEqual([s["status"] for s in one["result_compiles"]], ["passed", "timeout"])
+            self.assertNotIn("compiles", two)
+            self.assertEqual([s["status"] for s in two["result_compiles"]], ["passed", "passed"])
+            self.assertEqual(len(logs), 12)
+
+    def test_wrong_size_or_missing_entry_cannot_change_a_size_stratum(self):
+        symbols = "1: 1234 2048 FUNC GLOBAL DEFAULT 1 large"
+        with mock.patch.object(audit_module_entries.subprocess, "check_output", return_value=symbols):
+            audit_module_entries.verify_sizes(dict(entries=["large"], symbol_bytes=[2048]), "elf")
+            for names, sizes in [(["large"], [2047]), (["missing"], [2048]), (["large"], [])]:
+                with self.assertRaisesRegex(ValueError, "entry size mismatch"):
+                    audit_module_entries.verify_sizes(dict(entries=names, symbol_bytes=sizes), "elf")
+
     def test_module_probe_invalidates_rows_if_cargo_replaces_the_generator(self):
         for changed in [False, True]:
             with self.subTest(changed=changed), tempfile.TemporaryDirectory() as directory:
