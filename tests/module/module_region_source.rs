@@ -1086,3 +1086,101 @@ int main(void) {
     std::fs::write(&src, c.code + harness).unwrap();
     compile_region(&src, &scratch.0.join("check-slices"), None, &[]);
 }
+
+// The same high part feeds a low-word store and a full-width store. The
+// mask may be dropped at the former but remains observable at the latter.
+#[test]
+fn word_packs_and_differences_wrap_only_at_the_observed_destination() {
+    let scratch = native::Scratch::new();
+    let asm = scratch.0.join("words.S");
+    let binary = scratch.0.join("words");
+    std::fs::write(
+        &asm,
+        r#"
+.text
+.globl fixture
+.type fixture,@function
+fixture:
+    movl (%rdi), %eax
+    movzbl 4(%rdi), %edx
+    movl %eax, 8(%rdi)
+    movl %edx, 12(%rdi)
+    movl %eax, %ecx
+    shll $8, %ecx
+    orl %edx, %ecx
+    movl %ecx, 16(%rdi)
+    movl %eax, %ecx
+    subl $11, %ecx
+    movl %ecx, 20(%rdi)
+    movl %eax, %ecx
+    addl $-5, %ecx
+    movl %ecx, 24(%rdi)
+    movl %eax, %ecx
+    subl %edx, %ecx
+    movl %ecx, 28(%rdi)
+    movq %rax, %rcx
+    shlq $8, %rcx
+    orq %rdx, %rcx
+    movq %rcx, 32(%rdi)
+    movl %eax, %ecx
+    shll $8, %ecx
+    orq %rdx, %rcx
+    movq %rcx, 40(%rdi)
+    ret
+.size fixture,.-fixture
+.section .note.GNU-stack,"",@progbits
+"#,
+    )
+    .unwrap();
+    fixture::build("cc", &asm, &binary, "-O2", false);
+    let module = module_ir::lift_elf(
+        &std::fs::read(&binary).unwrap(),
+        "fixture",
+        LinkedOptions {
+            load_bias: 0,
+            stack_size: 4096,
+        },
+    )
+    .unwrap();
+    let c = nirvana::codegen::module_region::recover(&module)
+        .unwrap()
+        .emit()
+        .unwrap();
+    let body = c.code.split_once("uint64_t nirvana_readable(").unwrap().1;
+    assert_eq!(c.parameters, [nirvana::ir::Reg(7)]);
+    let field = |offset| {
+        body.lines()
+            .find(|l| l.contains(&format!("arg0 + {offset},")))
+            .unwrap_or_else(|| panic!("{body}"))
+    };
+    assert!(
+        field(16).contains("<< 8) | ") && !field(16).contains("0xffffffff"),
+        "{body}"
+    );
+    assert!(
+        field(20).contains(" - 11") && !field(20).contains("(uint64_t)"),
+        "{body}"
+    );
+    assert!(field(24).contains(" - 5"), "{body}");
+    let harness = r#"
+#include <assert.h>
+#include <string.h>
+int main(void) {
+    const uint32_t words[] = {0,1,5,11,UINT32_MAX,UINT32_C(0x80000000),UINT32_C(0xa57b9832)};
+    for (unsigned i=0; i<sizeof(words)/sizeof(*words); ++i)
+        for (uint32_t byte=0; byte<256; ++byte) {
+            uint32_t word=words[i], m[12]={word,UINT32_C(0xa50000)|byte};
+            (void)nirvana_readable(32,(uint8_t*)m,32,sizeof m);
+            uint64_t full=((uint64_t)word << 8) | byte, got[2];
+            memcpy(got,m+8,sizeof got);
+            assert(m[2]==word && m[3]==byte && m[4]==(uint32_t)full);
+            assert(m[5]==word-11 && m[6]==word-5 && m[7]==word-byte);
+            assert(got[0]==full && got[1]==(uint32_t)full);
+        }
+    return 0;
+}
+"#;
+    let src = scratch.0.join("words.c");
+    std::fs::write(&src, c.code + harness).unwrap();
+    compile_region(&src, &scratch.0.join("check-words"), None, &[]);
+}

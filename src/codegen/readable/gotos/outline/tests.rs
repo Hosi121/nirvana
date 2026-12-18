@@ -55,7 +55,7 @@ const BODY: &str = "        input_remaining = read32(input_stream + 16);
         if (input_remaining == 0) goto bb3;
         input_cursor = read64(input_stream + 32);
         bit_buffer = read32(state_base + 20);
-        buffered_bits += (uint64_t)8;
+        buffered_bits += 8u;
         input_byte = read8(input_cursor);
         write32(state_base + 16, buffered_bits);
         write32(state_base + 20, ((uint64_t)bit_buffer << 8) | input_byte);

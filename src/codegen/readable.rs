@@ -52,6 +52,7 @@ mod structure_recovery;
 mod syntax;
 mod views;
 mod webs;
+mod word_value;
 use super::module_region::InitialTable;
 use declarations::DeclarationPlan;
 use locals::LocalPlan;

@@ -820,7 +820,11 @@ impl Printer<'_> {
                                 line(code, indent, &statement);
                                 continue;
                             }
-                            self.value_statement(code, indent, value, point, &prefix, ";")?;
+                            if let Some(word) = word_value::render(self, value, width) {
+                                line(code, indent, &format!("{prefix}{word};"));
+                            } else {
+                                self.value_statement(code, indent, value, point, &prefix, ";")?;
+                            }
                         }
                     } else if assignment.value.uses_memory() {
                         self.value_statement(
@@ -869,15 +873,13 @@ impl Printer<'_> {
                             ),
                         );
                     }
-                    let value = self
-                        .ordered_expression(
-                            code,
-                            inner,
-                            stored_value(&assignment.value, *width),
-                            point,
-                            &mut next,
-                        )?
-                        .text;
+                    let raw = stored_value(&assignment.value, *width);
+                    let value = if let Some(word) = word_value::render(self, raw, *width) {
+                        word
+                    } else {
+                        self.ordered_expression(code, inner, raw, point, &mut next)?
+                            .text
+                    };
                     let statement = if self.compact_memory {
                         format!(
                             "write{}({}, {value});",
@@ -1000,6 +1002,20 @@ impl Printer<'_> {
             BinaryOp::Xor => "^",
             _ => return None,
         };
+        if self.region
+            && matches!(op, BinaryOp::Sub | BinaryOp::Add)
+            && self.local_type(destination) == "uint32_t"
+            && let Expr::Const(n @ 2..=4096) = right
+        {
+            // An unsigned operand keeps even a promoted word addition
+            // unsigned. Subtraction by a small positive integer also fits
+            // any signed type wide enough to hold an entire unsigned word.
+            let suffix = if op == BinaryOp::Add { "u" } else { "" };
+            return Some(format!(
+                "{} {symbol}= {n}{suffix};",
+                self.register(destination)
+            ));
+        }
         let right = self.expression_at(&right, point);
         // Narrow C integers promote to signed int. Force 64-bit arithmetic
         // before the operation, then let the unsigned destination truncate.

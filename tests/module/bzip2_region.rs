@@ -1139,7 +1139,10 @@ fn entry_projection_reaches_all_states_and_observes_actual_targets_and_ram() {
             "read32(frame_base + 64)",
             "write32(frame_base + 16,",
             "uint32_t state = read32(bit_state + 8);",
-            "uint32_t state_index = (uint64_t)state - 11;",
+            "uint32_t state_index = state - 11;",
+            "buffered_bits -= 8;",
+            "buffered_bits += 8u;",
+            "write32(state_base + 32, ((uint64_t)bit_buffer << 8) | input_byte);",
             "switch ((uint64_t)target_pc)",
             "goto state_11;",
             "state_11:;",
@@ -1180,7 +1183,14 @@ fn entry_projection_reaches_all_states_and_observes_actual_targets_and_ram() {
                 .count(),
             3
         );
-        assert_eq!(output.code.matches("buffered_bits - bit_width").count(), 3);
+        for expression in [
+            "bit_offset = buffered_bits - bit_width;",
+            "bit_offset = buffered_bits - 1;",
+            "code_bits = (bit_buffer >> (bit_offset & 31)) &",
+            "code_bits = ((uint64_t)code_bits << 1) |",
+        ] {
+            assert_eq!(output.code.matches(expression).count(), 3, "{expression}");
+        }
         assert_eq!(
             output
                 .code

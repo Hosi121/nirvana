@@ -226,7 +226,7 @@ fn site(code: &str, mut range: Range<usize>, exits: &BTreeSet<String>) -> Option
             carry = true;
         } else if text == "}" && carry {
             carry = false;
-        } else if text == "buffered_bits += (uint64_t)8;" && !carry && !increment {
+        } else if text == "buffered_bits += 8u;" && !carry && !increment {
             increment = true;
         } else {
             let s = text.trim_start();
