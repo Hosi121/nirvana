@@ -78,9 +78,8 @@ pub fn emit_c_with_locals(module: &Module) -> Result<COutput, String> {
 }
 
 fn local_plan(module: &Module, names: &module_values::LocalNames) -> module_local_plan::Plan {
-    module_values::analyze_for_locals(&module.program, names)
-        .and_then(|values| module_local_plan::recover_for_render(&module.program, &values))
-        .unwrap_or_else(|reason| module_local_plan::Plan {
+    module_local_plan::recover_for_render(&module.program, names).unwrap_or_else(|reason| {
+        module_local_plan::Plan {
             functions: module
                 .program
                 .functions()
@@ -90,7 +89,8 @@ fn local_plan(module: &Module, names: &module_values::LocalNames) -> module_loca
                     result: Err(reason.clone()),
                 })
                 .collect(),
-        })
+        }
+    })
 }
 
 fn render(module: &Module, with_locals: bool) -> Result<COutput, String> {

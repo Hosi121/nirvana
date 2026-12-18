@@ -8,7 +8,7 @@ use nirvana::module_ir::{self, Instruction};
 use nirvana::module_local_plan::{self, Locals, Plan};
 use nirvana::module_values::{self, PointRole};
 
-fn fixture(body: &str) -> (module_ir::Module, module_values::Analysis, Plan) {
+fn lift(body: &str) -> module_ir::Module {
     let scratch = native::Scratch::new();
     let source = scratch.0.join("plan.S");
     let binary = scratch.0.join("plan");
@@ -29,7 +29,7 @@ fn fixture(body: &str) -> (module_ir::Module, module_values::Analysis, Plan) {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let module = module_ir::lift_elf(
+    module_ir::lift_elf(
         &std::fs::read(binary).unwrap(),
         "main",
         nirvana::linked_elf::LinkedOptions {
@@ -37,7 +37,11 @@ fn fixture(body: &str) -> (module_ir::Module, module_values::Analysis, Plan) {
             ..Default::default()
         },
     )
-    .unwrap();
+    .unwrap()
+}
+
+fn fixture(body: &str) -> (module_ir::Module, module_values::Analysis, Plan) {
+    let module = lift(body);
     let values = module_values::analyze(&module.program).unwrap();
     let original_source = module.program.instructions().to_vec();
     let original_values = format!("{values:?}");
@@ -739,4 +743,56 @@ main:
     assert_eq!(output.report.local_fallback_functions, 0);
     assert!(output.report.call_reloads > 0);
     assert!(output.report.local_variables > 0);
+}
+
+#[test]
+fn renderer_releases_finished_graphs_while_full_inspection_keeps_its_limit() {
+    // Each indirect call makes all input registers observable. Each leaf
+    // fits the liveness limit in isolation, but retaining the six graphs
+    // together would exceed the inspection limit of two million members.
+    let m = lift(
+        r#"
+.globl main
+.type main,@function
+main:
+    call first
+    call second
+    call third
+    call fourth
+    call fifth
+    call sixth
+    ret
+.size main,.-main
+
+.macro leaf name
+.type \name,@function
+\name:
+    .rept 2450
+    mov %rdi,%rax
+    .endr
+    call *%rsi
+    mov %rax,%rdx
+    ret
+.size \name,.-\name
+.endm
+leaf first
+leaf second
+leaf third
+leaf fourth
+leaf fifth
+leaf sixth
+"#,
+    );
+    let Err(error) = module_values::analyze(&m.program) else {
+        panic!("the full analysis must exceed its aggregate retention limit");
+    };
+    assert_eq!(error, "module value storage limit");
+    let output = nirvana::module_readable::emit_c_with_locals(&m).unwrap();
+    assert_eq!(output.report.local_fallback_functions, 0);
+    assert_eq!(output.report.local_functions, 7);
+    assert_eq!(
+        output.code.matches("if (!nv_begin_step(f, ").count(),
+        m.program.instructions().len()
+    );
+    assert!(output.report.call_reloads >= 6);
 }

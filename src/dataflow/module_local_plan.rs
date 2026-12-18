@@ -64,6 +64,14 @@ struct Budget {
 }
 
 impl Budget {
+    fn new() -> Self {
+        Self {
+            work: MAX_WORK,
+            members: 0,
+            nodes: 0,
+        }
+    }
+
     fn spend(&mut self, n: usize) -> Result<(), String> {
         self.work = self.work.checked_sub(n).ok_or("module local work limit")?;
         Ok(())
@@ -133,34 +141,13 @@ pub fn recover(
     program: &module_ir::Program,
     values: &module_values::Analysis,
 ) -> Result<Plan, String> {
-    recover_mode(program, values, Mode::Complete)
-}
-
-/// Only this consumer routes incoming edges from register-only blocks
-/// through the checked resume bindings. Keep the public plan all-or-none.
-pub(crate) fn recover_for_render(
-    program: &module_ir::Program,
-    values: &module_values::Analysis,
-) -> Result<Plan, String> {
-    recover_mode(program, values, Mode::Render)
-}
-
-fn recover_mode(
-    program: &module_ir::Program,
-    values: &module_values::Analysis,
-    mode: Mode,
-) -> Result<Plan, String> {
     if program.functions().len() > MAX_FUNCTIONS
         || program.register_count() != RAW
         || values.functions.len() != program.functions().len()
     {
         return Err("module local source/function limit or mismatch".into());
     }
-    let mut budget = Budget {
-        work: MAX_WORK,
-        members: 0,
-        nodes: 0,
-    };
+    let mut budget = Budget::new();
     let mut functions = Vec::with_capacity(program.functions().len());
     for (function, analysis) in program.functions().iter().zip(&values.functions) {
         let result = if function != &analysis.function {
@@ -170,13 +157,36 @@ fn recover_mode(
                 .result
                 .as_ref()
                 .map_err(Clone::clone)
-                .and_then(|v| function_plan(program, function, v, &mut budget, mode))
+                .and_then(|v| function_plan(program, function, v, &mut budget, Mode::Complete))
         };
         functions.push(FunctionLocals {
             address: function.address,
             result,
         });
     }
+    Ok(Plan { functions })
+}
+
+/// Only the renderer repairs incoming edges from register-only blocks
+/// with checked resume bindings. Keep the final plans and their budgets
+/// together, independent of the lifetime of each temporary SSA graph.
+pub(crate) fn recover_for_render(
+    program: &module_ir::Program,
+    names: &module_values::LocalNames,
+) -> Result<Plan, String> {
+    if program.functions().len() > MAX_FUNCTIONS || program.register_count() != RAW {
+        return Err("module local source/function limit or mismatch".into());
+    }
+    let mut budget = Budget::new();
+    let mut functions = Vec::with_capacity(program.functions().len());
+    module_values::visit_for_locals(program, names, |function, analysis| {
+        let result =
+            analysis.and_then(|v| function_plan(program, function, v, &mut budget, Mode::Render));
+        functions.push(FunctionLocals {
+            address: function.address,
+            result,
+        });
+    })?;
     Ok(Plan { functions })
 }
 

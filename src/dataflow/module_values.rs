@@ -161,35 +161,59 @@ impl Analysis {
     }
 }
 
-/// Analyze each lifted function without modifying the original module or code
-/// generators. Individual failures are explicit; aggregate limits fail atomically.
-pub fn analyze(program: &module_ir::Program) -> Result<Analysis, String> {
-    analyze_mode(program, None)
-}
-
-/// C local storage recovery consumes register identities, independently of the
-/// optional memory inspection pass and its separate resource budget.
-pub(crate) fn analyze_for_locals(
-    program: &module_ir::Program,
-    names: &LocalNames,
-) -> Result<Analysis, String> {
-    analyze_mode(program, Some(names))
-}
-
-fn analyze_mode(
-    program: &module_ir::Program,
-    names: Option<&LocalNames>,
-) -> Result<Analysis, String> {
+fn check_source(program: &module_ir::Program) -> Result<(), String> {
     if program.functions().len() > MAX_FUNCTIONS || program.register_count() >= ssa::MAX_REGISTERS {
         return Err("module value analysis source limit".into());
     }
+    Ok(())
+}
+
+fn identities(used: usize, values: &FunctionValues) -> Result<usize, String> {
+    used.checked_add(values.graph.values.len())
+        .filter(|n| *n <= MAX_MODULE_VALUES)
+        .ok_or_else(|| "module value identity limit".into())
+}
+
+fn retained(used: usize, values: &FunctionValues) -> Result<usize, String> {
+    used.checked_add(members(values))
+        .filter(|n| *n <= MAX_MODULE_MEMBERS)
+        .ok_or_else(|| "module value storage limit".into())
+}
+
+/// The renderer only needs the final storage plan. Borrow the SSA and
+/// liveness for one function at a time and release both before starting
+/// the next one. The identity limit still spans the whole module.
+pub(super) fn visit_for_locals(
+    program: &module_ir::Program,
+    names: &LocalNames,
+    mut visit: impl FnMut(&module_ir::Function, Result<&FunctionValues, String>),
+) -> Result<(), String> {
+    check_source(program)?;
+    let summaries = call_footprint::analyze(program)?;
+    let mut total_values = 0;
+    for function in program.functions() {
+        match analyze_function(program, function, &summaries, Some(names)) {
+            Ok(values) => {
+                total_values = identities(total_values, &values)?;
+                visit(function, retained(0, &values).map(|_| &values));
+            }
+            Err(reason) => visit(function, Err(reason)),
+        }
+    }
+    Ok(())
+}
+
+/// Analyze each lifted function without modifying the original module or code
+/// generators. Individual failures are explicit; aggregate limits fail atomically.
+pub fn analyze(program: &module_ir::Program) -> Result<Analysis, String> {
+    check_source(program)?;
     let mut functions = Vec::new();
     let mut total_values = 0usize;
     let mut total_members = 0usize;
     let mut memory_members = 0usize;
     let (call_summaries, call_verification) = call_footprint::analyze_with_evidence(program)?;
     for function in program.functions() {
-        let mut result = analyze_function(program, function, &call_summaries, names);
+        let mut result = analyze_function(program, function, &call_summaries, None);
         if let Ok(values) = &mut result
             && let Some(Ok(analysis)) = &values.memory
         {
@@ -202,14 +226,8 @@ fn analyze_mode(
             }
         }
         if let Ok(values) = &result {
-            total_values = total_values
-                .checked_add(values.graph.values.len())
-                .filter(|n| *n <= MAX_MODULE_VALUES)
-                .ok_or("module value identity limit")?;
-            total_members = total_members
-                .checked_add(members(values))
-                .filter(|n| *n <= MAX_MODULE_MEMBERS)
-                .ok_or("module value storage limit")?;
+            total_values = identities(total_values, values)?;
+            total_members = retained(total_members, values)?;
         }
         functions.push(FunctionAnalysis {
             function: function.clone(),
