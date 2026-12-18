@@ -92,3 +92,87 @@ fn skip_only_the_exact_single_entry_body_and_keep_both_polarities() {
     layout.labels = &labels;
     assert!(check(&layout, &p));
 }
+
+#[test]
+fn move_a_private_return_but_preserve_shared_or_implicitly_entered_code() {
+    let p = Program::new(
+        0,
+        2,
+        [
+            Control::Jump(2),
+            Control::Return(Expr::Const(9)),
+            Control::Branch {
+                condition: Expr::Register(Reg(0)),
+                target: 1,
+            },
+            Control::Return(Expr::Const(7)),
+        ]
+        .into_iter()
+        .enumerate()
+        .map(|(pc, control)| IrInstruction {
+            address: pc as u64,
+            size: 1,
+            assignments: vec![],
+            control,
+        })
+        .collect(),
+    )
+    .unwrap();
+    let b = |pc| p.cfg().block_at(pc).unwrap();
+    let events = (0..4).map(|i| Event::Block(b(i))).collect::<Vec<_>>();
+    let plan = |events: &[Event], explicit: usize, implicit: bool, backwards: bool| {
+        Layout {
+            events,
+            entry: b(0),
+            switch: None,
+            incoming: &BTreeMap::from([(b(1), explicit), (b(2), 1)]),
+            labels: &BTreeSet::from([b(1), b(2)]),
+        }
+        .guards(
+            &p,
+            &|id| {
+                if id == b(0) {
+                    if implicit { vec![b(1)] } else { vec![b(2)] }
+                } else if id == b(2) {
+                    if backwards {
+                        vec![b(3), b(1)]
+                    } else {
+                        vec![b(1), b(3)]
+                    }
+                } else {
+                    vec![]
+                }
+            },
+            &|id, dst| {
+                if (id == b(0) && implicit) || dst == b(3) {
+                    Transfer::Fallthrough
+                } else {
+                    Transfer::Goto(dst)
+                }
+            },
+        )
+    };
+    for inverted in [false, true] {
+        let result = plan(&events, 1, false, inverted);
+        assert_eq!(result.hidden, BTreeSet::from([b(1)]));
+        assert_eq!(
+            result.arms[&b(2)],
+            private::Arm {
+                block: b(1),
+                invert: inverted,
+                jump: None
+            }
+        );
+    }
+    assert!(plan(&events, 2, false, false).hidden.is_empty());
+    assert!(plan(&events, 1, true, false).hidden.is_empty());
+    let nested = [
+        events[0],
+        Event::Open(b(1)),
+        events[1],
+        Event::Close(b(1)),
+        events[2],
+        events[3],
+    ];
+    assert!(plan(&nested, 1, false, false).hidden.is_empty());
+}

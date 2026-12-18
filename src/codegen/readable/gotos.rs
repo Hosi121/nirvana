@@ -69,6 +69,26 @@ impl Printer<'_> {
         Ok(prelude.is_empty().then_some(guard))
     }
 
+    fn exit_value(
+        &self,
+        code: &mut String,
+        indent: usize,
+        address: u64,
+        value: &Expr,
+        returns: Option<&BTreeSet<u64>>,
+    ) -> Result<(), SequenceError> {
+        if returns.is_some_and(|sites| sites.contains(&address)) {
+            let prefix = format!(
+                "return (struct nirvana_result){{.pc = UINT64_C({:#x}), .returned = 1, .rax = ",
+                address
+            );
+            self.value_statement(code, indent, value, None, &prefix, "};")?;
+        } else {
+            self.return_pc_or_value(code, indent, value, returns.is_some())?;
+        }
+        Ok(())
+    }
+
     pub(super) fn gotos(
         &self,
         code: &mut String,
@@ -247,6 +267,9 @@ impl Printer<'_> {
                 debug_assert_eq!(id, header);
                 continue;
             }
+            if guards.hidden.contains(&id) {
+                continue;
+            }
             let block = cfg.block(id);
             if labels.contains(&id) {
                 // A header can have no emitted assignment or transfer. The null
@@ -279,6 +302,25 @@ impl Printer<'_> {
                         if let Some(text) = statement(transfer(id, taken)) {
                             line(code, indent, &text);
                         }
+                        continue;
+                    }
+                    if let Some(arm) = guards.arms.get(&id) {
+                        let guard = self.branch_guard(code, indent, condition, arm.invert)?;
+                        line(code, indent, &format!("if ({guard}) {{"));
+                        let instructions =
+                            &program.instructions()[cfg.block(arm.block).instructions.clone()];
+                        for step in instructions {
+                            self.assignments(code, indent + 1, step.address, &step.assignments)?;
+                        }
+                        let last = instructions.last().expect("nonempty arm");
+                        if let Some(dst) = arm.jump {
+                            line(code, indent + 1, &format!("goto {dst};"));
+                        } else if let Control::Return(value) = &last.control {
+                            self.exit_value(code, indent + 1, last.address, value, returns)?;
+                        } else {
+                            unreachable!()
+                        }
+                        line(code, indent, "}");
                         continue;
                     }
                     if let Some(&invert) = guards.start.get(&id) {
@@ -327,15 +369,7 @@ impl Printer<'_> {
                     }
                 }
                 Control::Return(value) => {
-                    if returns.is_some_and(|sites| sites.contains(&i.address)) {
-                        let prefix = format!(
-                            "return (struct nirvana_result){{.pc = UINT64_C({:#x}), .returned = 1, .rax = ",
-                            i.address
-                        );
-                        self.value_statement(code, indent, value, None, &prefix, "};")?;
-                    } else {
-                        self.return_pc_or_value(code, indent, value, returns.is_some())?;
-                    }
+                    self.exit_value(code, indent, i.address, value, returns)?;
                 }
             }
         }

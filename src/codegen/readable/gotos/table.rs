@@ -244,6 +244,11 @@ pub(super) fn recover(
 }
 
 impl Switch {
+    // Moving the first block after a switch can invalidate its breaks.
+    pub(super) fn contains_or_follows(&self, i: usize) -> bool {
+        (self.first..=self.end).contains(&i)
+    }
+
     pub(super) fn is_boundary(&self, i: usize) -> bool {
         i == self.end || self.cases.contains_key(&i)
     }

@@ -3,6 +3,8 @@
 //! inside the stretch, including a loop break, keeps its destination.
 use super::*;
 
+mod private;
+
 #[cfg(test)]
 mod tests;
 
@@ -10,6 +12,8 @@ mod tests;
 pub(super) struct Guards {
     pub start: BTreeMap<BlockId, bool>,
     pub end: BTreeSet<usize>,
+    pub arms: BTreeMap<BlockId, private::Arm>,
+    pub hidden: BTreeSet<BlockId>,
 }
 
 pub(super) struct Layout<'a> {
@@ -28,6 +32,7 @@ impl Layout<'_> {
         transfer: &impl Fn(BlockId, BlockId) -> Transfer,
     ) -> Guards {
         let mut result = Guards::default();
+        let detached = private::Detached::find(self, targets, transfer);
         let mut next = 0;
         for (i, &event) in self.events.iter().enumerate() {
             let Event::Block(id) = event else { continue };
@@ -66,6 +71,9 @@ impl Layout<'_> {
                 result.start.insert(id, invert);
                 result.end.insert(end);
                 next = end;
+            } else if let Some(arm) = detached.arm(program, id, skip, !invert, targets, transfer) {
+                result.hidden.insert(skip);
+                result.arms.insert(id, arm);
             }
         }
         result
