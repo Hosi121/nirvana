@@ -36,14 +36,28 @@ fn reachable(entry: u64, sites: &BTreeMap<u64, &IrInstruction>) -> Option<BTreeS
     Some(seen)
 }
 
-pub(super) fn pack(entry: u64, source: &[IrInstruction]) -> Result<Packed, String> {
+pub(super) fn project(
+    entry: u64,
+    mut source: Vec<IrInstruction>,
+    compact: bool,
+) -> Result<Packed, String> {
     let sites: BTreeMap<_, _> = source.iter().map(|i| (i.address, i)).collect();
     if sites.len() != source.len() {
         return Err("overlapping region sites".into());
     }
     let live = reachable(entry, &sites).ok_or("unknown region successor")?;
+    // Reachability is relative to the entry projection, where CALL and
+    // unsupported effects already stop. Later code may still occur in
+    // the full module. Keep any site reachable by another guarded path.
+    if !compact {
+        source.retain(|i| live.contains(&i.address));
+        return Ok(Packed {
+            code: source,
+            runs: BTreeMap::new(),
+        });
+    }
     let mut leaders = BTreeSet::from([entry]);
-    for i in source {
+    for i in &source {
         if let Control::Branch { target, .. } | Control::Jump(target) = i.control {
             leaders.insert(target);
         }
@@ -173,7 +187,10 @@ mod tests {
             site(5, Control::Return(Expr::Register(Reg(0)))),
             next(6, Expr::Const(99)), // no successor in the projected graph
         ];
-        let mut p = pack(0, &src).unwrap();
+        let unmerged = project(0, src.clone(), false).unwrap();
+        assert_eq!(unmerged.code, src[..6]);
+        assert!(unmerged.runs.is_empty());
+        let mut p = project(0, src.clone(), true).unwrap();
         assert_eq!(p.runs, BTreeMap::from([(1, vec![1, 2]), (3, vec![3, 4])]));
         assert_eq!(p.code.len(), 4);
         let sites = src.iter().map(|i| (i.address, i)).collect();
@@ -189,8 +206,9 @@ mod tests {
         p.code[2].size -= 1;
         p.runs.get_mut(&3).unwrap().pop();
         assert!(!valid(&p));
-        assert!(pack(6, &src).is_err());
+        assert!(project(6, src.clone(), true).is_err());
         src[0].control = Control::Jump(9);
-        assert!(pack(0, &src).is_err());
+        assert!(project(0, src.clone(), false).is_err());
+        assert!(project(0, src, true).is_err());
     }
 }

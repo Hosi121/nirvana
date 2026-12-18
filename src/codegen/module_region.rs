@@ -185,17 +185,6 @@ fn recover_inner(module: &Module, index: Option<u64>) -> Result<Region, String> 
         if table.entries.len() > crate::jump_tables::MAX_ENTRIES {
             return Err("region table entry limit".into());
         }
-        let stride = table.width.bytes() as u64;
-        for e in &table.entries {
-            if let Some(bytes) = e.address.checked_sub(table.table)
-                && bytes % stride == 0
-            {
-                slots
-                    .entry((table.table, e.target))
-                    .or_default()
-                    .push(bytes / stride);
-            }
-        }
         let targets = hints.entry(table.branch).or_default();
         for e in &table.entries {
             if targets.len() >= MAX_CASES_PER_TRANSFER {
@@ -303,23 +292,43 @@ fn recover_inner(module: &Module, index: Option<u64>) -> Result<Region, String> 
             return Err("region guard site limit".into());
         }
     }
-    let mut runs = BTreeMap::new();
-    if compact {
-        if code.len() > MAX_SITES {
-            return Err("region guard site limit".into());
-        }
-        let packed = compact::pack(entry, &code)?;
-        if packed.code.len() > MAX_REGION_STEPS {
-            return Err("region source instruction limit".into());
-        }
-        code = packed.code;
-        runs = packed.runs;
-        let kept = |pc: &u64| code.binary_search_by_key(pc, |i| i.address).is_ok();
-        guards.retain(|pc, _| kept(pc));
-        boundaries.retain(|pc, _| kept(pc));
-        returns.retain(kept);
+    if code.len() > MAX_SITES {
+        return Err("region guard site limit".into());
+    }
+    let compact::Packed { code, runs } = compact::project(entry, code, compact)?;
+    if compact && code.len() > MAX_REGION_STEPS {
+        return Err("region source instruction limit".into());
     }
     let program = Program::new(entry, src.register_count() + 1, code).map_err(|e| e.to_string())?;
+    let kept = |pc: &u64| {
+        program
+            .instructions()
+            .binary_search_by_key(pc, |i| i.address)
+            .is_ok()
+    };
+    guards.retain(|pc, _| kept(pc));
+    boundaries.retain(|pc, _| kept(pc));
+    returns.retain(kept);
+    // Describe only the initial tables whose dispatch is still in this
+    // region. Slot views already describe their selected external dispatch.
+    if dispatch.is_none() {
+        for table in &module.jump_tables {
+            if !body.contains_key(&table.branch) || !kept(&table.branch) {
+                continue;
+            }
+            let stride = table.width.bytes() as u64;
+            for e in &table.entries {
+                if let Some(bytes) = e.address.checked_sub(table.table)
+                    && bytes % stride == 0
+                {
+                    slots
+                        .entry((table.table, e.target))
+                        .or_default()
+                        .push(bytes / stride);
+                }
+            }
+        }
+    }
     let continuations = if dispatch.is_some() {
         let exits = boundaries
             .iter()

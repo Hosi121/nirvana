@@ -902,6 +902,73 @@ int main(void) {
 }
 
 #[test]
+fn an_entry_ending_at_calls_has_no_post_call_memory_or_return_sites() {
+    let scratch = native::Scratch::new();
+    let asm = scratch.0.join("calls.S");
+    let binary = scratch.0.join("calls");
+    std::fs::write(
+        &asm,
+        r#"
+.text
+.globl fixture
+.type fixture,@function
+fixture:
+    test %rdi,%rdi
+    jz .Lzero
+    call helper
+    mov (%rdi),%rax
+    ret
+.Lzero:
+    call helper
+    ret
+.size fixture,.-fixture
+.type helper,@function
+helper:
+    ret
+.size helper,.-helper
+.section .note.GNU-stack,"",@progbits
+"#,
+    )
+    .unwrap();
+    fixture::build("cc", &asm, &binary, "-O2", false);
+    let m = module_ir::lift_elf(
+        &std::fs::read(&binary).unwrap(),
+        "fixture",
+        LinkedOptions {
+            load_bias: 0,
+            stack_size: 4096,
+        },
+    )
+    .unwrap();
+    let region = nirvana::codegen::module_region::recover(&m).unwrap();
+    let calls: Vec<_> = region
+        .boundaries()
+        .iter()
+        .map(|(&pc, &kind)| {
+            assert_eq!(kind, "CALL");
+            pc
+        })
+        .collect();
+    assert_eq!(calls.len(), 2);
+    assert_eq!(region.program().instructions().len(), 4);
+    assert!(!region.program().uses_memory());
+    let source = scratch.0.join("calls.c");
+    for (c, suffix) in [
+        (region.emit().unwrap(), ""),
+        (region.emit_result().unwrap(), ".pc"),
+    ] {
+        assert_eq!(c.parameters, [nirvana::ir::Reg(7)]);
+        assert!(!c.uses_memory && !c.code.contains("Stop before RET"));
+        let harness = format!(
+            "\nint main(void) {{ return nirvana_readable(1){suffix} != {} || nirvana_readable(0){suffix} != {}; }}\n",
+            calls[0], calls[1]
+        );
+        std::fs::write(&source, c.code + &harness).unwrap();
+        compile_region(&source, &scratch.0.join("check-calls"), None, &[]);
+    }
+}
+
+#[test]
 fn large_entry_preserves_vector_preflight_and_the_physical_site_bound() {
     use nirvana::{
         codegen::module_region,
