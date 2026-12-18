@@ -11,6 +11,7 @@ mod operands;
 mod partial;
 mod refill;
 mod resume;
+mod selectors;
 mod straight;
 mod writeback;
 use resume::resume_defaults;
@@ -827,22 +828,13 @@ impl Renderer<'_> {
                 } else {
                     None
                 };
-                if use_guards(local) {
-                    self.selector_cases(address, guarded, local, inner, code)?;
-                }
+                let keyed = if use_guards(local) {
+                    self.selector_cases(address, guarded, local, inner, code)?
+                } else {
+                    Default::default()
+                };
                 if let Some(guarded) = guarded {
-                    line(code, inner, "switch (nv_target) {");
-                    for (target, label) in &guarded.cases {
-                        line(
-                            code,
-                            inner + 1,
-                            &format!(
-                                "case UINT64_C({target}): {}",
-                                guarded_jump(self.notes, local, *target, *label)
-                            ),
-                        );
-                    }
-                    line(code, inner + 1, "default:");
+                    self.target_cases(guarded, &keyed, local, inner, code);
                 }
                 let dispatch_indent = inner + usize::from(guarded.is_some());
                 match target {
@@ -953,66 +945,6 @@ impl Renderer<'_> {
                 .map_err(|e| e.to_string())?;
         }
         line(code, indent, "}");
-        Ok(())
-    }
-
-    fn selector_cases(
-        &self,
-        address: u64,
-        guarded: Option<&crate::codegen::module_tail_dispatch::Transfer>,
-        local: Option<&Locals>,
-        indent: usize,
-        code: &mut String,
-    ) -> Result<(), String> {
-        let function = self
-            .plan
-            .functions
-            .iter()
-            .find(|f| f.resumes.contains_key(&address))
-            .ok_or("selector transfer owner missing")?;
-        let uses = guarded.and_then(|_| self.keys.branches.get(&address));
-        for (id, _) in self
-            .keys
-            .snapshots
-            .iter()
-            .enumerate()
-            .filter(|(_, s)| s.function == function.function.address)
-        {
-            if uses.is_some_and(|uses| uses.iter().any(|u| u.snapshot == id)) {
-                line(
-                    code,
-                    indent,
-                    &format!("unsigned nv_had_key_{id}=nv_key_valid_{id};"),
-                );
-            }
-            line(code, indent, &format!("nv_key_valid_{id}=0;"));
-        }
-        for use_ in uses.into_iter().flatten() {
-            let id = use_.snapshot;
-            line(code, indent, &format!("if(nv_had_key_{id}) {{"));
-            line(code, indent + 1, &format!("switch (nv_key_{id}) {{"));
-            let mut groups = BTreeMap::<u64, Vec<(u64, usize)>>::new();
-            for (&(value, target), &label) in &use_.cases {
-                groups.entry(value).or_default().push((target, label));
-            }
-            for (value, targets) in groups {
-                line(code, indent + 2, &format!("case UINT64_C({value}):"));
-                for (target, label) in targets {
-                    line(
-                        code,
-                        indent + 3,
-                        &format!(
-                            "if(nv_target==UINT64_C({target})) {}",
-                            guarded_jump(self.notes, local, target, label)
-                        ),
-                    );
-                }
-                line(code, indent + 3, "break;");
-            }
-            line(code, indent + 2, "default: break;");
-            line(code, indent + 1, "}");
-            line(code, indent, "}");
-        }
         Ok(())
     }
 

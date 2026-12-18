@@ -212,6 +212,49 @@ fn tail_guards_are_checked_against_original_pcs_and_first_reentry_labels() {
 }
 
 #[test]
+fn identical_key_guards_share_their_body_and_only_residual_targets_use_the_footer() {
+    let scratch = native::Scratch::new();
+    let mut m = module(&scratch, true);
+    let table = &mut m.jump_tables[0];
+    let first = table.entries[0].target;
+    table.entries.push(nirvana::jump_tables::Entry {
+        address: table.entries[0].address + 24,
+        target: first,
+    });
+    for output in [
+        nirvana::module_readable::emit_c(&m).unwrap(),
+        nirvana::module_readable::emit_c_with_locals(&m).unwrap(),
+    ] {
+        let dispatch = output.code.split_once("switch (nv_key_").unwrap().1;
+        let (keyed, rest) = dispatch.split_once("switch (nv_target)").unwrap();
+        let labels: Vec<_> = keyed
+            .lines()
+            .map(str::trim)
+            .filter(|s| s.starts_with("case "))
+            .collect();
+        assert_eq!(
+            labels,
+            [
+                "case UINT64_C(0):",
+                "case UINT64_C(3):",
+                "case UINT64_C(1):"
+            ]
+        );
+        assert_eq!(
+            keyed
+                .matches(&format!("if (nv_target == UINT64_C({first:#x}))"))
+                .count(),
+            1
+        );
+        assert!(keyed.contains("goto nv_step_"));
+        let fallback = rest.split_once("default:").unwrap().0;
+        assert_eq!(fallback.matches("case UINT64_C(").count(), 2);
+        assert_eq!(fallback.matches("goto nv_resume;").count(), 1);
+        assert!(!fallback.contains("goto nv_step_"));
+    }
+}
+
+#[test]
 fn guarded_and_residual_tail_paths_match_full_state_at_host_depth_boundaries() {
     for pie in [false, true] {
         let scratch = native::Scratch::new();
