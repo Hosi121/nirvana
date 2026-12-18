@@ -138,6 +138,13 @@ fn operation(value: &Expr, kind: BinaryOp, n: u64) -> Option<&Expr> {
     (*op == kind && **y == Expr::Const(n)).then_some(x)
 }
 
+// Prefer the accumulation order "new byte | shifted word" for both
+// operand orders. Neither input can access memory, trap or have setup.
+pub(super) fn is_byte_pack(low: &Expr, high: &Expr) -> bool {
+    let high = operation(high, BinaryOp::And, u32::MAX.into()).unwrap_or(high);
+    reg(low).is_some() && operation(word(high), Shl, 8).and_then(reg).is_some()
+}
+
 #[derive(Clone, Copy)]
 struct Store<'a> {
     field: Field,

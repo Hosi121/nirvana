@@ -440,6 +440,12 @@ impl Printer<'_> {
                         point,
                     );
                 }
+                let (left, right) =
+                    if self.region && *op == BinaryOp::Or && refill::is_byte_pack(right, left) {
+                        (right, left)
+                    } else {
+                        (left, right)
+                    };
                 let l = self.expression_at(left, point);
                 let r = self.expression_at(right, point);
                 if let Some(call) =

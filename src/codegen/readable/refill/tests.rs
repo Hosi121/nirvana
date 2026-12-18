@@ -24,6 +24,19 @@ fn increment(x: Expr) -> Expr {
     Expr::binary(Add, x, Const(1))
 }
 
+#[test]
+fn only_order_pure_register_packs() {
+    let shifted = |base, amount| Expr::binary(Shl, base, Const(amount));
+    let high = shifted(r(4), 8);
+    let masked = Expr::binary(BinaryOp::And, high.clone(), Const(0xffff_ffff));
+    assert!(is_byte_pack(&r(2), &masked));
+    assert!(is_byte_pack(&r(2), &high));
+    assert!(!is_byte_pack(&high, &r(2)));
+    assert!(!is_byte_pack(&Expr::load(r(2), U8), &high));
+    assert!(!is_byte_pack(&r(2), &shifted(Expr::load(r(4), U32), 8)));
+    assert!(!is_byte_pack(&r(2), &shifted(r(4), 16)));
+}
+
 // Different registers and offsets from the real-world entry. Include copies
 // and an unrelated result derived from the same live count.
 fn fixture() -> Vec<IrInstruction> {
