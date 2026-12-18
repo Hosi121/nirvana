@@ -4,6 +4,8 @@ use crate::codegen::goto_layout::loops::{Event, LoopLayout, Transfer};
 use crate::control_flow::cfg::BlockId;
 
 mod guards;
+mod order;
+use order::Order;
 mod outline;
 mod table;
 
@@ -133,112 +135,97 @@ impl Printer<'_> {
         returns: Option<&BTreeSet<u64>>,
         names: &Labels,
     ) -> Result<(), SequenceError> {
-        let cfg = program.cfg();
-        let layout = GotoLayout::compute(program);
-        let original_order = layout
-            .as_ref()
-            .map(|l| l.blocks().to_vec())
-            .unwrap_or_else(|| cfg.reachable_blocks().into_iter().collect());
-        let resolve = |id| layout.as_ref().map_or(id, |l| l.resolve(id));
-        let block_at = |address| resolve(cfg.block_at(address).expect("validated destination"));
-        let entry = layout.as_ref().map_or(cfg.entry(), |l| l.entry());
-        let flat_next: BTreeMap<_, _> = original_order
-            .iter()
-            .enumerate()
-            .map(|(index, &id)| (id, original_order.get(index + 1).copied()))
-            .collect();
-        let targets = |id| {
-            let block = cfg.block(id);
-            let i = &program.instructions()[block.instructions.end - 1];
-            match &i.control {
-                Control::Next => vec![block_at(i.address + u64::from(i.size))],
-                Control::Jump(target) => vec![block_at(*target)],
-                Control::Branch { target, .. } => {
-                    vec![block_at(*target), block_at(i.address + u64::from(i.size))]
-                }
-                Control::Return(_) => vec![],
-            }
-        };
-        let flat_gotos: usize = original_order
-            .iter()
-            .map(|&id| {
-                targets(id)
-                    .into_iter()
-                    .collect::<BTreeSet<_>>()
-                    .iter()
-                    .filter(|&&target| Some(target) != flat_next[&id])
-                    .count()
-            })
-            .sum();
-        let loops = layout
-            .as_ref()
-            .and_then(|flat| {
-                LoopLayout::compute(program, flat).or_else(|| {
-                    self.region
-                        .then(|| LoopLayout::for_region(program, flat))
-                        .flatten()
-                })
-            })
-            .filter(|plan| plan.goto_count() < flat_gotos);
-        let events = loops
-            .as_ref()
-            .map(|plan| plan.events().to_vec())
-            .unwrap_or_else(|| original_order.iter().copied().map(Event::Block).collect());
-        let transfer = |from, target| {
-            if let Some(plan) = &loops {
-                plan.transfer(from, target).expect("checked source edge")
-            } else if flat_next[&from] == Some(target) {
-                Transfer::Fallthrough
-            } else {
-                Transfer::Goto(target)
-            }
-        };
-        let first = events.iter().find_map(|event| match event {
-            Event::Block(id) => Some(*id),
-            _ => None,
-        });
-        let mut labels = BTreeSet::new();
-        let mut incoming = BTreeMap::new();
-        if first != Some(entry) {
-            labels.insert(entry);
+        let order = Order::new(program, self.region);
+        if order.needs_jump {
+            line(code, 1, &format!("goto {};", names.name(order.entry)));
         }
-        for &id in &original_order {
-            for target in targets(id) {
-                if let Transfer::Goto(target) = transfer(id, target) {
-                    labels.insert(target);
-                    *incoming.entry(target).or_default() += 1;
-                }
-            }
-        }
-        if first != Some(entry) {
-            line(code, 1, &format!("goto {};", names.name(entry)));
-        }
-        let switch = if self.region {
-            table::recover(program, &events, entry, &targets, &transfer)
+        let choices = if self.region {
+            table::recover(
+                program,
+                &order.events,
+                order.entry,
+                &|id| order.targets(id),
+                &|from, to| order.transfer(from, to),
+            )
         } else {
             None
         };
-        let events = if let Some(plan) = &switch {
-            labels.retain(|id| !plan.omit_labels.contains(id));
-            &plan.events
-        } else {
-            &events
-        };
+        let retry = choices
+            .as_ref()
+            .and_then(|c| c.alternative.as_ref())
+            .filter(|_| self.compact_memory && code.len() <= c_tokens::MAX_BYTES)
+            .map(|other| (other, code.clone()));
+        let shared = self.render_order(
+            code,
+            &order,
+            returns,
+            names,
+            choices.as_ref().map(|c| &c.primary),
+        )?;
+        // Only a complete loop replaced by a helper call can expose its
+        // switch break. Compare final renderings, including shared helpers.
+        if shared
+            && let Some((other, mut candidate)) = retry
+            && matches!(
+                self.render_order(&mut candidate, &order, returns, names, Some(other)),
+                Ok(true)
+            )
+            && candidate.len() <= code.len()
+            && candidate.matches("goto ").count() < code.matches("goto ").count()
+        {
+            *code = candidate;
+        }
+        Ok(())
+    }
+
+    fn render_order(
+        &self,
+        code: &mut String,
+        order: &Order<'_>,
+        returns: Option<&BTreeSet<u64>>,
+        names: &Labels,
+        switch: Option<&table::Switch>,
+    ) -> Result<bool, SequenceError> {
+        let program = order.program;
+        let cfg = program.cfg();
+        let block_at = |pc| order.block_at(pc);
+        let loops = order.loops.as_ref();
+        let events = switch.map_or(&order.events, |plan| &plan.events);
         let transfer = |from, to| {
             switch
-                .as_ref()
                 .and_then(|s| s.exits.get(&(from, to)).copied())
-                .unwrap_or_else(|| transfer(from, to))
+                .unwrap_or_else(|| order.transfer(from, to))
         };
+        // A switch break may have replaced a goto or vice versa. Only
+        // the final syntax can establish sole ownership of a detached arm.
+        let mut incoming = BTreeMap::new();
+        for &event in events {
+            if let Event::Block(src) = event {
+                for dst in order.targets(src) {
+                    if let Transfer::Goto(label) = transfer(src, dst) {
+                        *incoming.entry(label).or_default() += 1;
+                    }
+                }
+            }
+        }
+        if let Some(plan) = switch {
+            for &(_, dst) in &plan.jumps {
+                *incoming.entry(dst).or_default() += 1;
+            }
+        }
+        let mut labels = incoming.keys().copied().collect::<BTreeSet<_>>();
+        if order.needs_jump {
+            labels.insert(order.entry);
+        }
         let guards = if self.region && events.len() <= 4096 {
             guards::Layout {
                 events,
-                entry,
-                switch: switch.as_ref(),
+                entry: order.entry,
+                switch,
                 incoming: &incoming,
                 labels: &labels,
             }
-            .guards(program, &targets, &transfer)
+            .guards(program, &|id| order.targets(id), &transfer)
         } else {
             guards::Guards::default()
         };
@@ -260,7 +247,7 @@ impl Printer<'_> {
                 indent -= 1;
                 line(code, indent, "}");
             }
-            if let Some(plan) = &switch {
+            if let Some(plan) = switch {
                 plan.boundary(self, names, code, &mut indent, index);
             }
             let id = match event {
@@ -269,7 +256,7 @@ impl Printer<'_> {
                     // A pre-test consumes exactly that block. Keep its label
                     // outside so a direct edge cannot bypass the condition.
                     if self.region
-                        && let Some(plan) = &loops
+                        && let Some(plan) = loops
                         && let Some(guard) = self.header_guard(program, plan, header, &block_at)?
                     {
                         if labels.contains(&header) {
@@ -407,13 +394,14 @@ impl Printer<'_> {
                 }
             }
         }
-        if let Some(plan) = &switch {
+        if let Some(plan) = switch {
             plan.boundary(self, names, code, &mut indent, events.len());
         }
         debug_assert_eq!(indent, 1);
-        if let Some(shared) = bodies.share(self, code, names, switch.as_ref()) {
+        if let Some(shared) = bodies.share(self, code, names, switch) {
             *code = shared;
+            return Ok(true);
         }
-        Ok(())
+        Ok(false)
     }
 }

@@ -1119,7 +1119,20 @@ fn entry_projection_reaches_all_states_and_observes_actual_targets_and_ram() {
             .lines()
             .filter(|l| l.contains("!ensure_bits(") && l.ends_with(" break;"))
             .count();
-        assert_eq!(breaks, if with_result { 0 } else { 25 });
+        assert_eq!(breaks, if with_result { 21 } else { 25 });
+        if with_result {
+            assert!(output.code.matches("goto ").count() <= 151);
+            // A switch break means input exhaustion. Other errors still
+            // set their own value and explicitly transfer to the same save.
+            assert!(
+                output
+                    .code
+                    .contains("set_result_0:;\n    return_code = 0;\nwrite_state:;")
+            );
+            assert!(output.code.contains(
+                "set_result_neg4:;\n    return_code = (uint32_t)-4;\n    goto write_state;"
+            ));
+        }
         for (required, count) in [
             ("1", 9),
             ("3", 1),

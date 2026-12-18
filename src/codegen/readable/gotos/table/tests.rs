@@ -53,7 +53,7 @@ fn recognize(code: Vec<IrInstruction>) -> Option<Switch> {
             Goto(to)
         }
     };
-    recover(&program, &events, b(0), &targets, &transfer)
+    recover(&program, &events, b(0), &targets, &transfer).map(|choices| choices.primary)
 }
 
 #[test]
@@ -377,4 +377,112 @@ fn only_the_outermost_case_loop_can_expose_a_switch_break() {
     // The transfer is still inside loop 5 until the entire loop is outlined.
     plan.exits.insert((b(5), b(8)), Break);
     assert!(checked(&plan).is_none());
+}
+
+#[test]
+fn exchanging_two_result_blocks_must_restore_every_former_switch_break() {
+    use Event::*;
+    let mut code = sample();
+    code.truncate(5);
+    for (i, pc) in [5, 7, 9].into_iter().enumerate() {
+        let Control::Branch { target, .. } = &mut code[1 + i].control else {
+            unreachable!()
+        };
+        *target = pc;
+    }
+    let test = || Control::Branch {
+        condition: Expr::Register(Reg(1)),
+        target: 11,
+    };
+    for control in [
+        test(),
+        Control::Jump(5),
+        test(),
+        Control::Jump(7),
+        Control::Jump(10),
+        Control::Jump(12),
+        Control::Jump(12),
+        Control::Return(Expr::Const(0)),
+    ] {
+        code.push(IrInstruction {
+            address: code.len() as u64,
+            size: 1,
+            assignments: vec![],
+            control,
+        });
+    }
+    let program = Program::new(0, 2, code).unwrap();
+    let b = |pc| program.cfg().block_at(pc).unwrap();
+    let original = (0..13).map(|pc| Block(b(pc))).collect::<Vec<_>>();
+    let goto = |pc| (b(pc), Goto(b(pc)));
+    let next = |pc| (b(pc), Fallthrough);
+    let routes = BTreeMap::from([
+        (b(0), vec![next(1)]),
+        (b(1), vec![goto(5), next(2)]),
+        (b(2), vec![goto(7), next(3)]),
+        (b(3), vec![goto(9), next(4)]),
+        (b(4), vec![]),
+        (b(5), vec![goto(11), next(6)]),
+        (b(6), vec![(b(5), Continue)]),
+        (b(7), vec![goto(11), next(8)]),
+        (b(8), vec![(b(7), Continue)]),
+        (b(9), vec![next(10)]),
+        (b(10), vec![goto(12)]),
+        (b(11), vec![goto(12)]),
+        (b(12), vec![]),
+    ]);
+    let labels = BTreeSet::from([b(0), b(5), b(7), b(9), b(10), b(11), b(12)]);
+    let checked = |plan: &Switch| plan.check(&program, &original, 4, &routes, &labels);
+    let mut plan = Switch {
+        first: 1,
+        end: 11,
+        selector: Reg(0),
+        events: vec![
+            Block(b(0)),
+            Open(b(5)),
+            Block(b(5)),
+            Block(b(6)),
+            Close(b(5)),
+            Open(b(7)),
+            Block(b(7)),
+            Block(b(8)),
+            Close(b(7)),
+            Block(b(9)),
+            Block(b(4)),
+            Block(b(10)),
+            Block(b(12)),
+            Block(b(11)),
+        ],
+        cases: BTreeMap::from([(1, vec![11]), (5, vec![12]), (9, vec![13]), (10, vec![])]),
+        jumps: vec![],
+        omit_labels: BTreeSet::from([b(10)]),
+        exits: BTreeMap::from([((b(9), b(10)), Break), ((b(10), b(12)), Fallthrough)]),
+        after_loops: BTreeMap::new(),
+    };
+    plan.after_loops = checked(&plan).unwrap();
+    assert_eq!(
+        plan.after_loops,
+        BTreeMap::from([(b(5), b(10)), (b(7), b(10))])
+    );
+    let mut other = plan.sibling(&routes, b(0)).unwrap();
+    assert_eq!(
+        checked(&other),
+        Some(BTreeMap::from([(b(5), b(11)), (b(7), b(11))]))
+    );
+    assert_eq!(
+        other.events[11..],
+        [Block(b(11)), Block(b(12)), Block(b(10))]
+    );
+    assert_eq!(other.exits[&(b(9), b(10))], Goto(b(10)));
+    other.exits.insert((b(9), b(10)), Break);
+    assert!(checked(&other).is_none());
+    other.exits.insert((b(9), b(10)), Goto(b(10)));
+    other.omit_labels.insert(b(10));
+    assert!(checked(&other).is_none());
+    assert!(plan.sibling(&routes, b(11)).is_none());
+    let mut weak = routes.clone();
+    weak.insert(b(7), vec![goto(10), next(8)]);
+    assert!(plan.sibling(&weak, b(0)).is_none());
+    weak.insert(b(11), vec![goto(10)]);
+    assert!(plan.sibling(&weak, b(0)).is_none());
 }

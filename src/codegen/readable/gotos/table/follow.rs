@@ -37,6 +37,77 @@ impl Switch {
         }
     }
 
+    // A loop which is replaced by a call can expose a new switch break.
+    // Try one other predecessor of the same join. The loop-exit count is
+    // only an upper bound. Both layouts still need the whole syntax check
+    // and the second must actually save jumps after emitting the helpers.
+    pub(super) fn sibling(&self, routes: &Routes, entry: BlockId) -> Option<Self> {
+        let Event::Block(old) = *self.events.get(self.end)? else {
+            return None;
+        };
+        let Event::Block(join) = *self.events.get(self.end + 1)? else {
+            return None;
+        };
+        let exit = |src| {
+            let &[(dst, edge)] = routes.get(&src)?.as_slice() else {
+                return None;
+            };
+            (dst == join).then(|| self.exits.get(&(src, join)).copied().unwrap_or(edge))
+        };
+        let cost = self
+            .exits
+            .iter()
+            .filter(|&(&(_, dst), edge)| dst == old && *edge == Transfer::Break)
+            .count();
+        if cost == 0
+            || self.after_loops.len() <= cost
+            || old == entry
+            || exit(old) != Some(Transfer::Fallthrough)
+        {
+            return None;
+        }
+        let mut outer = None;
+        let mut loop_exits = BTreeMap::<BlockId, BTreeSet<BlockId>>::new();
+        for &event in &self.events[self.first..self.end] {
+            match event {
+                Event::Open(id) if self.after_loops.contains_key(&id) => outer = Some(id),
+                Event::Close(id) if outer == Some(id) => outer = None,
+                Event::Block(src) => {
+                    let Some(header) = outer else { continue };
+                    for &(dst, edge) in routes.get(&src)? {
+                        if edge == Transfer::Goto(dst) {
+                            loop_exits.entry(dst).or_default().insert(header);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        let (at, new, _) = self
+            .events
+            .iter()
+            .enumerate()
+            .skip(self.end + 2)
+            .filter_map(|(i, e)| {
+                let &Event::Block(id) = e else { return None };
+                let possible = loop_exits.get(&id)?.len();
+                (possible > cost && id != entry && exit(id) == Some(Transfer::Goto(join)))
+                    .then_some((i, id, possible))
+            })
+            .max_by_key(|&(_, _, n)| n)?;
+        let mut other = self.clone();
+        other.events.swap(at, self.end);
+        other.omit_labels.remove(&old);
+        for (&(_, dst), edge) in &mut other.exits {
+            if dst == old && *edge == Transfer::Break {
+                *edge = Transfer::Goto(old);
+            }
+        }
+        other.exits.insert((old, join), Transfer::Goto(join));
+        other.exits.insert((new, join), Transfer::Fallthrough);
+        Some(other)
+    }
+
     fn move_tail(&mut self, tail: &Tail, old: usize) {
         let n = tail.range.len();
         self.end -= n;

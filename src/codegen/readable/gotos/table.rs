@@ -142,6 +142,12 @@ fn cuts(events: &[Event], routes: &Routes) -> Option<BTreeSet<usize>> {
     Some(cuts)
 }
 
+pub(super) struct Choices {
+    pub primary: Switch,
+    pub alternative: Option<Switch>,
+}
+
+#[derive(Clone)]
 pub(super) struct Switch {
     pub events: Vec<Event>,
     pub omit_labels: BTreeSet<BlockId>,
@@ -149,7 +155,7 @@ pub(super) struct Switch {
     first: usize,
     end: usize,
     cases: BTreeMap<usize, Vec<u64>>,
-    jumps: Vec<(u64, BlockId)>,
+    pub(super) jumps: Vec<(u64, BlockId)>,
     pub(super) exits: BTreeMap<(BlockId, BlockId), Transfer>,
     // The enclosing break would reach this block if the loop were
     // completely replaced by a call. Filled by the final syntax check.
@@ -162,7 +168,7 @@ pub(super) fn recover(
     entry: BlockId,
     targets: &impl Fn(BlockId) -> Vec<BlockId>,
     transfer: &impl Fn(BlockId, BlockId) -> Transfer,
-) -> Option<Switch> {
+) -> Option<Choices> {
     if events.len() > 4096 {
         return None;
     }
@@ -246,7 +252,14 @@ pub(super) fn recover(
     };
     plan.share_follow(&routes, entry);
     plan.after_loops = plan.check(program, events, default, &routes, &protected)?;
-    Some(plan)
+    let alternative = plan.sibling(&routes, entry).and_then(|mut other| {
+        other.after_loops = other.check(program, events, default, &routes, &protected)?;
+        Some(other)
+    });
+    Some(Choices {
+        primary: plan,
+        alternative,
+    })
 }
 
 impl Switch {
