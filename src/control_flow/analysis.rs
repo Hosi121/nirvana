@@ -7,6 +7,7 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt;
 
+use super::dominance::DominatorTree;
 use crate::control_flow::cfg::{BlockId, Cfg, Edge, Target};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -20,8 +21,7 @@ pub struct NaturalLoop {
 #[derive(Clone, Debug)]
 pub struct ControlFlowAnalysis {
     reachable: BTreeSet<BlockId>,
-    dominators: Vec<BTreeSet<BlockId>>,
-    immediate: Vec<Option<BlockId>>,
+    dominators: DominatorTree<BlockId>,
     natural_loops: Vec<NaturalLoop>,
     reducible: bool,
 }
@@ -44,66 +44,42 @@ impl fmt::Display for UnresolvedControlFlow {
 
 impl std::error::Error for UnresolvedControlFlow {}
 
+/// Preserve the first unresolved edge in block order. Consumers that
+/// only need a closed graph need not solve a dominance problem.
+pub(crate) fn closed_reachable(cfg: &Cfg) -> Result<BTreeSet<BlockId>, UnresolvedControlFlow> {
+    let reachable = cfg.reachable_blocks();
+    for &id in &reachable {
+        for &edge in &cfg.block(id).successors {
+            if !matches!(edge.target, Target::Block(_)) {
+                return Err(UnresolvedControlFlow { block: id, edge });
+            }
+        }
+    }
+    Ok(reachable)
+}
+
+pub(super) fn closed_edges<'a>(
+    cfg: &'a Cfg,
+    reachable: &'a BTreeSet<BlockId>,
+) -> impl Iterator<Item = (usize, usize)> + 'a {
+    reachable.iter().flat_map(move |&id| {
+        cfg.block(id).successors.iter().map(move |edge| {
+            let Target::Block(target) = edge.target else {
+                unreachable!("validated graph")
+            };
+            (id.index(), target.index())
+        })
+    })
+}
+
 impl ControlFlowAnalysis {
     pub fn compute(cfg: &Cfg) -> Result<Self, UnresolvedControlFlow> {
-        let reachable = cfg.reachable_blocks();
-        for &id in &reachable {
-            for &edge in &cfg.block(id).successors {
-                if !matches!(edge.target, Target::Block(_)) {
-                    return Err(UnresolvedControlFlow { block: id, edge });
-                }
-            }
-        }
-
-        // A simple fixed-point algorithm first. Keep the semantics explicit;
-        // optimize the representation only if measurements justify it.
-        let mut dominators = vec![BTreeSet::new(); cfg.blocks().len()];
-        for &id in &reachable {
-            dominators[id.index()] = if id == cfg.entry() {
-                BTreeSet::from([id])
-            } else {
-                reachable.clone()
-            };
-        }
-        loop {
-            let mut changed = false;
-            for &id in &reachable {
-                if id == cfg.entry() {
-                    continue;
-                }
-                let mut predecessors = cfg
-                    .block(id)
-                    .predecessors
-                    .iter()
-                    .copied()
-                    .filter(|pred| reachable.contains(pred));
-                let first = predecessors
-                    .next()
-                    .expect("reachable non-entry has a predecessor");
-                let mut next = dominators[first.index()].clone();
-                for pred in predecessors {
-                    next.retain(|dom| dominators[pred.index()].contains(dom));
-                }
-                next.insert(id);
-                if dominators[id.index()] != next {
-                    dominators[id.index()] = next;
-                    changed = true;
-                }
-            }
-            if !changed {
-                break;
-            }
-        }
-
-        let mut immediate = vec![None; cfg.blocks().len()];
-        for &id in &reachable {
-            // Strict dominators form a chain. The deepest one is the idom.
-            immediate[id.index()] = dominators[id.index()]
-                .iter()
-                .copied()
-                .filter(|&dom| dom != id)
-                .max_by_key(|dom| dominators[dom.index()].len());
-        }
+        let reachable = closed_reachable(cfg)?;
+        let dominators = DominatorTree::build(
+            cfg.blocks().iter().map(|b| b.id).collect(),
+            cfg.entry().index(),
+            closed_edges(cfg, &reachable),
+        );
 
         let mut loops: BTreeMap<BlockId, NaturalLoop> = BTreeMap::new();
         for &source in &reachable {
@@ -111,7 +87,7 @@ impl ControlFlowAnalysis {
                 let Target::Block(header) = edge.target else {
                     unreachable!()
                 };
-                if !dominators[source.index()].contains(&header) {
+                if !dominators.dominates(header.index(), source.index()) {
                     continue;
                 }
                 let natural_loop = loops.entry(header).or_insert_with(|| NaturalLoop {
@@ -146,7 +122,7 @@ impl ControlFlowAnalysis {
                 let Target::Block(target) = edge.target else {
                     unreachable!()
                 };
-                if !dominators[source.index()].contains(&target) {
+                if !dominators.dominates(target.index(), source.index()) {
                     indegree[target.index()] += 1;
                 }
             }
@@ -163,7 +139,7 @@ impl ControlFlowAnalysis {
                 let Target::Block(target) = edge.target else {
                     unreachable!()
                 };
-                if !dominators[source.index()].contains(&target) {
+                if !dominators.dominates(target.index(), source.index()) {
                     indegree[target.index()] -= 1;
                     if indegree[target.index()] == 0 {
                         pending.push_back(target);
@@ -176,7 +152,6 @@ impl ControlFlowAnalysis {
         Ok(Self {
             reachable,
             dominators,
-            immediate,
             natural_loops: loops.into_values().collect(),
             reducible,
         })
@@ -187,20 +162,17 @@ impl ControlFlowAnalysis {
     }
 
     pub fn dominators(&self, block: BlockId) -> Option<&BTreeSet<BlockId>> {
-        self.reachable
-            .contains(&block)
-            .then(|| &self.dominators[block.index()])
+        self.dominators.path(block.index())
     }
 
     /// False when `block` is unreachable.
     pub fn dominates(&self, dominator: BlockId, block: BlockId) -> bool {
-        self.dominators(block)
-            .is_some_and(|set| set.contains(&dominator))
+        self.dominators.dominates(dominator.index(), block.index())
     }
 
     /// None for the entry block and unreachable blocks.
     pub fn immediate_dominator(&self, block: BlockId) -> Option<BlockId> {
-        self.immediate.get(block.index()).copied().flatten()
+        self.dominators.immediate(block.index())
     }
 
     /// Natural loops only; irreducible cycles need not appear here.

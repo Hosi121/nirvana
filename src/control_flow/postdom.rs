@@ -6,8 +6,9 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
-use crate::control_flow::analysis::{ControlFlowAnalysis, UnresolvedControlFlow};
-use crate::control_flow::cfg::{BlockId, Cfg, Target};
+use super::dominance::DominatorTree;
+use crate::control_flow::analysis::{UnresolvedControlFlow, closed_edges, closed_reachable};
+use crate::control_flow::cfg::{BlockId, Cfg};
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum PostDomNode {
@@ -34,115 +35,67 @@ impl std::error::Error for PostDomError {}
 
 #[derive(Clone, Debug)]
 pub struct PostDominators {
-    reachable: BTreeSet<BlockId>,
-    sets: Vec<BTreeSet<PostDomNode>>,
-    immediate: Vec<Option<PostDomNode>>,
+    tree: DominatorTree<PostDomNode>,
+    exit: usize,
 }
 
 impl PostDominators {
     pub fn compute(cfg: &Cfg) -> Result<Self, PostDomError> {
-        let analysis = ControlFlowAnalysis::compute(cfg).map_err(PostDomError::Unresolved)?;
-        let reachable = analysis.reachable().clone();
-        let mut can_exit = BTreeSet::new();
-        let mut pending: Vec<_> = reachable
+        let reachable = closed_reachable(cfg).map_err(PostDomError::Unresolved)?;
+        let exit = cfg.blocks().len();
+        let mut labels: Vec<_> = cfg
+            .blocks()
             .iter()
-            .copied()
-            .filter(|&id| cfg.block(id).successors.is_empty())
+            .map(|b| PostDomNode::Block(b.id))
             .collect();
-        while let Some(id) = pending.pop() {
-            if can_exit.insert(id) {
-                pending.extend(
-                    cfg.block(id)
-                        .predecessors
-                        .iter()
-                        .copied()
-                        .filter(|pred| reachable.contains(pred)),
-                );
-            }
-        }
-        let missing: BTreeSet<_> = reachable.difference(&can_exit).copied().collect();
+        labels.push(PostDomNode::Exit);
+
+        // Reverse only edges in the entry-reachable graph. Connect the
+        // virtual root to real terminals, never to a non-terminating SCC.
+        let reversed = closed_edges(cfg, &reachable).map(|(a, b)| (b, a));
+        let terminals = reachable
+            .iter()
+            .filter(|&&id| cfg.block(id).successors.is_empty())
+            .map(|id| (exit, id.index()));
+        let tree = DominatorTree::build(labels, exit, reversed.chain(terminals));
+        let missing: BTreeSet<_> = reachable
+            .into_iter()
+            .filter(|id| !tree.contains(id.index()))
+            .collect();
         if !missing.is_empty() {
             return Err(PostDomError::NoExitPath(missing));
         }
-
-        let mut universe: BTreeSet<_> = reachable.iter().copied().map(PostDomNode::Block).collect();
-        universe.insert(PostDomNode::Exit);
-        let mut sets = vec![BTreeSet::new(); cfg.blocks().len()];
-        for &id in &reachable {
-            sets[id.index()] = universe.clone();
-        }
-        loop {
-            let mut changed = false;
-            for &id in reachable.iter().rev() {
-                let block = cfg.block(id);
-                let mut next = if block.successors.is_empty() {
-                    BTreeSet::from([PostDomNode::Exit])
-                } else {
-                    let mut next = universe.clone();
-                    for edge in &block.successors {
-                        let Target::Block(target) = edge.target else {
-                            unreachable!()
-                        };
-                        next.retain(|node| sets[target.index()].contains(node));
-                    }
-                    next
-                };
-                next.insert(PostDomNode::Block(id));
-                if sets[id.index()] != next {
-                    sets[id.index()] = next;
-                    changed = true;
-                }
-            }
-            if !changed {
-                break;
-            }
-        }
-        let mut immediate = vec![None; cfg.blocks().len()];
-        for &id in &reachable {
-            immediate[id.index()] = sets[id.index()]
-                .iter()
-                .copied()
-                .filter(|&node| node != PostDomNode::Block(id))
-                .max_by_key(|node| match node {
-                    PostDomNode::Exit => 1,
-                    PostDomNode::Block(block) => sets[block.index()].len(),
-                });
-        }
-        Ok(Self {
-            reachable,
-            sets,
-            immediate,
-        })
+        Ok(Self { tree, exit })
     }
 
+    // BlockId values from other graphs must not alias the virtual exit.
     pub fn post_dominators(&self, block: BlockId) -> Option<&BTreeSet<PostDomNode>> {
-        self.reachable
-            .contains(&block)
-            .then(|| &self.sets[block.index()])
+        if block.index() >= self.exit {
+            return None;
+        }
+        self.tree.path(block.index())
     }
 
     pub fn post_dominates(&self, candidate: PostDomNode, block: BlockId) -> bool {
-        self.post_dominators(block)
-            .is_some_and(|set| set.contains(&candidate))
+        let index = match candidate {
+            PostDomNode::Exit => self.exit,
+            PostDomNode::Block(id) if id.index() < self.exit => id.index(),
+            _ => return false,
+        };
+        block.index() < self.exit && self.tree.dominates(index, block.index())
     }
 
     /// Exit denotes distinct return paths with no common real join block.
     pub fn immediate_post_dominator(&self, block: BlockId) -> Option<PostDomNode> {
-        self.immediate.get(block.index()).copied().flatten()
+        self.tree.immediate(block.index())
     }
 
     /// Closest common node on the finite exit paths of all supplied blocks.
     /// None for an empty list or a block outside this analysis.
     pub fn nearest_common_post_dominator(&self, blocks: &[BlockId]) -> Option<PostDomNode> {
-        let (&first, rest) = blocks.split_first()?;
-        let mut common = self.post_dominators(first)?.clone();
-        for &block in rest {
-            let set = self.post_dominators(block)?;
-            common.retain(|node| set.contains(node));
+        if blocks.iter().any(|id| id.index() >= self.exit) {
+            return None;
         }
-        common.into_iter().max_by_key(|node| match node {
-            PostDomNode::Exit => 1,
-            PostDomNode::Block(block) => self.sets[block.index()].len(),
-        })
+        self.tree.common(blocks.iter().map(|id| id.index()))
     }
 }

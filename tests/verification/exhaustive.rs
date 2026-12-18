@@ -43,13 +43,31 @@ fn assert_postdominance_matches_removed_vertex_paths(cfg: &Cfg) {
                     continue;
                 }
                 assert!(postdom.post_dominates(PostDomNode::Exit, block.id));
+                let path = postdom.post_dominators(block.id).unwrap();
+                assert!(path.contains(&PostDomNode::Exit));
                 for candidate in cfg.blocks() {
+                    let expected = !reaches_exit_without(cfg, block.id, Some(candidate.id));
                     assert_eq!(
                         postdom.post_dominates(PostDomNode::Block(candidate.id), block.id),
-                        !reaches_exit_without(cfg, block.id, Some(candidate.id)),
+                        expected,
                         "post-dominance mismatch: block={}, candidate={}",
                         block.id,
                         candidate.id
+                    );
+                    assert_eq!(path.contains(&PostDomNode::Block(candidate.id)), expected);
+                    let join = postdom.post_dominators(candidate.id).and_then(|other| {
+                        path.intersection(other)
+                            .copied()
+                            .max_by_key(|node| match node {
+                                PostDomNode::Exit => 1,
+                                PostDomNode::Block(id) => {
+                                    postdom.post_dominators(*id).unwrap().len()
+                                }
+                            })
+                    });
+                    assert_eq!(
+                        postdom.nearest_common_post_dominator(&[block.id, candidate.id]),
+                        join
                     );
                 }
                 let immediate = postdom.immediate_post_dominator(block.id).unwrap();
@@ -184,6 +202,45 @@ fn assert_instruction_transitions_preserved(cfg: &Cfg) {
     assert!(covered.into_iter().all(|value| value));
 }
 
+fn assert_forward_analysis(cfg: &Cfg) {
+    let analysis = ControlFlowAnalysis::compute(cfg).unwrap();
+    assert_eq!(analysis.reachable(), &cfg.reachable_blocks());
+    for block in cfg.blocks() {
+        for candidate in cfg.blocks() {
+            let expected = analysis.reachable().contains(&block.id)
+                && !reachable_without(cfg, block.id, candidate.id);
+            assert_eq!(
+                analysis.dominates(candidate.id, block.id),
+                expected,
+                "dominance mismatch: cfg={cfg:?}, candidate={}, block={}",
+                candidate.id,
+                block.id
+            );
+            assert_eq!(
+                analysis
+                    .dominators(block.id)
+                    .is_some_and(|path| path.contains(&candidate.id)),
+                expected
+            );
+        }
+        if let Some(idom) = analysis.immediate_dominator(block.id) {
+            assert_ne!(idom, block.id);
+            for &strict in analysis.dominators(block.id).unwrap() {
+                if strict != block.id {
+                    assert!(analysis.dominates(strict, idom));
+                }
+            }
+        } else {
+            assert!(block.id == cfg.entry() || !analysis.reachable().contains(&block.id));
+        }
+    }
+    assert_eq!(
+        analysis.is_reducible(),
+        reducible_by_contraction(cfg),
+        "reducibility mismatch: cfg={cfg:?}"
+    );
+}
+
 #[test]
 fn four_instruction_programs_match_transition_dominance_and_reducibility_oracles() {
     // Each of the first three instructions has ten choices; the last returns.
@@ -217,42 +274,39 @@ fn four_instruction_programs_match_transition_dominance_and_reducibility_oracles
                     .unwrap();
                     assert_instruction_transitions_preserved(&cfg);
                     assert_postdominance_matches_removed_vertex_paths(&cfg);
-                    let analysis = ControlFlowAnalysis::compute(&cfg).unwrap();
-                    for block in cfg.blocks() {
-                        for candidate in cfg.blocks() {
-                            let expected = analysis.reachable().contains(&block.id)
-                                && !reachable_without(&cfg, block.id, candidate.id);
-                            assert_eq!(
-                                analysis.dominates(candidate.id, block.id),
-                                expected,
-                                "dominance mismatch: flows={flows:?}, entry={entry}, candidate={}, block={}",
-                                candidate.id,
-                                block.id
-                            );
-                        }
-                        if let Some(idom) = analysis.immediate_dominator(block.id) {
-                            assert_ne!(idom, block.id);
-                            for &strict in analysis.dominators(block.id).unwrap() {
-                                if strict != block.id {
-                                    assert!(analysis.dominates(strict, idom));
-                                }
-                            }
-                        } else {
-                            assert!(
-                                block.id == cfg.entry()
-                                    || !analysis.reachable().contains(&block.id)
-                            );
-                        }
-                    }
-                    assert_eq!(
-                        analysis.is_reducible(),
-                        reducible_by_contraction(&cfg),
-                        "reducibility mismatch: flows={flows:?}, entry={entry}"
-                    );
+                    assert_forward_analysis(&cfg);
                     checked += 1;
                 }
             }
         }
     }
     assert_eq!(checked, 4_000);
+}
+
+#[test]
+fn longer_branch_sequences_match_removed_vertex_paths() {
+    // Fallthrough guarantees an exit. Cross-edges create interacting loops
+    // and joins, including loops with several possible entry points.
+    let mut state = 0xdb62_d83d_819f_49a7_u64;
+    let mut irreducible = 0;
+    for n in [12, 20, 32] {
+        for _ in 0..12 {
+            let code = (0..n)
+                .map(|pc| {
+                    state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
+                    let flow = if pc + 1 < n {
+                        Flow::Branch((state >> 32) % n)
+                    } else {
+                        Flow::Return
+                    };
+                    Instruction::new(pc, 1, flow)
+                })
+                .collect();
+            let cfg = Cfg::build(0, code).unwrap();
+            assert_forward_analysis(&cfg);
+            assert_postdominance_matches_removed_vertex_paths(&cfg);
+            irreducible += usize::from(!reducible_by_contraction(&cfg));
+        }
+    }
+    assert!(irreducible > 0);
 }

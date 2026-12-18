@@ -111,3 +111,57 @@ fn common_post_dominator_does_not_include_unreachable_blocks() {
         None
     );
 }
+
+#[test]
+fn a_foreign_block_index_cannot_alias_the_virtual_exit() {
+    let small = cfg(&[Flow::Return]);
+    let other = cfg(&[Flow::Jump(1), Flow::Return]);
+    let foreign = other.block_at(1).unwrap();
+    assert_eq!(foreign.index(), small.blocks().len());
+    let post = PostDominators::compute(&small).unwrap();
+    assert_eq!(post.post_dominators(foreign), None);
+    assert_eq!(post.immediate_post_dominator(foreign), None);
+    assert!(!post.post_dominates(PostDomNode::Exit, foreign));
+    assert!(!post.post_dominates(PostDomNode::Block(foreign), small.entry()));
+    assert_eq!(
+        post.nearest_common_post_dominator(&[small.entry(), foreign]),
+        None
+    );
+}
+
+#[test]
+fn deep_chain_in_reverse_address_order_supports_ancestry_and_joins() {
+    use nirvana::analysis::ControlFlowAnalysis;
+    const N: u64 = 8192;
+    let code = std::iter::once(Instruction::new(0, 1, Flow::Return))
+        .chain((1..N).map(|i| Instruction::new(i, 1, Flow::Jump(i - 1))))
+        .collect();
+    let graph = Cfg::build(N - 1, code).unwrap();
+    let first = graph.entry();
+    let last = graph.block_at(0).unwrap();
+    let middle = graph.block_at(N / 2).unwrap();
+    let forward = ControlFlowAnalysis::compute(&graph).unwrap();
+    let backward = PostDominators::compute(&graph).unwrap();
+    assert!(forward.dominates(first, last));
+    assert!(!forward.dominates(last, first));
+    assert_eq!(forward.dominators(last).unwrap().len(), N as usize);
+    assert_eq!(
+        backward.post_dominators(first).unwrap().len(),
+        N as usize + 1
+    );
+    assert_eq!(
+        backward.nearest_common_post_dominator(&[first, middle, last]),
+        Some(PostDomNode::Block(last))
+    );
+    for i in 1..N {
+        let here = graph.block_at(i).unwrap();
+        let next = graph.block_at(i - 1).unwrap();
+        assert_eq!(forward.immediate_dominator(next), Some(here));
+        assert_eq!(
+            backward.immediate_post_dominator(here),
+            Some(PostDomNode::Block(next))
+        );
+        assert!(backward.post_dominates(PostDomNode::Block(next), here));
+        assert!(!backward.post_dominates(PostDomNode::Block(here), next));
+    }
+}

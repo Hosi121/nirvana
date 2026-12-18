@@ -3,6 +3,7 @@
 pub mod analysis;
 pub mod branch_tail;
 pub mod cfg;
+mod dominance;
 pub(crate) mod join;
 pub mod loop_exit;
 pub mod loop_recover;

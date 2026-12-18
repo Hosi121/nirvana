@@ -169,6 +169,10 @@ POSIXアダプタはゲスト構造体とホストABIを変換します。TLS gu
 [structure_verify](../src/control_flow/structure_verify.rs)はNodeを独立にグラフへ戻し、命令・逐次代入・条件・移転先を元IRと照合します。
 複数ループを跨ぐ転送には、対象ループのcontinue/breakラベルを割り当てます。
 
+[支配木](../src/control_flow/dominance.rs)は[Cooper・Harvey・Kennedyの手法](https://www.cs.tufts.edu/~nr/cs257/archive/keith-cooper/dom06.pdf)で構築します。深さ優先探索の逆後順で、既知の先行頂点から根へ向かう経路を交差させ、直近支配点が変わらなくなるまで繰り返します。各部分木に連続した番号を割り当て、番号の範囲から支配関係を調べます。支配点の集合は要求があった頂点でだけ作ります。
+
+後支配では、入口から到達する辺だけを反転し、仮想出口から実際の終端へ辺を張って同じ手順を使います。終端に至る経路がない頂点はすべて `NoExitPath` で報告します。未解決の辺がある場合は、どちらの解析も入口から到達する最初の該当辺をブロック順に報告します。
+
 複数入口の循環には、[短い入口の制限付き複製](../src/control_flow/structure/split.rs)を試します。
 候補PCを元PCへ対応付けて全体を照合し、コピー数とStep数の上限を検査します。
 構造化の採用条件が揃わない領域は、元の制御をgotoで描画します。

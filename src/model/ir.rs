@@ -6,7 +6,7 @@
 use std::fmt;
 pub(crate) mod renaming;
 
-use crate::control_flow::analysis::{ControlFlowAnalysis, UnresolvedControlFlow};
+use crate::control_flow::analysis::{UnresolvedControlFlow, closed_reachable};
 use crate::control_flow::cfg::{Address, BuildError, Cfg, Flow, Instruction};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -862,7 +862,7 @@ impl Program {
                 .collect(),
         )
         .map_err(ProgramError::Layout)?;
-        ControlFlowAnalysis::compute(&cfg).map_err(ProgramError::Unresolved)?;
+        closed_reachable(&cfg).map_err(ProgramError::Unresolved)?;
         for instruction in &instructions {
             let invalid = instruction
                 .assignments
