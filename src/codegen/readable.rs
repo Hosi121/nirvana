@@ -41,6 +41,7 @@ mod prepare;
 mod printer;
 mod provenance;
 mod shift_counts;
+mod signed_guard;
 mod signed_locals;
 mod structure_recovery;
 mod syntax;

@@ -1,9 +1,12 @@
 //! Recover a contiguous (possibly wrapping) byte interval from a pure
 //! single-local branch. Evaluate the IR for the entire storage domain.
 use super::*;
-use crate::model::ir::Machine;
+use crate::model::ir::{Machine, UnaryOp};
 
 pub(super) fn render(printer: &Printer<'_>, condition: &Expr, invert: bool) -> Option<String> {
+    if let Some(text) = character(printer, condition, invert) {
+        return Some(text);
+    }
     let (reg, range) = recover(condition, invert, |reg| {
         printer.widths.get(&reg.0) == Some(&Width::U8)
             && !printer.signed_widths.contains_key(&reg.0)
@@ -13,10 +16,82 @@ pub(super) fn render(printer: &Printer<'_>, condition: &Expr, invert: bool) -> O
         (0, hi) => format!("{x} <= {hi}"),
         (lo, 255) => format!("{x} >= {lo}"),
         (lo, hi) if lo == hi => format!("{x} == {lo}"),
+        (lo, hi) if lo.is_ascii_digit() && hi.is_ascii_digit() && lo < hi => {
+            format!("{x} >= '{}' && {x} <= '{}'", lo as char, hi as char)
+        }
+        (lo, hi)
+            if lo.saturating_sub(hi) > 2
+                && (hi + 1).is_ascii_digit()
+                && (lo - 1).is_ascii_digit() =>
+        {
+            format!(
+                "{x} < '{}' || {x} > '{}'",
+                (hi + 1) as char,
+                (lo - 1) as char
+            )
+        }
         (lo, hi) if lo < hi => format!("{x} >= {lo} && {x} <= {hi}"),
         (lo, hi) if lo - hi == 2 => format!("{x} != {}", hi + 1),
         (lo, hi) => format!("{x} <= {hi} || {x} >= {lo}"),
     })
+}
+
+// A low-byte comparison may also read a second local as a shift
+// count. Both operands must have unsigned storage. The low five bits
+// always form a valid shift on a 32-bit or wider unsigned value.
+fn character(printer: &Printer<'_>, condition: &Expr, invert: bool) -> Option<String> {
+    let Expr::Binary(op @ (BinaryOp::Eq | BinaryOp::Ne), left, right) = condition else {
+        return None;
+    };
+    let Expr::Const(n) = **right else { return None };
+    let ch = u8::try_from(n).ok()?;
+    if !ch.is_ascii_alphanumeric() {
+        return None;
+    }
+    let Expr::Unary(
+        UnaryOp::Extract {
+            start: 0,
+            width: Width::U8,
+        },
+        value,
+    ) = &**left
+    else {
+        return None;
+    };
+    let unsigned = |reg: Reg| {
+        !printer.signed_widths.contains_key(&reg.0) && !printer.address_types.contains_key(&reg.0)
+    };
+    let byte = match &**value {
+        Expr::Register(reg) if unsigned(*reg) => format!("(uint8_t){}", printer.register(*reg)),
+        Expr::Binary(BinaryOp::Shr, word, count) => {
+            let Expr::Binary(BinaryOp::And, shift, mask) = &**count else {
+                return None;
+            };
+            let (Expr::Register(x), Expr::Register(y), Expr::Const(31)) =
+                (&**word, &**shift, &**mask)
+            else {
+                return None;
+            };
+            if !unsigned(*x)
+                || !unsigned(*y)
+                || !matches!(printer.widths.get(&x.0), Some(Width::U32 | Width::U64))
+            {
+                return None;
+            }
+            format!(
+                "(uint8_t)({} >> ({} & 31))",
+                printer.register(*x),
+                printer.register(*y)
+            )
+        }
+        _ => return None,
+    };
+    let symbol = if (*op == BinaryOp::Eq) ^ invert {
+        "=="
+    } else {
+        "!="
+    };
+    Some(format!("{byte} {symbol} '{}'", ch as char))
 }
 
 fn recover(
@@ -39,7 +114,8 @@ fn recover(
         }
     }
     let reg = input?;
-    if nodes < 7 || reg.0 >= 4096 || !is_byte(reg) {
+    // A comparison against a truncated (byte + bias) is six nodes.
+    if nodes < 6 || reg.0 >= 4096 || !is_byte(reg) {
         return None;
     }
     let mut machine = Machine::new(reg.0 + 1, &vec![0; reg.0 + 1], 0).ok()?;
@@ -66,6 +142,28 @@ fn recover(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn digit_range_after_a_wrapping_addition_in_a_wider_word() {
+        let guard = Expr::binary(
+            BinaryOp::Ult,
+            Expr::Const(8),
+            Expr::unary(
+                UnaryOp::Extract {
+                    start: 0,
+                    width: Width::U32,
+                },
+                Expr::binary(
+                    BinaryOp::Add,
+                    Expr::Register(Reg(0)),
+                    Expr::Const(0xffff_ffcf),
+                ),
+            ),
+        );
+        assert_eq!(recover(&guard, false, |_| true), Some((Reg(0), (58, 48))));
+        assert_eq!(recover(&guard, true, |_| true), Some((Reg(0), (49, 57))));
+        assert!(recover(&guard, true, |_| false).is_none());
+    }
 
     #[test]
     fn wrapping_byte_ranges_preserve_both_branch_polarities() {

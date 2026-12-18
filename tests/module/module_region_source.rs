@@ -402,8 +402,8 @@ fixture:
     jmp *(%rdx,%rax,8)
 .Lfirst:
     mov (%rdi),%eax
-    test %eax,%eax
-    jz .Lshared
+    cmp $7,%eax
+    jle .Lshared
     mov %eax,4(%rdi)
     jmp .Lshared
 .Lsecond:
@@ -452,14 +452,18 @@ table:
     let harness = format!(
         r#"
 #include <assert.h>
+#include <string.h>
 int main(void) {{
-    for (unsigned i=0; i<2; ++i) {{
+    uint32_t words[]={{0,1,7,8,255,0x7fffffff,0x80000000,0xffffffff}};
+    for (unsigned i=0; i<sizeof(words)/sizeof(words[0]); ++i) {{
         uint8_t memory[12] = {{0}};
-        memory[0]=i;
+        memcpy(memory,&words[i],4);
         memory[4]=99;
         struct nirvana_result r=nirvana_readable(32,memory,32,sizeof(memory));
         assert(!r.returned && r.pc=={shared});
-        assert(memory[4]==(i?1:99) && memory[8]==0);
+        uint32_t stored;
+        memcpy(&stored,memory+4,4);
+        assert(stored==(words[i]>7 && words[i]<0x80000000 ? words[i] : 99) && memory[8]==0);
     }}
 }}
 "#

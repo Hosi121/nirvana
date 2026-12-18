@@ -33,6 +33,38 @@ pub(super) struct LoopHeader<'a> {
 }
 
 impl Printer<'_> {
+    pub(super) fn branch_guard(
+        &self,
+        code: &mut String,
+        indent: usize,
+        condition: &Expr,
+        invert: bool,
+    ) -> Result<String, SequenceError> {
+        let mut temporary = self.first_temporary;
+        if self.region {
+            if let Some(text) = byte_guard::render(self, condition, invert)
+                .or_else(|| signed_guard::render(self, condition, invert))
+            {
+                return Ok(text);
+            }
+            if invert && matches!(condition, Expr::Binary(BinaryOp::Eq | BinaryOp::Ne, ..)) {
+                return Ok(self
+                    .ordered_expression(
+                        code,
+                        indent,
+                        &prepare::invert(condition),
+                        None,
+                        &mut temporary,
+                    )?
+                    .text);
+            }
+        }
+        let value = self
+            .ordered_expression(code, indent, condition, None, &mut temporary)?
+            .text;
+        Ok(if invert { format!("!({value})") } else { value })
+    }
+
     fn bounded_shift(&self, expression: &Expr) -> bool {
         match expression {
             Expr::Const(value) => *value <= 63,
@@ -1208,9 +1240,8 @@ impl Printer<'_> {
                         line(code, indent, "{");
                     }
                     let inner = indent + usize::from(scoped);
-                    let mut next = self.first_temporary;
-                    let value = self.ordered_expression(code, inner, condition, None, &mut next)?;
-                    line(code, inner, &format!("if ({}) {{", value.text));
+                    let guard = self.branch_guard(code, inner, condition, false)?;
+                    line(code, inner, &format!("if ({guard}) {{"));
                     self.nodes_with_facts(code, taken, inner + 1, nonlocal, &facts, labels)?;
                     if !not_taken.is_empty() {
                         line(code, inner, "} else {");

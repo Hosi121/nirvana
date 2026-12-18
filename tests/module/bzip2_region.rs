@@ -97,6 +97,26 @@ fn header_slots_stop_at_the_exact_shared_pc_and_preserve_ram() {
         };
         assert!(output.structure_evidence.is_some());
         assert!(!output.code.contains("goto "));
+        let body = output
+            .code
+            .split_once("uint64_t nirvana_readable(")
+            .unwrap()
+            .1;
+        assert!(
+            body.contains("if (nirvana_signed32(") && body.contains(") > 7)"),
+            "{body}"
+        );
+        if slot == 2 {
+            assert!(
+                body.contains(" < '1' || ") && body.contains(" > '9')"),
+                "{body}"
+            );
+        } else {
+            assert!(
+                body.contains(&format!(" != '{}')", wanted as char)),
+                "{body}"
+            );
+        }
         let mut packets = Vec::new();
         let mut cases = Vec::new();
         for byte in 0..=255 {

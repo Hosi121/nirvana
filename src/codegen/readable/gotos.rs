@@ -12,36 +12,6 @@ fn statement(transfer: Transfer) -> Option<String> {
 }
 
 impl Printer<'_> {
-    fn branch_guard(
-        &self,
-        code: &mut String,
-        indent: usize,
-        condition: &Expr,
-        invert: bool,
-    ) -> Result<String, SequenceError> {
-        let mut temporary = self.first_temporary;
-        if self.region {
-            if let Some(text) = byte_guard::render(self, condition, invert) {
-                return Ok(text);
-            }
-            if invert && matches!(condition, Expr::Binary(BinaryOp::Eq | BinaryOp::Ne, ..)) {
-                return Ok(self
-                    .ordered_expression(
-                        code,
-                        indent,
-                        &prepare::invert(condition),
-                        None,
-                        &mut temporary,
-                    )?
-                    .text);
-            }
-        }
-        let value = self
-            .ordered_expression(code, indent, condition, None, &mut temporary)?
-            .text;
-        Ok(if invert { format!("!({value})") } else { value })
-    }
-
     pub(super) fn gotos(
         &self,
         code: &mut String,
