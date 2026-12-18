@@ -3,6 +3,8 @@ use super::*;
 use crate::codegen::goto_layout::loops::{Event, LoopLayout, Transfer};
 use crate::control_flow::cfg::BlockId;
 
+mod table;
+
 fn statement(transfer: Transfer) -> Option<String> {
     match transfer {
         Transfer::Fallthrough => None,
@@ -149,10 +151,24 @@ impl Printer<'_> {
         if first != Some(entry) {
             line(code, 1, &format!("goto {entry};"));
         }
+        let switch = if self.region {
+            table::recover(program, &events, entry, &targets, &transfer)
+        } else {
+            None
+        };
+        let events = if let Some(plan) = &switch {
+            labels.retain(|id| !plan.omit_labels.contains(id));
+            &plan.events
+        } else {
+            &events
+        };
         let mut indent = 1;
         let mut consumed = None;
         let mut guarded_tail = false;
         for (index, &event) in events.iter().enumerate() {
+            if let Some(plan) = &switch {
+                plan.boundary(self, code, &mut indent, index);
+            }
             let id = match event {
                 Event::Open(header) => {
                     // The checked syntax puts the header first in its loop.
@@ -272,6 +288,9 @@ impl Printer<'_> {
                     }
                 }
             }
+        }
+        if let Some(plan) = &switch {
+            plan.boundary(self, code, &mut indent, events.len());
         }
         debug_assert_eq!(indent, 1);
         Ok(())

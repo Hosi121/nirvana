@@ -168,6 +168,7 @@ fn region_gotos_must_not_bypass_a_local_initializer() {
         "    goto start;\nstart:; value0 = input; return value0;",
         "    for (;;) { value0 = input; use(value0); goto end; } end:; return 0;",
         "    value0 = input; if(value0) goto end; use(value0); end:; return 0;",
+        "    switch (input) { case 1: { value0 = input; use(value0); } default: break; }",
     ] {
         let (_, output) = region(body);
         assert!(output.contains("uint64_t value0 = input;"), "{output}");

@@ -47,7 +47,7 @@ pub(super) fn finish(mut output: ReadableC, nested: bool) -> ReadableC {
     output
 }
 
-fn relocate_scoped(code: &str, candidates: &[(&str, String)], mut nested: bool) -> Option<String> {
+fn relocate_scoped(code: &str, candidates: &[(&str, String)], nested: bool) -> Option<String> {
     if candidates.is_empty() || candidates.len() > MAX_LOCALS || name_operations(code) {
         return None;
     }
@@ -61,8 +61,7 @@ fn relocate_scoped(code: &str, candidates: &[(&str, String)], mut nested: bool) 
         return None;
     }
     let root = body.start.checked_sub(1)?;
-    let allow_goto = nested;
-    let mut has_goto = false;
+    let mut jump_entries = false;
     let mut labels = BTreeSet::new();
     let mut scopes = vec![root];
     let mut ends = BTreeMap::new();
@@ -71,10 +70,10 @@ fn relocate_scoped(code: &str, candidates: &[(&str, String)], mut nested: bool) 
         let text = token.text(code);
         if body.contains(&index) {
             match text {
-                "goto" if allow_goto => has_goto = true,
+                "goto" if nested => jump_entries = true,
                 // Treat every colon as a potential target. This also
                 // declines some harmless ternary expressions.
-                ":" if allow_goto => {
+                ":" if nested => {
                     labels.insert(index);
                 }
                 "#" | "goto" | "asm" | "__asm__" | "__asm" | "offsetof" | "__builtin_offsetof" => {
@@ -82,7 +81,7 @@ fn relocate_scoped(code: &str, candidates: &[(&str, String)], mut nested: bool) 
                 }
                 // A case label can be entered without executing the first
                 // assignment in its enclosing block.
-                "case" | "default" => nested = false,
+                "case" | "default" => jump_entries = true,
                 "{" => scopes.push(index),
                 "}" => {
                     ends.insert(scopes.pop()?, index);
@@ -160,7 +159,7 @@ fn relocate_scoped(code: &str, candidates: &[(&str, String)], mut nested: bool) 
             continue;
         }
         let assign = next.index;
-        if has_goto && (seen.addressed || labels.range(assign..=seen.last).next().is_some()) {
+        if jump_entries && (seen.addressed || labels.range(assign..=seen.last).next().is_some()) {
             continue;
         }
         if !matches!(
