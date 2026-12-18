@@ -130,7 +130,7 @@ cargo run -- STRIPPED_ELF --entry 0x401200 --emit module-readable-c
 
 `module-region-c`は、例えば `python3 tools/dev.py cargo run -- ./lua --symbol genlink --emit module-region-c` で利用できます。出力関数 `nirvana_readable` の引数は生成Cのコメントにある入口レジスタと、必要な場合は配置済みのゲストRAM・基点・サイズです。表の初期値と実行時の行先を区別します。実際に読み込んだ行先が候補に一致した場合だけ、その先の処理を本文へ取り込みます。
 
-戻り値はゲストの**出口PC**です。RET、CALL、未対応の効果の手前ではその命令のPCを返し、領域を出る分岐や候補外の間接移転では行先を返します。`module-result-c` の `struct nirvana_result` は `pc` に加えて `returned` と、これが真のときだけ有効な `rax` を返します。動的な行先がたまたまRETの位置と一致しただけなら `returned` は偽です。全レジスタ、途中再開、実行予算を必要とする場合は既存のmodule実行経路を使います。通常の `readable-c` と同様に範囲外のメモリアクセスでCの支援関数はabortします。連続RAMと選択領域の最大2,048命令に限定しています。
+戻り値はゲストの**出口PC**です。RET、CALL、未対応の効果の手前ではその命令のPCを返し、領域を出る分岐や候補外の間接移転では行先を返します。`module-result-c` の `struct nirvana_result` は `pc` に加えて `returned` と、これが真のときだけ有効な `rax` を返します。動的な行先がたまたまRETの位置と一致しただけなら `returned` は偽です。全レジスタ、途中再開、実行予算を必要とする場合は既存のmodule実行経路を使います。通常の `readable-c` と同様に範囲外のメモリアクセスでCの支援関数はabortします。ゲストRAMは連続領域を使います。2,048命令を超える入口関数では、分岐の検査を含めて最大4,096地点まで[直線部分をまとめる処理](architecture.md#長い入口領域を一つの関数として読む)を試し、2,048地点に収まる場合に出力します。
 
 関数が大きいときは `python3 tools/dev.py cargo run -- ./bzip2 --symbol BZ2_decompress --emit module-region-c --region-slot 0` のように、`module-jumps` で表示した初期画像の表の枠を指定できます。表の先頭からのバイト差を要素幅で割った値が枠番号です。候補が一意でない、指定した枠がない、初期RAMと候補が一致しない、行先が入口関数の外にある場合はエラーになります。
 
