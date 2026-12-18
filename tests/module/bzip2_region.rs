@@ -192,6 +192,7 @@ fn header_slots_stop_at_the_exact_shared_pc_and_preserve_ram() {
 // Drive every parameter using its original register index. Each packet
 // compares an instruction prefix, a region execution and two C executions.
 struct Probe<'a, const N: usize> {
+    base: u64,
     m: &'a module_ir::Module,
     region: &'a module_region::Region,
     output: &'a ReadableC,
@@ -207,6 +208,7 @@ impl<'a, const N: usize> Probe<'a, N> {
     ) -> Self {
         assert!(!output.parameters.is_empty());
         Self {
+            base: BASE,
             m,
             region,
             output,
@@ -220,7 +222,9 @@ impl<'a, const N: usize> Probe<'a, N> {
         let entry = p.cfg().block(p.cfg().entry()).start;
         let mut inputs = regs.to_vec();
         inputs.resize(p.register_count(), 0);
-        let view = p.execute_with_memory(&inputs, BASE, memory, 4096).unwrap();
+        let view = p
+            .execute_with_memory(&inputs, self.base, memory, 4096)
+            .unwrap();
         let (&exit, trace) = view.trace.split_last().unwrap();
         assert!(self.region.boundaries().contains_key(&exit));
         assert_eq!(view.value, exit);
@@ -230,7 +234,7 @@ impl<'a, const N: usize> Probe<'a, N> {
             .run_from(
                 entry,
                 regs,
-                BASE,
+                self.base,
                 memory,
                 Limits {
                     instructions: trace.len(),
@@ -261,6 +265,7 @@ impl<'a, const N: usize> Probe<'a, N> {
             .map(|i| format!("args[{i}]"))
             .collect::<Vec<_>>()
             .join(", ");
+        let base = self.base;
         let harness = format!(
             r#"
 #include <assert.h>
@@ -274,7 +279,7 @@ int main(void) {{
         assert(fread(memory, sizeof(memory), 1, stdin)==1);
         assert(fread(&pc, sizeof(pc), 1, stdin)==1);
         assert(fread(expected, sizeof(expected), 1, stdin)==1);
-        uint64_t result = nirvana_readable({args}, memory, UINT64_C({BASE}), sizeof(memory));
+        uint64_t result = nirvana_readable({args}, memory, UINT64_C({base}), sizeof(memory));
         assert(result == pc);
         assert(!memcmp(memory, expected, sizeof(memory)));
     }}
@@ -410,4 +415,117 @@ fn vector_index_slots_unpack_bitmaps_and_selector_runs() {
         total += probe.check(slot);
     }
     assert_eq!(total, 216);
+}
+
+#[test]
+#[ignore = "requires pinned bzip2 ELF; see docs/evaluation.md"]
+fn every_slot_reaches_each_listed_boundary_with_the_same_memory() {
+    // The optional diagnostics branch in slot 8 reads one absolute address.
+    // Use a low guest range containing it as well as the synthetic records.
+    const START: u64 = 0x24000;
+    const SP: usize = 0xf000;
+    const Z: usize = 0xf400;
+    const DATA_START: usize = 0xf600;
+    let m = decompress();
+    let [table] = m.jump_tables.as_slice() else {
+        panic!("expected one table")
+    };
+    assert_eq!(table.entries.len(), 40);
+    let mut total = 0;
+    let mut covered = 0;
+    for (slot, item) in table.entries.iter().enumerate() {
+        let slot = slot as u64;
+        let region = module_region::recover_slot(&m, slot).unwrap();
+        let p = region.program();
+        assert_eq!(p.cfg().block(p.cfg().entry()).start, item.target);
+        let mut output = region.emit().unwrap();
+        if let Some(dir) = std::env::var_os("NIRVANA_BZIP2_REGION_REPLAY") {
+            // Only use trusted, unedited snapshots. Check the parameter
+            // order, entry and every boundary before reusing the harness.
+            let old =
+                std::fs::read_to_string(std::path::Path::new(&dir).join(format!("s{slot}.c")))
+                    .unwrap();
+            let registers = old
+                .lines()
+                .filter_map(|line| {
+                    line.split_once(": input machine register ")?
+                        .1
+                        .strip_suffix(" */")?
+                        .parse()
+                        .ok()
+                        .map(Reg)
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(registers, output.parameters, "slot {slot}");
+            let boundary = |source: &str| {
+                source
+                    .lines()
+                    .filter(|l| l.contains("Stop before") || l.contains("Start at"))
+                    .map(String::from)
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(boundary(&old), boundary(&output.code), "slot {slot}");
+            output.code = old;
+        }
+        let mut probe = Probe::<65536>::new(&m, &region, &output);
+        probe.base = START;
+        let mut exits = std::collections::BTreeSet::new();
+        // Initial bytes that distinguish this state from its error path.
+        let marker = match slot {
+            0..=8 => b"Zh11AY&SY"[slot as usize],
+            19 => 0x60,
+            31..=35 => b"rE8P\x90"[(slot - 31) as usize],
+            _ => 0xa5,
+        };
+        for (bits, n, byte, alternate) in [
+            (0u32, 0u32, 0u8, false),
+            (0, 1, 255, false),
+            (0, 2, 0, false),
+            (0, 2, marker, false),
+            (0, 2, if slot == 3 { 23 } else { marker }, true),
+            (16, 0, 0, true),
+            (u32::MAX, 2, 0x8f, false),
+            (7, 1, 0xff, true),
+        ] {
+            let mut regs = m.initial_registers();
+            regs[3] = START + STATE as u64;
+            regs[4] = START + SP as u64;
+            regs[5] = 9;
+            regs[9] = 0xf0f0;
+            regs[10] = START + Z as u64;
+            regs[11] = 0xabcdef;
+            regs[12] = 6;
+            regs[13] = 0x55;
+            regs[14] = u64::from(!alternate);
+            regs[32] = 0xabcd_1234_0000_0000;
+            regs[38] = 1;
+            let mut ram = [0u8; 65536];
+            ram[STATE..STATE + 8].copy_from_slice(&(START + Z as u64).to_le_bytes());
+            ram[STATE + 32..STATE + 36].copy_from_slice(&0x1357_9bdf_u32.to_le_bytes());
+            ram[STATE + 36..STATE + 40].copy_from_slice(&bits.to_le_bytes());
+            ram[STATE + 40] = 1;
+            if alternate {
+                ram[STATE + 52] = 2;
+                ram[STATE + 58] = 0x80;
+            }
+            ram[Z..Z + 8].copy_from_slice(&(START + DATA_START as u64).to_le_bytes());
+            ram[Z + 8..Z + 12].copy_from_slice(&n.to_le_bytes());
+            if !alternate {
+                ram[Z + 12..Z + 20].fill(255);
+            }
+            ram[DATA_START..DATA_START + 2]
+                .copy_from_slice(&[byte, if byte == 0 { 0 } else { 0x3c }]);
+            let (exit, _) = probe.record(&regs, &ram);
+            exits.insert(exit);
+        }
+        assert_eq!(
+            exits,
+            region.boundaries().keys().copied().collect(),
+            "slot {slot}"
+        );
+        covered += exits.len();
+        total += probe.check(slot);
+    }
+    assert_eq!(covered, 101);
+    assert_eq!(total, 640);
 }
