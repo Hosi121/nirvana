@@ -1,10 +1,13 @@
 //! Infer input roles after web splitting, masking and load propagation.
-//! This is naming evidence for one update block. It is never evidence
+//! Updates must agree on the state fields. These roles give no evidence
 //! that separate loads agree or that the two input bases cannot alias.
 use super::*;
 use crate::model::ir::UnaryOp;
 use BinaryOp::{Add, Or, Shl, Sub};
 use Width::{U8, U32, U64};
+
+mod counts;
+mod origins;
 
 #[cfg(test)]
 mod tests;
@@ -45,11 +48,15 @@ struct Field {
     offset: u64,
 }
 
-struct Defs<'a>(BTreeMap<usize, Vec<&'a Expr>>);
+#[derive(Default)]
+struct Defs<'a> {
+    values: BTreeMap<usize, Vec<&'a Expr>>,
+    inputs: BTreeMap<usize, usize>,
+}
 
 impl<'a> Defs<'a> {
     fn single(&self, reg: Reg) -> Option<&'a Expr> {
-        let [expr] = self.0.get(&reg.0)?.as_slice() else {
+        let [expr] = self.values.get(&reg.0)?.as_slice() else {
             return None;
         };
         Some(expr)
@@ -58,6 +65,9 @@ impl<'a> Defs<'a> {
     // Follow only unambiguous copies. The bound also cuts self-cycles.
     fn root(&self, mut reg: Reg) -> Option<Reg> {
         for _ in 0..8 {
+            if let Some(&origin) = self.inputs.get(&reg.0) {
+                return Some(Reg(origin));
+            }
             let Some(Expr::Register(next)) = self.single(reg) else {
                 return Some(reg);
             };
@@ -293,11 +303,11 @@ impl Refill {
     fn names(
         &self,
         defs: &Defs<'_>,
-        program: &Program,
+        bits: &BTreeSet<usize>,
         params: &[Reg],
         counter: Option<Counter>,
     ) -> Option<Names> {
-        let input = |r| params.contains(&r) && !defs.0.contains_key(&r.0);
+        let input = |r| params.contains(&r) && !defs.values.contains_key(&r.0);
         let state = self.buffer.base;
         let stream = self.cursor.base;
         if !input(state) {
@@ -313,44 +323,18 @@ impl Refill {
             }
         }
 
-        // Follow updates only when the result really goes back to the same
-        // field. A shift index derived from the count can have another role.
-        let mut bits = BTreeSet::new();
-        for a in program.instructions().iter().flat_map(|i| &i.assignments) {
-            if let Place::Memory {
-                address,
-                width: U32,
-            } = &a.destination
-                && defs.field(address) == Some(self.count)
-                && let Some(r) = reg(&a.value)
-                && let Some(v) = defs.single(defs.root(r)?)
-                && let Expr::Binary(op, x, y) = word(v)
-                && **x == Expr::Register(self.count_reg)
-                && ((*op == Add && **y == Expr::Const(8))
-                    || (*op == Sub && matches!(**y, Expr::Const(1..=32) | Expr::Register(_))))
-            {
-                bits.insert(defs.root(r)?.0);
-            }
-        }
-        let mut initialized = false;
-        for src in defs.0.get(&self.count_reg.0)? {
-            if defs.load(src, U32) == Some(self.count) {
-                initialized = true;
-            } else if !bits.contains(&defs.root(reg(src)?)?.0) {
-                return None;
-            }
-        }
-        if !initialized || params.contains(&self.count_reg) {
+        if !bits.contains(&self.count_reg.0) {
             return None;
         }
-
         let mut names = Names::default();
         names.0.insert(state.0, "bit_state");
         names.0.insert(stream.0, "input_stream");
-        for &index in defs.0.keys() {
+        for &index in defs.values.keys() {
             let r = Reg(index);
             let Some(root) = defs.root(r) else { continue };
-            let name = if root == stream && !input(stream) {
+            let name = if root == state {
+                "state_base"
+            } else if root == stream && !input(stream) {
                 "input_stream"
             } else if root == self.count_reg || bits.contains(&root.0) {
                 "buffered_bits"
@@ -359,7 +343,7 @@ impl Refill {
             } else if counter.as_ref().is_some_and(|c| c.sum == root) {
                 "consumed_low"
             } else if let Some(v) = defs.single(root) {
-                if let Some(field) = defs.load(v, U32) {
+                if let Some(field) = defs.load(word(v), U32) {
                     if field == self.buffer {
                         "bit_buffer"
                     } else if field == self.available {
@@ -407,7 +391,7 @@ pub(super) fn recover(program: &Program, params: &[Reg]) -> Option<Names> {
     if program.register_count() > 4096 {
         return None;
     }
-    let mut defs = Defs(BTreeMap::new());
+    let mut defs = Defs::default();
     for (index, a) in program
         .instructions()
         .iter()
@@ -418,10 +402,11 @@ pub(super) fn recover(program: &Program, params: &[Reg]) -> Option<Names> {
             return None;
         }
         if let Place::Register(r) = a.destination {
-            defs.0.entry(r.0).or_default().push(&a.value);
+            defs.values.entry(r.0).or_default().push(&a.value);
         }
     }
-    let mut found = None;
+    defs.inputs = origins::inputs(&defs, params);
+    let mut found = Vec::new();
     for block in program.cfg().blocks() {
         if block.instructions.len() > 48 {
             continue;
@@ -437,7 +422,7 @@ pub(super) fn recover(program: &Program, params: &[Reg]) -> Option<Names> {
             let Some(refill) = Refill::recognize(&defs, &stores, packed) else {
                 continue;
             };
-            if found.is_some() {
+            if found.len() == 64 {
                 return None;
             }
             let counter = Counter::recognize(
@@ -447,9 +432,48 @@ pub(super) fn recover(program: &Program, params: &[Reg]) -> Option<Names> {
                 &stores,
                 refill.cursor.base,
             );
-            found = Some((refill, counter));
+            found.push((refill, counter));
         }
     }
-    let (refill, counter) = found?;
-    refill.names(&defs, program, params, counter)
+    let (first, _) = found.first()?;
+    let bits = counts::recover(&defs, program, params, first.count);
+    // A stream may be reloaded through the same state field at each
+    // refill. Names describe roles only. Never merge the actual reads.
+    #[derive(PartialEq, Eq)]
+    enum Stream {
+        Parameter(Reg),
+        Reload(Field),
+    }
+    let origin = |r: Reg| {
+        if params.contains(&r) && !defs.values.contains_key(&r.0) {
+            Some(Stream::Parameter(r))
+        } else {
+            Some(Stream::Reload(defs.load(defs.single(r)?, U64)?))
+        }
+    };
+    let shape = |site: &Refill| {
+        Some((
+            site.buffer,
+            site.count,
+            site.cursor.offset,
+            site.available.offset,
+            origin(site.cursor.base)?,
+        ))
+    };
+    let schema = shape(first)?;
+    let mut names = Names::default();
+    for (site, counter) in found {
+        if schema != shape(&site)? {
+            return None;
+        }
+        if !bits.contains(&site.count_reg.0) {
+            continue;
+        }
+        for (id, role) in site.names(&defs, &bits, params, counter)?.0 {
+            if names.0.insert(id, role).is_some_and(|old| old != role) {
+                return None;
+            }
+        }
+    }
+    (!names.0.is_empty()).then_some(names)
 }

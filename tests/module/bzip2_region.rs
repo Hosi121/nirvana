@@ -1026,6 +1026,30 @@ fn entry_projection_reaches_all_states_and_observes_actual_targets_and_ram() {
         }
         .unwrap();
         assert!(output.code.contains("switch ("));
+        // All state entries plus the initial header refill. The dynamic
+        // widths place the counter on the right side of the comparison.
+        assert_eq!(
+            output
+                .code
+                .lines()
+                .filter(|line| {
+                    line.contains("while (") && line.contains("nirvana_signed32(buffered_bits)")
+                })
+                .count(),
+            41
+        );
+        for role in [
+            "bit_state",
+            "bit_buffer",
+            "input_stream",
+            "input_remaining",
+            "input_cursor",
+            "input_byte",
+            "consumed_low",
+            "consumed_high",
+        ] {
+            assert!(output.code.contains(role), "missing {role}");
+        }
         for e in &t.entries {
             assert!(output.code.contains(&format!("case {:#x}ULL:", e.target)));
         }

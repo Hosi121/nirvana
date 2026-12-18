@@ -170,3 +170,79 @@ fn requires_an_actual_carry_into_the_adjacent_word() {
         assert_eq!(names.get(Reg(6)), Some("input_byte"));
     }
 }
+
+fn adjacent() -> Vec<IrInstruction> {
+    use crate::model::ir::renaming::{self, Unmapped};
+    let mut code = fixture();
+    let original = Program::new(0, 13, code.clone()).unwrap();
+    let names = (1..13).map(|i| (i, Reg(i + 12))).collect();
+    let renamed = renaming::relabel(&original, 25, &names, Unmapped::Identity).unwrap();
+    for i in &mut code[1..] {
+        i.control = Control::Jump(3)
+    }
+    for mut i in renamed.instructions().iter().cloned() {
+        i.address += 3;
+        if let Control::Branch { target, .. } = &mut i.control {
+            *target += 3
+        }
+        code.push(i);
+    }
+    code
+}
+
+#[test]
+fn reloaded_streams_must_agree_and_counts_may_flow_between_sites() {
+    let scan = |code| recover(&Program::new(0, 25, code).unwrap(), &[Reg(0)]);
+    let mut code = adjacent();
+    let names = scan(code.clone()).unwrap();
+    for (reg, name) in [
+        (1, "input_stream"),
+        (2, "buffered_bits"),
+        (4, "input_cursor"),
+        (6, "input_byte"),
+        (11, "consumed_low"),
+    ] {
+        assert_eq!(names.common(&[Reg(reg), Reg(reg + 12)]), Some(name));
+    }
+    // The second loop starts with the count produced by the first.
+    code[3].assignments[1] = set(14, r(8));
+    let names = scan(code.clone()).unwrap();
+    assert_eq!(
+        names.common(&[Reg(2), Reg(14), Reg(19)]),
+        Some("buffered_bits")
+    );
+    code[3].assignments[1] = set(14, r(9));
+    let names = scan(code.clone()).unwrap();
+    assert_eq!(names.get(Reg(14)), None);
+    assert_eq!(names.get(Reg(19)), None);
+    // Unanchored cycles cannot provide the missing origin.
+    code[3].assignments[1] = set(14, r(19));
+    assert_eq!(scan(code).unwrap().get(Reg(14)), None);
+    let mut code = adjacent();
+    code[3].assignments[0] = set(13, Expr::load(addr(0, 56), U64));
+    assert!(scan(code).is_none());
+}
+
+#[test]
+fn input_copies_through_loops_need_a_unique_immutable_origin() {
+    let scan = |mut defs: Vec<Assignment>| {
+        let mut code = fixture();
+        code[0].assignments[0] = set(1, Expr::load(addr(14, 48), U64));
+        defs.append(&mut code[0].assignments);
+        code[0].assignments = defs;
+        recover(&Program::new(0, 18, code).unwrap(), &[Reg(14), Reg(15)])
+    };
+    // The stream pointer comes directly from the parameter. The packed
+    // state is accessed through a loop carrying an alias of that parameter.
+    let chain = vec![set(0, r(14)), set(13, r(0)), set(0, r(13))];
+    let names = scan(chain.clone()).unwrap();
+    assert_eq!(names.get(Reg(14)), Some("bit_state"));
+    assert_eq!(names.common(&[Reg(0), Reg(13)]), Some("state_base"));
+    for value in [r(15), r(16), addr(14, 8), r(17)] {
+        let mut defs = chain.clone();
+        defs.extend([set(16, r(16)), set(0, value)]);
+        assert!(scan(defs).is_none());
+    }
+    assert!(scan(vec![set(0, r(13)), set(13, r(0))]).is_none());
+    assert!(scan(vec![set(0, r(14)), set(14, r(15))]).is_none());
+}
