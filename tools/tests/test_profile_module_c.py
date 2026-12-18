@@ -54,6 +54,28 @@ SOURCE = PREFIX + FALLBACK + BODY + MAIN
 
 
 class ProfileTests(unittest.TestCase):
+    def test_placed_cases_require_matching_targets_and_direct_footer_entries(self):
+        arm = """    switch (nv_key_0) {
+    case UINT64_C(2):
+    case UINT64_C(7):
+        if (nv_target != UINT64_C(0x12)) break;
+        nv_step_2: if (!nv_begin_step(f, 0x12)) return;
+        goto nv_exit;
+    }"""
+        source = SOURCE.replace("    nv_step_2: ; /* 0x12 */", arm)
+        row = profile(source.encode())["functions"][0]
+        line = source.splitlines().index("        if (nv_target != UINT64_C(0x12)) break;") + 1
+        self.assertEqual(row["placed_cases"], [dict(keys=[2, 7], pc="0x12", label="2", line=line)])
+        self.assertEqual((row["body_step_gotos"], row["body_exit_gotos"]), (0, 1))
+        reload = arm.replace("0x12", "0x11").replace("nv_step_2", "nv_step_1")
+        for invalid in (source.replace("UINT64_C(7)", "UINT64_C(2)"),
+                        source.replace("UINT64_C(0x12)", "UINT64_C(0x11)"),
+                        source.replace("break;", "continue;"),
+                        source.replace("    case UINT64_C(7):", "    other();"),
+                        source.replace("    nv_step_1: ; /* 0x11 */", reload)):
+            with self.assertRaises(ValueError):
+                profile(invalid.encode())
+
     def test_defaults_override_and_fallback(self):
         report = profile(SOURCE.encode())
         big, small = report["functions"]

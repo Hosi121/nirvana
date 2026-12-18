@@ -11,7 +11,8 @@ the size of emitted code. Body gotos exclude the resume switch itself.
 body_budget_returns counts the explicit early returns at step labels.
 Legacy budget checks using goto remain in body_exit_gotos.
 partial_loop_heads lists the first guest PC of each local loop recovered
-in a fallback body. comparisons links each sequential comparison to its
+in a fallback body. placed_cases links key groups to their first step and
+its direct resume label. comparisons links each sequential comparison to its
 source and branch PCs. For a stored result, intervening_pcs lists the steps
 between its definition and the test. The optional inferred_operand gives static evidence
 for a role, not the provenance of an arbitrary resume value. Writebacks
@@ -33,6 +34,8 @@ LEGACY_STEP = re.compile(r"nv_step_" + LABEL + r": ; /\* (0x[0-9a-f]+) \*/")
 RECHECK = re.compile(r"nv_pending = !{1,2}\([^;]+\);")
 CASE = re.compile(r"case UINT64_C\((\d+)\):(?: (" + RECHECK.pattern + r"))?(?: goto nv_step_" + LABEL + r";)?")
 JUMP = re.compile(r"goto nv_step_" + LABEL + r";")
+SELECTOR_KEY = re.compile(r"case UINT64_C\((\d+)\):")
+TARGET_GUARD = re.compile(r"if \(nv_target != UINT64_C\((0x[0-9a-f]+)\)\) break;")
 REFILL = (r"(?:input_stream|input_cursor|bit_buffer|input_byte|shifted_buffer|refilled_buffer|"
           r"next_cursor|remaining_bytes|new_bit_count)(?:_\d+)?")
 RELOAD = re.compile(r"(?:v_\d+|phi_tmp|phi_condition|" + REFILL + r") = r\[\d+\];")
@@ -120,6 +123,7 @@ def profile_function(lines, start_line):
     reasons = {"goto": None, "locals": None}
     loop_heads = []
     if_sites = []
+    placed = []
     comparisons = []
     rechecks = set()
     refill_definitions = []
@@ -153,6 +157,17 @@ def profile_function(lines, start_line):
             steps += 1
             if lines[i - 1] == "for (;;) {":
                 loop_heads.append(match[2])
+        elif line.startswith("if (nv_target !="):
+            guard = TARGET_GUARD.fullmatch(line)
+            step = STEP.fullmatch(lines[i + 1]) or LEGACY_STEP.fullmatch(lines[i + 1])
+            keys = []
+            j = i - 1
+            while j > 1 and (key := SELECTOR_KEY.fullmatch(lines[j])):
+                keys.append(int(key[1]))
+                j -= 1
+            if not guard or not step or guard[1] != step[2] or not keys or len(set(keys)) != len(keys):
+                raise ValueError("invalid placed case guard or first step")
+            placed.append(dict(keys=keys[::-1], pc=step[2], label=step[1], line=start_line + i))
         elif match := re.fullmatch(r"/\* (goto|locals) fallback: (.*) \*/", line):
             reasons[match[1]] = unescape(match[2])
         elif match := re.fullmatch(r"/\* (\d+) register-only steps outside the direct CFG \*/", line):
@@ -252,6 +267,12 @@ def profile_function(lines, start_line):
         raise ValueError("step sites and resume cases disagree")
     if len(inline) != (len(cases) if reasons["locals"] is not None else register_only):
         raise ValueError("register-only case count disagrees with fallback markers")
+    direct = set(inline)
+    for arm in placed:
+        pc = arm["pc"]
+        if pc not in direct or cases[int(pc, 16)] != arm["label"]:
+            raise ValueError("placed case lacks a unique direct resume entry")
+        direct.remove(pc)
     count = sum(reloads.values())
     hottest = [{"assignment": text, "copies": n}
                for text, n in reloads.most_common(5) if n > 1]
@@ -261,7 +282,7 @@ def profile_function(lines, start_line):
                 register_only_steps=register_only, resume_cases=len(cases),
                 body_step_gotos=step_gotos, body_resume_gotos=resume_gotos,
                 body_exit_gotos=exit_gotos, body_budget_returns=budget_returns,
-                partial_loop_heads=loop_heads, partial_ifs=if_sites,
+                partial_loop_heads=loop_heads, partial_ifs=if_sites, placed_cases=placed,
                 direct_comparisons=len(comparisons), comparisons=comparisons,
                 refill_definitions=refill_definitions,
                 writebacks=writeback_report(writeback_steps, sites),
