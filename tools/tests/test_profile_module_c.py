@@ -110,6 +110,26 @@ nv_resume: ;
             self.assertEqual(small[name], 0)
             self.assertEqual(result["totals"][name], 1)
 
+    def test_sequential_comparisons_exclude_initialization_and_reentry(self):
+        source = SOURCE.replace("    v_1 = r[3];\n    nv_step_1:", """    int nv_pending = -1; (void)nv_pending;
+    nv_pending = nirvana_signed32(v_39) > 7;
+    nv_step_1:""").replace("    nv_step_2:", """    int const take = nv_pending < 0 ? !(r[17]) : nv_pending;
+    nv_pending = -1;
+    if (take) { goto nv_step_0; }
+    nv_step_2:""")
+        result = profile(source.encode())
+        self.assertEqual(result["totals"]["direct_comparisons"], 1)
+        big, small = result["functions"]
+        self.assertEqual(small["comparisons"], [])
+        line = source.splitlines().index("    nv_pending = nirvana_signed32(v_39) > 7;") + 1
+        self.assertEqual(big["comparisons"], [
+            dict(pc="0x10", branch_pc="0x11", line=line, condition="nirvana_signed32(v_39) > 7")
+        ])
+        for bad in (source.replace("    nv_pending = -1;", ""),
+                    source.replace("    nv_pending = nirvana_signed32(v_39) > 7;", "")):
+            with self.assertRaises(ValueError):
+                profile(bad.encode())
+
     def test_invalid_or_truncated(self):
         for source in ("int main(void) {}", PREFIX + MAIN, SOURCE[:-3],
                        SOURCE.replace("nv_resume: ;", "resume:"),

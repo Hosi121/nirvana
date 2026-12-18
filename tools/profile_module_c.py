@@ -9,7 +9,8 @@ assignments there (including defaults), with repetitions counted after the
 first identical assignment in each function. These static counts measure
 the size of emitted code. Body gotos exclude the resume switch itself.
 partial_loop_heads lists the first guest PC of each local loop recovered
-in a fallback body. Dynamic costs and live bindings are separate.
+in a fallback body. comparisons links each sequential comparison to its
+source and branch PCs. Dynamic costs and live bindings are separate.
 """
 import argparse
 from collections import Counter
@@ -44,11 +45,18 @@ def profile_function(lines, start_line):
     steps = register_only = 0
     reasons = {"goto": None, "locals": None}
     loop_heads = []
+    comparisons = []
+    current_pc = pending = None
     step_gotos = resume_gotos = exit_gotos = 0
     for i in range(2, resume):
         line = lines[i]
         if match := STEP.fullmatch(line):
-            sites.setdefault(int(match[2], 16), match[1])
+            current_pc = match[2]
+            if pending is not None:
+                if "branch_pc" in pending:
+                    raise ValueError("comparison spans more than two steps")
+                pending["branch_pc"] = current_pc
+            sites.setdefault(int(current_pc, 16), match[1])
             steps += 1
             if lines[i - 1] == "for (;;) {":
                 loop_heads.append(match[2])
@@ -56,6 +64,16 @@ def profile_function(lines, start_line):
             reasons[match[1]] = unescape(match[2])
         elif match := re.fullmatch(r"/\* (\d+) register-only steps outside the direct CFG \*/", line):
             register_only = int(match[1])
+        elif line == "nv_pending = -1;":
+            if pending is None or "branch_pc" not in pending:
+                raise ValueError("comparison reset without a branch")
+            comparisons.append(pending)
+            pending = None
+        elif line.startswith("nv_pending = "):
+            if pending is not None or current_pc is None or not line.endswith(";"):
+                raise ValueError("invalid comparison")
+            pending = dict(pc=current_pc, line=start_line + i,
+                           condition=line[len("nv_pending = "):-1])
         elif line.startswith(("nv_step_", "/*")):
             raise ValueError(f"unsupported function marker {line!r}")
         else:
@@ -63,6 +81,8 @@ def profile_function(lines, start_line):
             resume_gotos += line.count("goto nv_resume;")
             exit_gotos += line.count("goto nv_exit;")
 
+    if pending is not None:
+        raise ValueError("unterminated comparison")
     reloads = Counter()
     i = resume + 1
     while RELOAD.fullmatch(lines[i]):
@@ -105,6 +125,7 @@ def profile_function(lines, start_line):
                 register_only_steps=register_only, resume_cases=len(cases),
                 body_step_gotos=step_gotos, body_resume_gotos=resume_gotos,
                 body_exit_gotos=exit_gotos, partial_loop_heads=loop_heads,
+                direct_comparisons=len(comparisons), comparisons=comparisons,
                 register_only_pcs=inline if register_only else [],
                 resume_start_line=start_line + resume, resume_lines=i + 2 - resume,
                 resume_defaults=defaults, most_repeated_reloads=hottest,
@@ -129,7 +150,7 @@ def profile(source):
         raise ValueError("missing function or resume marker")
     functions.sort(key=lambda row: -row["lines"])
     totals = {key: sum(row[key] for row in functions)
-              for key in ("body_step_gotos", "body_resume_gotos", "body_exit_gotos",
+              for key in ("direct_comparisons", "body_step_gotos", "body_resume_gotos", "body_exit_gotos",
                           "lines", "steps", "duplicate_steps", "register_only_steps",
                           "resume_cases", "resume_lines", "resume_defaults",
                           "resume_reloads", "repeated_resume_reloads")}
