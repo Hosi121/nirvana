@@ -1,0 +1,302 @@
+{
+  "schema": "nirvana-region-comparison-v1",
+  "contract": {
+    "elf_sha256": "cf106e9c77e81ef294197a34a2a1c5df5e4212fa712b0bdad4358fd5bafd64f4",
+    "symbol": "BZ2_decompress",
+    "compiler": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+    "limits": {
+      "stage_seconds": 30,
+      "address_space_bytes": 1073741824,
+      "output_file_bytes": 16777216,
+      "saved_c_bytes": 33554432
+    },
+    "jumps_sha256": "c0922367af6138b200f859ea872e61e49aed66dca6f94f46665df4b9653547fb",
+    "pc": {
+      "parameters": [
+        3,
+        4,
+        5,
+        7,
+        12,
+        13,
+        14,
+        15
+      ],
+      "boundaries": [
+        [
+          "CALL",
+          "0x19e52"
+        ],
+        [
+          "CALL",
+          "0x1a149"
+        ],
+        [
+          "module effect",
+          "0x1a200"
+        ],
+        [
+          "module effect",
+          "0x1a6b7"
+        ],
+        [
+          "CALL",
+          "0x1ac52"
+        ],
+        [
+          "RET",
+          "0x1b33b"
+        ],
+        [
+          "CALL",
+          "0x1b779"
+        ],
+        [
+          "CALL",
+          "0x1bb37"
+        ],
+        [
+          "CALL",
+          "0x1c19b"
+        ],
+        [
+          "CALL",
+          "0x1c341"
+        ],
+        [
+          "CALL",
+          "0x1c495"
+        ],
+        [
+          "module effect",
+          "0x1c514"
+        ]
+      ],
+      "reads": 530,
+      "writes": 563
+    },
+    "result": {
+      "parameters": [
+        3,
+        4,
+        5,
+        7,
+        12,
+        13,
+        14,
+        15
+      ],
+      "boundaries": [
+        [
+          "CALL",
+          "0x19e52"
+        ],
+        [
+          "CALL",
+          "0x1a149"
+        ],
+        [
+          "module effect",
+          "0x1a200"
+        ],
+        [
+          "module effect",
+          "0x1a6b7"
+        ],
+        [
+          "CALL",
+          "0x1ac52"
+        ],
+        [
+          "RET",
+          "0x1b33b"
+        ],
+        [
+          "CALL",
+          "0x1b779"
+        ],
+        [
+          "CALL",
+          "0x1bb37"
+        ],
+        [
+          "CALL",
+          "0x1c19b"
+        ],
+        [
+          "CALL",
+          "0x1c341"
+        ],
+        [
+          "CALL",
+          "0x1c495"
+        ],
+        [
+          "module effect",
+          "0x1c514"
+        ]
+      ],
+      "reads": 530,
+      "writes": 563
+    },
+    "slots": {
+      "count": 40,
+      "contracts_sha256": "d10330473dfb1b3cef5b664141a77f1480f7d4e4ae6fdcdd0af7d75428db003d",
+      "listed_exits": 101,
+      "reads": 381,
+      "writes": 355
+    }
+  },
+  "before": {
+    "nirvana_version": "nirvana 0.1.0 git=77b29feb7e540407f74ebc3276a220a603b1a60f source_dirty=false",
+    "nirvana_sha256": "c5617dedc739008a154299bd979b3812aef8cc3cb1b53222d9510e319e538273",
+    "collector_sha256": "a7798187f61296d16b7e8a9ef91be3f9f0877c890756be73c82050c5ec1c84a5",
+    "pc": {
+      "sha256": "4d4423b4f38a7974f05f6279c03c59f263de667f2d227ec7f9354c631254c850",
+      "lines": 1325,
+      "bytes": 53583,
+      "max_line": 252,
+      "goto": 125,
+      "switches": 1,
+      "cases": 40,
+      "continues": 0,
+      "anonymous": 957,
+      "bare_declarations": 38,
+      "forever": 12,
+      "conditional": 5,
+      "expanded_conditional": 41,
+      "refill": {
+        "calls": 41,
+        "lines": 24,
+        "bytes": 1100,
+        "reads": 6,
+        "writes": 6,
+        "caller_lines": 1293
+      },
+      "ensure": {
+        "calls": 37,
+        "lines": 8,
+        "bytes": 369,
+        "reads": 1,
+        "writes": 0
+      }
+    },
+    "result": {
+      "sha256": "47dcc9470f5f36d41d9470d8d679e647a5ea7d28270ef1d7e80d7e6c3c54a76f",
+      "lines": 1345,
+      "bytes": 54926,
+      "max_line": 252,
+      "goto": 161,
+      "switches": 1,
+      "cases": 40,
+      "continues": 0,
+      "anonymous": 957,
+      "bare_declarations": 39,
+      "forever": 12,
+      "conditional": 5,
+      "expanded_conditional": 41,
+      "refill": {
+        "calls": 41,
+        "lines": 24,
+        "bytes": 1100,
+        "reads": 6,
+        "writes": 6,
+        "caller_lines": 1313
+      },
+      "ensure": {
+        "calls": 37,
+        "lines": 8,
+        "bytes": 369,
+        "reads": 1,
+        "writes": 0
+      }
+    },
+    "slots": {
+      "sources_sha256": "1d3fb2be40be91b5a3403b09b257cf4a665415bb7f8f9b4377dd752feb0ff4a9",
+      "max_line": 214,
+      "lines": 1471,
+      "bytes": 65785,
+      "goto": 0,
+      "forever": 2,
+      "conditional": 43,
+      "continues": 2,
+      "anonymous": 61
+    }
+  },
+  "after": {
+    "nirvana_version": "nirvana 0.1.0 git=2f22dec6656f72e36155a56f2edc38edc7433b69 source_dirty=false",
+    "nirvana_sha256": "f33b1e612dca6ba612ab682254ae69eb8258c3556a6ac85d2f1931fc95e94db8",
+    "collector_sha256": "a7798187f61296d16b7e8a9ef91be3f9f0877c890756be73c82050c5ec1c84a5",
+    "pc": {
+      "sha256": "4d4423b4f38a7974f05f6279c03c59f263de667f2d227ec7f9354c631254c850",
+      "lines": 1325,
+      "bytes": 53583,
+      "max_line": 252,
+      "goto": 125,
+      "switches": 1,
+      "cases": 40,
+      "continues": 0,
+      "anonymous": 957,
+      "bare_declarations": 38,
+      "forever": 12,
+      "conditional": 5,
+      "expanded_conditional": 41,
+      "refill": {
+        "calls": 41,
+        "lines": 24,
+        "bytes": 1100,
+        "reads": 6,
+        "writes": 6,
+        "caller_lines": 1293
+      },
+      "ensure": {
+        "calls": 37,
+        "lines": 8,
+        "bytes": 369,
+        "reads": 1,
+        "writes": 0
+      }
+    },
+    "result": {
+      "sha256": "262f02186ed84cdbe1397d758669f2dd62e059776280d64d23f54a8684359384",
+      "lines": 1345,
+      "bytes": 54839,
+      "max_line": 252,
+      "goto": 151,
+      "switches": 1,
+      "cases": 40,
+      "continues": 0,
+      "anonymous": 957,
+      "bare_declarations": 39,
+      "forever": 12,
+      "conditional": 5,
+      "expanded_conditional": 41,
+      "refill": {
+        "calls": 41,
+        "lines": 24,
+        "bytes": 1100,
+        "reads": 6,
+        "writes": 6,
+        "caller_lines": 1313
+      },
+      "ensure": {
+        "calls": 37,
+        "lines": 8,
+        "bytes": 369,
+        "reads": 1,
+        "writes": 0
+      }
+    },
+    "slots": {
+      "sources_sha256": "1d3fb2be40be91b5a3403b09b257cf4a665415bb7f8f9b4377dd752feb0ff4a9",
+      "max_line": 214,
+      "lines": 1471,
+      "bytes": 65785,
+      "goto": 0,
+      "forever": 2,
+      "conditional": 43,
+      "continues": 2,
+      "anonymous": 61
+    }
+  }
+}
