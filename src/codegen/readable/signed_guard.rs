@@ -9,6 +9,7 @@ use BinaryOp::{And, Eq, Ne, Or, Shr, Sub, Xor};
 enum Operand {
     Register(Reg),
     Immediate(i64),
+    Scaled { reg: Reg, scale: u32, bias: u32 },
 }
 
 #[derive(Debug, PartialEq)]
@@ -35,8 +36,48 @@ pub(super) fn render(printer: &Printer<'_>, condition: &Expr, invert: bool) -> O
     let right = match cmp.right {
         Operand::Immediate(k) => k.to_string(),
         Operand::Register(reg) => signed(reg),
+        Operand::Scaled { reg, scale, bias } => format!(
+            "nirvana_signed32((uint64_t){} * {scale} + {bias})",
+            printer.register(reg)
+        ),
     };
     Some(format!("{} {} {right}", signed(cmp.register), cmp.operator))
+}
+
+/// Compare x against the low word of y * scale + bias. The subtraction
+/// discards any high bits. Equality instead sees the entire sum, so it
+/// needs a truncation or proof that the bias cannot carry out of bit 31.
+fn scaled(expr: &Expr, width: Width, truncated: bool) -> Option<Operand> {
+    if width != Width::U32 {
+        return None;
+    }
+    let whole = low(expr, width);
+    let (product, Expr::Const(bias)) = pair(whole.unwrap_or(expr), BinaryOp::Add)? else {
+        return None;
+    };
+    let bias = u32::try_from(*bias).ok()?;
+    let narrowed = low(product, width);
+    let (Expr::Register(reg), Expr::Const(scale)) =
+        pair(narrowed.unwrap_or(product), BinaryOp::Mul)?
+    else {
+        return None;
+    };
+    let scale = u32::try_from(*scale).ok()?;
+    if scale == 0 {
+        return None;
+    }
+    if !truncated && whole.is_none() {
+        // All low products are multiples of g = gcd(scale, 2^32).
+        // Their largest possible value is 2^32 - g.
+        if narrowed.is_none() || bias >= 1u32 << scale.trailing_zeros() {
+            return None;
+        }
+    }
+    Some(Operand::Scaled {
+        reg: *reg,
+        scale,
+        bias,
+    })
 }
 
 fn pair(expr: &Expr, kind: BinaryOp) -> Option<(&Expr, &Expr)> {
@@ -118,7 +159,7 @@ fn recover(
         let (bits, mask) = pair(masked, And)?;
         let (signs, changed) = pair(bits, And)?;
         let (x, y) = pair(signs, Xor)?;
-        let raw = |r| word(r, width, |_, _| true);
+        let raw = |r| word(r, width, |_, _| true).or_else(|| scaled(r, width, true));
         if *z != Expr::Const(0)
             || *mask != Expr::Const(1 << (width.bits() - 1))
             || pair(changed, Xor)? != (x, result)
@@ -134,7 +175,7 @@ fn recover(
     let Operand::Register(register) = word(left, width, &fits)? else {
         return None;
     };
-    let rhs = word(right, width, &fits)?;
+    let rhs = word(right, width, &fits).or_else(|| scaled(right, width, false))?;
     if rhs == Operand::Register(register)
         || zero.is_some_and(|eq| pair(eq, Eq) != Some((left, right)))
     {
@@ -332,6 +373,78 @@ mod tests {
             pair(&less, Xor).unwrap().1.clone(),
         );
         assert!(recover(&binary(Or, equal, wrong), false, |_, _| false).is_none());
+    }
+
+    #[test]
+    fn scaled_bound_must_agree_at_every_use_and_cannot_carry_past_the_mask() {
+        let width = Width::U32;
+        let x = Register(Reg(0));
+        let low = |v| binary(And, v, Const(width.mask()));
+        let term = |scale, bias, mask| {
+            let product = binary(BinaryOp::Mul, Register(Reg(1)), Const(scale));
+            binary(
+                BinaryOp::Add,
+                if mask { low(product) } else { product },
+                Const(bias),
+            )
+        };
+        let compare = |raw, limit: Expr| {
+            let diff = low(binary(Sub, x.clone(), raw));
+            let sf = binary(Shr, diff.clone(), Const(31));
+            let bits = binary(
+                And,
+                binary(Xor, x.clone(), limit.clone()),
+                binary(Xor, x.clone(), diff),
+            );
+            let of = binary(Ne, binary(And, bits, Const(1 << 31)), Const(0));
+            binary(Or, binary(Eq, x.clone(), limit), binary(Xor, sf, of))
+        };
+        let raw = term(100_000, 10, false);
+        let limit = term(100_000, 10, true);
+        let expr = compare(raw.clone(), limit.clone());
+        let fits = |r, w| r == Reg(0) && w == width;
+        let cmp = recover(&expr, false, fits).unwrap();
+        assert_eq!(cmp.operator, "<=");
+        assert_eq!(
+            cmp.right,
+            Operand::Scaled {
+                reg: Reg(1),
+                scale: 100_000,
+                bias: 10
+            }
+        );
+        let mut m = Machine::new(2, &[0, 0], 0).unwrap();
+        for y in [0u64, 1, 21474, 21475, 42949, 42950, 1 << 32, u64::MAX] {
+            let rhs = (y as u32).wrapping_mul(100_000).wrapping_add(10);
+            for v in [
+                0,
+                1,
+                1 << 31,
+                u32::MAX,
+                rhs.wrapping_sub(1),
+                rhs,
+                rhs.wrapping_add(1),
+            ] {
+                m.registers[0] = v.into();
+                m.registers[1] = y;
+                assert_eq!(expr.evaluate(&m).unwrap() != 0, (v as i32) <= (rhs as i32));
+            }
+        }
+        for changed in [
+            compare(raw.clone(), raw.clone()),
+            compare(term(100_000, 11, false), limit.clone()),
+            compare(term(100_032, 10, false), limit),
+            compare(term(100_000, 32, false), term(100_000, 32, true)),
+            compare(term(37, 1, false), term(37, 1, true)),
+        ] {
+            assert!(recover(&changed, false, fits).is_none());
+        }
+        for (scale, bias) in [(100_000, 31), (37, 0)] {
+            let ok = compare(term(scale, bias, false), term(scale, bias, true));
+            assert!(recover(&ok, false, fits).is_some());
+        }
+        let wrapped = term(37, 1, false);
+        assert!(recover(&compare(wrapped.clone(), low(wrapped)), false, fits).is_some());
     }
 
     #[test]

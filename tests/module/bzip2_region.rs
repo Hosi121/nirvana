@@ -310,6 +310,76 @@ int main(void) {{
     }
 }
 
+#[test]
+#[ignore = "requires pinned bzip2 ELF; see docs/evaluation.md"]
+fn slot16_compares_the_assembled_position_to_a_wrapping_signed_limit() {
+    let m = decompress();
+    let region = module_region::recover_slot(&m, 16).unwrap();
+    let output = region.emit().unwrap();
+    assert_eq!(output.parameters, [Reg(3)]);
+    let body = output
+        .code
+        .split_once("uint64_t nirvana_readable(")
+        .unwrap()
+        .1;
+    assert!(
+        body.contains(" <= nirvana_signed32(")
+            && body.contains(" * 100000 + 10)")
+            && !body.contains(" >> 31"),
+        "{body}"
+    );
+    let mut probe = Probe::<256>::new(&m, &region, &output);
+    let mut regs = m.initial_registers();
+    regs[3] = BASE + STATE as u64;
+    // Consume a byte already in the bit buffer. The upper 24 position
+    // bits come from the state field, including the eventual sign bit.
+    for size in [
+        0u32,
+        1,
+        9,
+        21_474,
+        21_475,
+        42_949,
+        42_950,
+        0x80000000,
+        u32::MAX,
+    ] {
+        let limit = size.wrapping_mul(100_000).wrapping_add(10);
+        for position in [
+            0,
+            1,
+            limit.wrapping_sub(1),
+            limit,
+            limit.wrapping_add(1),
+            0x7fffffff,
+            0x80000000,
+            u32::MAX,
+        ] {
+            let mut memory = [0x55; 256];
+            for (offset, value) in [
+                (32, position & 255),
+                (36, 8),
+                (40, size),
+                (56, position >> 8),
+            ] {
+                memory[STATE + offset..STATE + offset + 4].copy_from_slice(&value.to_le_bytes());
+            }
+            let (exit, observed) = probe.record(&regs, &memory);
+            let ok = (position as i32) >= 0 && (position as i32) <= (limit as i32);
+            assert_eq!(
+                exit,
+                if ok { 0x1a609 } else { 0x1ae20 },
+                "{position:#x}, {limit:#x}"
+            );
+            memory[STATE + 8..STATE + 12].copy_from_slice(&27u32.to_le_bytes());
+            memory[STATE + 36..STATE + 40].fill(0);
+            memory[STATE + 56..STATE + 60].copy_from_slice(&position.to_le_bytes());
+            assert_eq!(observed, memory);
+        }
+    }
+    assert_eq!(probe.check(16), 144);
+}
+
 // Slots 17, 18 and 21 load the live bit count and recover the current
 // index from XMM0. The high 96 bits must not affect MOVD's integer output.
 #[test]
