@@ -38,7 +38,8 @@ pub(super) fn select(original: &Program) -> SelectedWebs {
             return selected;
         }
     };
-    let structure = super::structure_recovery::recover(candidate.program());
+    let structure = super::structure_recovery::Retry::after(original, &selected.structure)
+        .recover(candidate.program());
     if selected.structure.is_ok()
         && let Err(reason) = structure
     {

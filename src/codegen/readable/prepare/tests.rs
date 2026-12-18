@@ -64,7 +64,8 @@ fn checked_display_rebinds_storage_to_the_actual_dce_result() {
     let expanded = source(true);
     let before = WidthAnalysis::before_presentation(&expanded);
     assert_eq!(before.width(Reg(1)), Width::U64);
-    let (candidate, analysis, _, ()) = checked_display(expanded.clone(), false, ()).unwrap();
+    let (candidate, analysis, _, ()) =
+        checked_display(Retry::default(), expanded.clone(), false, ()).unwrap();
     assert_ne!(candidate.instructions(), expanded.instructions());
     assert_eq!(analysis.width(Reg(1)), Width::U8);
     let display = Arc::new(candidate);

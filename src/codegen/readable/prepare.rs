@@ -9,6 +9,7 @@ use crate::transform::reduce::ReductionError;
 use std::sync::Arc;
 
 use super::provenance::{CapturePolicy, WidthAnalysis};
+use super::structure_recovery::Retry;
 use super::{StorageProvenance, WebRecovery, webs};
 
 #[cfg(test)]
@@ -60,6 +61,7 @@ type CheckedDisplay<E> = (
     E,
 );
 fn checked_display<E>(
+    retry: Retry<'_>,
     expanded: Program,
     structured_before: bool,
     evidence: E,
@@ -68,7 +70,7 @@ fn checked_display<E>(
     if !crate::transform::display_dce::validate(&expanded, &candidate) {
         return None;
     }
-    let structure = super::structure_recovery::recover(&candidate);
+    let structure = retry.recover(&candidate);
     if structured_before && structure.is_err() {
         return None;
     }
@@ -120,6 +122,7 @@ fn prepare_selected(
     capture: CapturePolicy,
 ) -> Result<PreparedFunction, ReductionError> {
     let input = selected.program.as_ref().unwrap_or(original);
+    let retry = Retry::after(input, &selected.structure);
     let masked = crate::transform::load_mask::propose(input, parameters).and_then(|candidate| {
         crate::transform::load_mask::validate(input, &candidate, parameters)
             .ok()
@@ -141,16 +144,17 @@ fn prepare_selected(
     // Each paired rewrite has its own correspondence evidence. Recover a
     // fresh tree from that same program, while retaining the source certificate.
     let structure = if masked.is_some() {
-        super::structure_recovery::recover(input)
+        retry.recover(input)
     } else {
         selected.structure.clone()
     };
+    let retry = Retry::after(input, &structure);
     // SSA facts cross predecessor edges and loop phis. Check the actual
     // constant rewrite and subsequent DCE before rebuilding structure/widths.
     let constants =
         crate::dataflow::ssa_constants::ConstantPlan::analyze(&program).and_then(|plan| {
             let (expanded, evidence) = plan.propose(&program)?;
-            checked_display(expanded, structure.is_ok(), evidence)
+            checked_display(retry, expanded, structure.is_ok(), evidence)
         });
     let (program, widths, structure, ssa_constants) = match constants {
         Some((program, widths, structure, evidence)) => {
@@ -160,7 +164,7 @@ fn prepare_selected(
     };
     let bits = crate::dataflow::known_bits::BitPlan::analyze(&program).and_then(|plan| {
         let (expanded, evidence) = plan.propose(&program)?;
-        checked_display(expanded, structure.is_ok(), evidence)
+        checked_display(retry, expanded, structure.is_ok(), evidence)
     });
     let (mut program, mut widths, mut structure, known_bits) = match bits {
         Some((p, w, s, e)) => (p, w, s, Some(e)),
@@ -193,7 +197,7 @@ fn prepare_selected(
             // Reload identities can expose equal pure operands. Normalize
             // before dependency/allocation analysis and strict C diagnostics.
             let displayed = presentation_program(&lowered, &width).ok()?;
-            checked_display(displayed, structure.is_ok(), plan.evidence())
+            checked_display(retry, displayed, structure.is_ok(), plan.evidence())
         });
         let Some((next, bounds, structured, evidence)) = memory else {
             break;
@@ -210,7 +214,12 @@ fn prepare_selected(
     // snapshots retain historical numerators; independent DCE removes pure work.
     let arithmetic =
         crate::model::expression_ir::ExpressionPlan::analyze(&program).and_then(|plan| {
-            checked_display(plan.lower(&program)?, structure.is_ok(), plan.evidence())
+            checked_display(
+                retry,
+                plan.lower(&program)?,
+                structure.is_ok(),
+                plan.evidence(),
+            )
         });
     let (program, widths, structure, expression_evidence) = match arithmetic {
         Some((program, widths, structure, evidence)) => {
@@ -221,6 +230,7 @@ fn prepare_selected(
     let semantic = crate::model::semantic_ir::SemanticPlan::analyze(&program).and_then(|plan| {
         let lowering = std::sync::Arc::new(plan.lowering(&program)?);
         let (p, w, s, e) = checked_display(
+            retry,
             lowering.program().clone(),
             structure.is_ok(),
             lowering.evidence(),
@@ -235,7 +245,12 @@ fn prepare_selected(
     // checked pair and private-temporary contract, before final allocation.
     let check = |lowering: crate::transform::load_consumer::Lowering| {
         let lowering = Arc::new(lowering);
-        checked_display(lowering.program().clone(), structure.is_ok(), lowering)
+        checked_display(
+            retry,
+            lowering.program().clone(),
+            structure.is_ok(),
+            lowering,
+        )
     };
     let consumers = crate::transform::load_consumer::lower_memory_values(&program, parameters)
         .and_then(&check)
