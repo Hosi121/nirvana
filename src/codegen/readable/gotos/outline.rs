@@ -1,10 +1,11 @@
 //! Share repeated single-byte refills across checked pre-test loops.
-//! The test, stream reload (if present) and no-input destination stay at
-//! the original site. Only identical ordered statements are shared.
+//! Only identical ordered statements are shared. Loop tests and stream
+//! reloads have their own proof, independent of the one-byte helper.
 use super::*;
 use crate::dataflow::allocation::dead_on_entry;
 use std::ops::Range;
 
+mod repeat;
 #[cfg(test)]
 mod tests;
 
@@ -92,21 +93,28 @@ impl Bodies {
             }
         }
         let dead = dead_on_entry(printer.source_program, &slots)?;
-        self.replace(code, &dead, names)
+        let proof = repeat::Proof::collect(printer, names);
+        self.replace(code, &dead, names, proof.as_ref())
     }
 
-    fn replace(&self, code: &str, dead: &BTreeSet<BlockId>, names: &Labels) -> Option<String> {
+    fn replace(
+        &self,
+        code: &str,
+        dead: &BTreeSet<BlockId>,
+        names: &Labels,
+        proof: Option<&repeat::Proof>,
+    ) -> Option<String> {
         let labels = dead
             .iter()
             .map(|&id| names.name(id))
             .collect::<BTreeSet<_>>();
-        let mut groups = BTreeMap::<String, Vec<Site>>::new();
+        let mut groups = BTreeMap::<String, Vec<(&Span, Site)>>::new();
         for span in &self.closed {
             if dead.contains(&span.header)
                 && dead.contains(&span.first)
                 && let Some((body, site)) = site(code, span.text.clone(), &labels)
             {
-                groups.entry(body).or_default().push(site);
+                groups.entry(body).or_default().push((span, site));
             }
         }
         let (body, sites) = groups.into_iter().max_by_key(|(_, sites)| sites.len())?;
@@ -119,17 +127,25 @@ impl Bodies {
         result.push_str("static inline int refill_byte(struct nirvana_memory m, uint64_t state_base,\n                               uint64_t input_stream, uint32_t *bit_count) {\n");
         result.push_str(&body);
         result.push_str("    *bit_count = buffered_bits;\n    return 1;\n}\n\n");
+        let mut calls: Vec<_> = sites
+            .iter()
+            .map(|(_, site)| Replacement {
+                range: site.range.clone(),
+                text: format!(
+                    "{}if (!refill_byte(m, state_base, input_stream, &buffered_bits)) goto {};\n",
+                    site.indent, site.exit
+                ),
+            })
+            .collect();
+        if proof.is_some_and(|proof| proof.replace(code, &sites, &mut calls)) {
+            result.push_str(repeat::HELPER);
+        }
         let mut caller = String::new();
         let mut offset = start;
-        for site in sites {
-            caller.push_str(code.get(offset..site.range.start)?);
-            writeln!(
-                caller,
-                "{}if (!refill_byte(m, state_base, input_stream, &buffered_bits)) goto {};",
-                site.indent, site.exit
-            )
-            .unwrap();
-            offset = site.range.end;
+        for call in calls {
+            caller.push_str(code.get(offset..call.range.start)?);
+            caller.push_str(&call.text);
+            offset = call.range.end;
         }
         caller.push_str(code.get(offset..)?);
         // Omit a caller declaration only if nothing else refers to it.
@@ -148,6 +164,11 @@ impl Bodies {
         result.push_str(&caller);
         (result.len() < code.len()).then_some(result)
     }
+}
+
+struct Replacement {
+    range: Range<usize>,
+    text: String,
 }
 
 struct Site {

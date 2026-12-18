@@ -1085,7 +1085,31 @@ fn entry_projection_reaches_all_states_and_observes_actual_targets_and_ram() {
                 .count(),
             1
         );
-        assert_eq!(output.code.matches("!refill_byte(").count(), 41);
+        // Four header loops keep the stream captured at function entry.
+        // The other 37 reload it inside the loop, including on retries.
+        assert_eq!(output.code.matches("!refill_byte(").count(), 5);
+        assert_eq!(
+            output
+                .code
+                .matches("static inline int ensure_bits(")
+                .count(),
+            1
+        );
+        assert_eq!(output.code.matches("!ensure_bits(").count(), 37);
+        for (required, count) in [
+            ("1", 9),
+            ("3", 1),
+            ("5", 1),
+            ("8", 22),
+            ("15", 1),
+            ("bit_width", 3),
+        ] {
+            let call = format!("!ensure_bits(m, state_base, &buffered_bits, {required})");
+            assert_eq!(output.code.matches(&call).count(), count, "missing {call}");
+        }
+        assert!(output.code.contains(
+            "while (nirvana_signed32(*bit_count) < nirvana_signed32(required)) {\n        uint64_t input_stream = read64(state_base);\n        if (!refill_byte(m, state_base, input_stream, bit_count)) return 0;"
+        ));
         for fragment in [
             "frame_base = stack_pointer - 296;",
             "read32(frame_base + 64)",
@@ -1123,7 +1147,7 @@ fn entry_projection_reaches_all_states_and_observes_actual_targets_and_ram() {
                 .code
                 .matches("input_stream = read64(state_base);")
                 .count(),
-            37
+            1
         );
         assert_eq!(
             output
@@ -1136,21 +1160,16 @@ fn entry_projection_reaches_all_states_and_observes_actual_targets_and_ram() {
         assert_eq!(
             output
                 .code
-                .matches("nirvana_signed32(bit_width) > nirvana_signed32(buffered_bits)")
+                .matches("!refill_byte(m, state_base, input_stream, &buffered_bits)")
                 .count(),
-            3
+            4
         );
-        // All state entries plus the initial header refill. The dynamic
-        // widths place the counter on the right side of the comparison.
         assert_eq!(
             output
                 .code
-                .lines()
-                .filter(|line| {
-                    line.contains("while (") && line.contains("nirvana_signed32(buffered_bits)")
-                })
+                .matches("while (nirvana_signed32(buffered_bits) <= 7)")
                 .count(),
-            41
+            4
         );
         for role in [
             "bit_state",

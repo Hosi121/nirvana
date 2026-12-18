@@ -865,7 +865,10 @@ fn emit_prepared_layout(
     // candidates and metadata rendering must not add unused definitions.
     let bit_helpers = idioms::definitions(&code);
     if !bit_helpers.is_empty() {
-        let start = code.find(&declaration).expect("function declaration");
+        let start = code
+            .find("static inline int refill_byte(")
+            .or_else(|| code.find(&declaration))
+            .expect("function declaration");
         code.insert_str(start, &bit_helpers);
     }
     super::late_names::annotate(
