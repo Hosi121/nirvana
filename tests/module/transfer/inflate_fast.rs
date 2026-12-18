@@ -162,10 +162,38 @@ fn samples(nested: bool) -> Vec<Sample> {
         s.bits.copy(3, distance, nested);
         cases.push(s);
     }
+    // Read the last three window bytes, then two at index zero, then
+    // switch to the output just produced. Cover both sides of the loop
+    // that copies any remaining output in groups of three.
+    for len in [7, 18] {
+        let mut s = Sample::new(Exit::End, len);
+        s.history = 32768;
+        s.next = 2;
+        s.bits.copy(len, 5, nested);
+        cases.push(s);
+    }
     for s in &mut cases {
         s.bits.symbol(256);
     }
     cases
+}
+
+fn long_codes() -> Vec<Sample> {
+    // The two final codes of the complete trees are 0x7ffe and 0x7fff.
+    // Vary the initial bit count over 0..7. Some lengths need a new byte,
+    // and the 13-bit distance can need *two* bytes after its 15-bit code.
+    (0..8)
+        .map(|i| {
+            let mut s = Sample::new(Exit::End, 227 + 4 * i);
+            s.history = 32768;
+            s.bits.code(0x7fff, 15); // length code 284
+            s.bits.put(i * 4, 5);
+            s.bits.code(0x7fff, 15); // distance code 29
+            s.bits.put(8191 * i / 7, 13);
+            s.bits.code(0x7ffe, 15); // end of block
+            s
+        })
+        .collect()
 }
 
 #[test]
@@ -187,8 +215,8 @@ fn fast_decoder_matches_native_stream_updates_window_copies_and_errors() {
     let mut sites = BTreeSet::new();
     let mut steps = 0;
     let mut exits = [0; 3];
-    for nested in [false, true] {
-        for (i, s) in samples(nested).into_iter().enumerate() {
+    for (kind, cases) in [(0, samples(false)), (1, samples(true)), (2, long_codes())] {
+        for (i, s) in cases.into_iter().enumerate() {
             let held = i % 8;
             let (hold, mut bytes) = s.bits.bytes(held);
             if s.minimum_input {
@@ -212,11 +240,11 @@ fn fast_decoder_matches_native_stream_updates_window_copies_and_errors() {
                     hold,
                     s.history as u64,
                     s.next as u64,
-                    u64::from(nested),
+                    kind,
                 ],
                 &bytes,
             );
-            let case = format!("nested={nested} sample={i} held={held} bytes={bytes:x?}");
+            let case = format!("table={kind} sample={i} held={held} bytes={bytes:x?}");
             let oracle = run(&original, &request);
             let frame = (oracle.len() - 24) / 2;
             assert!(frame < 49152 - 104);
@@ -225,6 +253,9 @@ fn fast_decoder_matches_native_stream_updates_window_copies_and_errors() {
             let word = |i: usize| u64::from_le_bytes(words[8 * i..8 * i + 8].try_into().unwrap());
             assert_eq!(word(0), s.exit as u64, "{case}");
             assert!(word(1) <= bytes.len() as u64, "{case}");
+            if kind == 2 {
+                assert_eq!(word(1), (63 - held).div_ceil(8) as u64, "{case}");
+            }
             assert_eq!(word(2), s.written as u64, "{case}");
             exits[s.exit as usize] += 1;
             let mut ram = m.image.memory.clone();
@@ -273,8 +304,7 @@ fn fast_decoder_matches_native_stream_updates_window_copies_and_errors() {
             check_region(&reader, &input, &case, 0x1acfc, Some(rax), memory);
         }
     }
-    assert_eq!(exits, [4, 196, 12]);
-    assert!(sites.len() >= 389);
+    assert_eq!(exits, [4, 208, 12]);
     let missed: Vec<_> = m
         .program
         .instructions()
@@ -282,8 +312,9 @@ fn fast_decoder_matches_native_stream_updates_window_copies_and_errors() {
         .map(|step| step.address())
         .filter(|pc| !sites.contains(pc))
         .collect();
+    assert!(missed.is_empty(), "unvisited instructions: {missed:#x?}");
     eprintln!(
-        "inflate_fast: {exits:?} at LEN/TYPE/BAD, {steps} steps, {} PCs, missed {missed:#x?}",
+        "inflate_fast: {exits:?} at LEN/TYPE/BAD, {steps} steps, {} PCs",
         sites.len()
     );
 }

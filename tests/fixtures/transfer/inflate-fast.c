@@ -48,17 +48,28 @@ static void snapshot(void) {
     assert(fwrite(image, sizeof(image), 1, stdout) == 1);
 }
 
-static void tables(int nested) {
+/* A complete prefix tree with one symbol of each length 1..14 and
+ * two of length 15. The latter force the longest input refills. */
+static void deep_lengths(unsigned short *lengths, int n, int penultimate, int last) {
+    memset(lengths, 0, n * sizeof(*lengths));
+    for (int i = 0; i < 14; ++i) lengths[i] = i + 1;
+    lengths[penultimate] = lengths[last] = 15;
+}
+
+static void tables(unsigned kind) {
+    int nested = kind == 1;
     unsigned short lengths[288], work[288];
     code *table = f.state.codes;
     f.state.lenbits = nested ? 7 : 9;
-    f.state.distbits = nested ? 1 : 5;
+    f.state.distbits = kind == 2 ? 6 : nested ? 1 : 5;
     for (int i = 0; i < 288; ++i)
         lengths[i] = i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8;
+    if (kind == 2) deep_lengths(lengths, 288, 256, 284);
     f.state.lencode = table;
     assert(inflate_table(LENS, lengths, 288, &table, &f.state.lenbits, work) == 0);
     for (int i = 0; i < 32; ++i)
         lengths[i] = !nested ? 5 : i == 0 ? 1 : i == 1 ? 5 : 6;
+    if (kind == 2) deep_lengths(lengths, 32, 28, 29);
     f.state.distcode = table;
     assert(inflate_table(DISTS, lengths, 32, &table, &f.state.distbits, work) == 0);
 }
@@ -95,7 +106,8 @@ int main(void) {
     f.state.wnext = (unsigned)header[7];
     f.state.window = f.window;
     f.state.sane = 1;
-    tables(header[8] != 0);
+    assert(header[8] <= 2);
+    tables((unsigned)header[8]);
     snapshot();
     inflate_fast(s, (unsigned)(output + prefix));
     snapshot();
