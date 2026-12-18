@@ -1,0 +1,272 @@
+{
+  "schema": "nirvana-region-comparison-v1",
+  "contract": {
+    "elf_sha256": "cf106e9c77e81ef294197a34a2a1c5df5e4212fa712b0bdad4358fd5bafd64f4",
+    "symbol": "BZ2_decompress",
+    "compiler": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+    "limits": {
+      "stage_seconds": 30,
+      "address_space_bytes": 1073741824,
+      "output_file_bytes": 16777216,
+      "saved_c_bytes": 33554432
+    },
+    "jumps_sha256": "c0922367af6138b200f859ea872e61e49aed66dca6f94f46665df4b9653547fb",
+    "pc": {
+      "parameters": [
+        3,
+        4,
+        5,
+        7,
+        12,
+        13,
+        14,
+        15
+      ],
+      "boundaries": [
+        [
+          "CALL",
+          "0x19e52"
+        ],
+        [
+          "CALL",
+          "0x1a149"
+        ],
+        [
+          "module effect",
+          "0x1a200"
+        ],
+        [
+          "module effect",
+          "0x1a6b7"
+        ],
+        [
+          "CALL",
+          "0x1ac52"
+        ],
+        [
+          "RET",
+          "0x1b33b"
+        ],
+        [
+          "CALL",
+          "0x1b779"
+        ],
+        [
+          "CALL",
+          "0x1bb37"
+        ],
+        [
+          "CALL",
+          "0x1c19b"
+        ],
+        [
+          "CALL",
+          "0x1c341"
+        ],
+        [
+          "CALL",
+          "0x1c495"
+        ],
+        [
+          "module effect",
+          "0x1c514"
+        ]
+      ],
+      "reads": 530,
+      "writes": 563
+    },
+    "result": {
+      "parameters": [
+        3,
+        4,
+        5,
+        7,
+        12,
+        13,
+        14,
+        15
+      ],
+      "boundaries": [
+        [
+          "CALL",
+          "0x19e52"
+        ],
+        [
+          "CALL",
+          "0x1a149"
+        ],
+        [
+          "module effect",
+          "0x1a200"
+        ],
+        [
+          "module effect",
+          "0x1a6b7"
+        ],
+        [
+          "CALL",
+          "0x1ac52"
+        ],
+        [
+          "RET",
+          "0x1b33b"
+        ],
+        [
+          "CALL",
+          "0x1b779"
+        ],
+        [
+          "CALL",
+          "0x1bb37"
+        ],
+        [
+          "CALL",
+          "0x1c19b"
+        ],
+        [
+          "CALL",
+          "0x1c341"
+        ],
+        [
+          "CALL",
+          "0x1c495"
+        ],
+        [
+          "module effect",
+          "0x1c514"
+        ]
+      ],
+      "reads": 530,
+      "writes": 563
+    },
+    "slots": {
+      "count": 40,
+      "contracts_sha256": "d10330473dfb1b3cef5b664141a77f1480f7d4e4ae6fdcdd0af7d75428db003d",
+      "listed_exits": 101,
+      "reads": 381,
+      "writes": 355
+    }
+  },
+  "before": {
+    "nirvana_version": "nirvana 0.1.0 git=13062fd941f95cb2c0f9cd38c4b7864cc8e161df source_dirty=false",
+    "nirvana_sha256": "3c7d735cd6e1f71d8fbf6efd529ae13d58160ed0d61a63c66428c83f6505a141",
+    "collector_sha256": "b32c6216c1170694d5d5f92bfea77c46dbeab247bc9b82ac4407110284b87288",
+    "pc": {
+      "sha256": "fdcb82687f1b22390725372da32b23feb445e3173042741a4a977c8bd617c640",
+      "lines": 3202,
+      "bytes": 108655,
+      "max_line": 294,
+      "goto": 354,
+      "switches": 0,
+      "cases": 0,
+      "continues": 0,
+      "anonymous": 3967,
+      "bare_declarations": 831,
+      "forever": 0,
+      "conditional": 0,
+      "expanded_conditional": 0
+    },
+    "result": {
+      "sha256": "b2cef094728838eb0c9a03ad74ec08015569be2dcb92c066cfabe174a3bebbea",
+      "lines": 3221,
+      "bytes": 109530,
+      "max_line": 294,
+      "goto": 356,
+      "switches": 0,
+      "cases": 0,
+      "continues": 0,
+      "anonymous": 3982,
+      "bare_declarations": 831,
+      "forever": 0,
+      "conditional": 0,
+      "expanded_conditional": 0
+    },
+    "slots": {
+      "sources_sha256": "36ccf6f3582bfd353112187ce20d396a5189d5700febe004200ac97c3925d0c7",
+      "max_line": 214,
+      "lines": 1471,
+      "bytes": 68506,
+      "goto": 0,
+      "forever": 2,
+      "conditional": 43,
+      "continues": 2,
+      "anonymous": 61
+    }
+  },
+  "after": {
+    "nirvana_version": "nirvana 0.1.0 git=77b29feb7e540407f74ebc3276a220a603b1a60f source_dirty=false",
+    "nirvana_sha256": "c5617dedc739008a154299bd979b3812aef8cc3cb1b53222d9510e319e538273",
+    "collector_sha256": "a7798187f61296d16b7e8a9ef91be3f9f0877c890756be73c82050c5ec1c84a5",
+    "pc": {
+      "sha256": "4d4423b4f38a7974f05f6279c03c59f263de667f2d227ec7f9354c631254c850",
+      "lines": 1325,
+      "bytes": 53583,
+      "max_line": 252,
+      "goto": 125,
+      "switches": 1,
+      "cases": 40,
+      "continues": 0,
+      "anonymous": 957,
+      "bare_declarations": 38,
+      "forever": 12,
+      "conditional": 5,
+      "expanded_conditional": 41,
+      "refill": {
+        "calls": 41,
+        "lines": 24,
+        "bytes": 1100,
+        "reads": 6,
+        "writes": 6,
+        "caller_lines": 1293
+      },
+      "ensure": {
+        "calls": 37,
+        "lines": 8,
+        "bytes": 369,
+        "reads": 1,
+        "writes": 0
+      }
+    },
+    "result": {
+      "sha256": "47dcc9470f5f36d41d9470d8d679e647a5ea7d28270ef1d7e80d7e6c3c54a76f",
+      "lines": 1345,
+      "bytes": 54926,
+      "max_line": 252,
+      "goto": 161,
+      "switches": 1,
+      "cases": 40,
+      "continues": 0,
+      "anonymous": 957,
+      "bare_declarations": 39,
+      "forever": 12,
+      "conditional": 5,
+      "expanded_conditional": 41,
+      "refill": {
+        "calls": 41,
+        "lines": 24,
+        "bytes": 1100,
+        "reads": 6,
+        "writes": 6,
+        "caller_lines": 1313
+      },
+      "ensure": {
+        "calls": 37,
+        "lines": 8,
+        "bytes": 369,
+        "reads": 1,
+        "writes": 0
+      }
+    },
+    "slots": {
+      "sources_sha256": "1d3fb2be40be91b5a3403b09b257cf4a665415bb7f8f9b4377dd752feb0ff4a9",
+      "max_line": 214,
+      "lines": 1471,
+      "bytes": 65785,
+      "goto": 0,
+      "forever": 2,
+      "conditional": 43,
+      "continues": 2,
+      "anonymous": 61
+    }
+  }
+}

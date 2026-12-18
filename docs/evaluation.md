@@ -382,6 +382,42 @@ NIRVANA_BZIP2_ELF="$INPUTS/bzip2/bzip2" \
 
 [監査ツール](../tools/audit_region_slots.py)は終了時に集計を表示します。各枠のCと詳細を残す場合は空の保存先に `report.json`、`jumps.json`、`s0.c` から `s39.c` を退避します。自分で生成し信頼できる保存先を `NIRVANA_BZIP2_REGION_REPLAY` に指定すると、全枠の検査で引数と境界を確認した後、そのCをコンパイルして実行します。
 
+#### bzip2の関数入口から状態保存まで
+
+[未編集の `module-result-c`](research/bzip2-entry-result.c#L160) は関数の入口 `0x19bd0` から始まります。`BZ2_decompress` のヘッダ検査、再開時の分岐、入力切れと異常終了が合流する保存処理を、同じC関数の中で追えます。
+
+* [分岐表](research/bzip2-entry-result.c#L261)では、実際にメモリから読んだ行先PCを `switch` で判定します。`initial state` は初期画像の表と照合した注記です。変更された表が未知のPCを返した場合は、そのPCを返して止まります。
+* [状態11](research/bzip2-entry-result.c#L493)では、入力切れは `set_result_0`、文字が `'Z'` と異なる場合は `set_result_neg5` に進みます。どちらも [`write_state`](research/bzip2-entry-result.c#L707) で次回のための値を保存します。
+* [状態40と41](research/bzip2-entry-result.c#L1109)では、`bit_width` ビットを取り出した後、表と比較しながら `code_bits` に1ビットずつ追加します。[`ensure_bits`](research/bzip2-entry-result.c#L151) は反復ごとに入力ポインタを読み直します。状態11では入口で読んだ値を使い続けます。
+
+**範囲**　元の2,686命令位置のうち、既知の辺で到達する2,219地点を残しました。1,661命令を331列にまとめ、行先を検査する41地点を加えた表示用IRは930地点です。2,219地点には、直前で止まる [12か所の境界](research/bzip2-entry-result.c#L4) を含みます。内訳はCALLが8か所、繰り返し文字列命令が3か所、RETが1か所です。RETに到達すると `returned` が1になり、`rax` に実行直前の値が入ります。入口の領域だけでファイル全体を展開することはできません。
+
+[同じELFの比較記録](research/bzip2-entry-comparison.json)では、引数レジスタ、分岐表、出口の種類とPCを固定しました。各行は厳格なC11のO0とO2でコンパイルが通ったものです。
+
+| 観測対象 | 生成器 | 行 | bytes | `goto` | `case` | 初期値のない整数宣言 | `value`＋番号の出現回数 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 出口PCとRAM | `13062fd` | 3,202 | 108,655 | 354 | 0 | 831 | 3,967 |
+| 出口PCとRAM | `77b29fe` | 1,325 | 53,583 | 125 | 40 | 38 | 957 |
+| 上記とRET直前のRAX | `13062fd` | 3,221 | 109,530 | 356 | 0 | 831 | 3,982 |
+| 上記とRET直前のRAX | `77b29fe` | 1,345 | 54,926 | 161 | 40 | 39 | 957 |
+
+行とbytesは関数本体と生成された補充用の補助関数を各1回数え、両版共通のメモリアクセス等の支援コードを除いています。新しい両形式には `for (;;)` が12個、`while` が5個あります。うち1個の `while` は37か所から呼ばれ、残り4個と合わせると補充の検査は41か所です。補助関数の読み書きを呼出し元ごとに数え直すと各版とも読出し530か所、書込み563か所です。実行時の回数は入力で変わります。
+
+**実行比較**　[入口のテスト](../tests/module/bzip2_region.rs)ではスタックを131,072 bytesに設定します。初期状態10と表の40状態、1 byte入力、消費量の桁上がり、負の残量、分割入力、重なったアドレス、変更した分岐表など208入力を使いました。領域IRを実行して列を展開し、元のモジュールIRの実行と、命令PC列、出口PC、全レジスタ、RAM全体を比較します。生成Cでは出口PCとRAM全体、戻り値を含む形式では復帰の有無と復帰時のRAXも比較します。各版で208入力 × 2形式 × O0/O2の832件がUBSan付きで一致しました。別に、復元した符号幅が0の3状態で起きる読出し失敗は両IRで照合しました。不正アクセス時の読解用Cは停止し、障害の詳細や再開状態を返しません。
+
+次の手順は既定の65,536 bytesのスタックでCを計測し、続いて入口テストを実行します。計測時の上限は各段階30秒、アドレス空間1 GiB、出力16 MiBです。
+
+```sh
+python3 tools/dev.py cargo build --locked --bin nirvana
+python3 tools/dev.py run -- python3 tools/audit_region_slots.py \
+  --check-entry --inputs "$INPUTS" --out '{out}'
+NIRVANA_BZIP2_ELF="$INPUTS/bzip2/bzip2" \
+  python3 tools/dev.py cargo test --locked --test module -- \
+  bzip2_region::entry_projection_reaches_all_states_and_observes_actual_targets_and_ram --ignored
+```
+
+比較用に残す場合は `python3 tools/dev.py run --keep -- ...` で保存した `out` を、次の計測の前に `target/checkpoints` 配下の空の保存先にコピーします。`--keep` の保持枠は入力データを含めて直近2件、合計512 MiBです。[`python3 tools/compare_region_slots.py BEFORE AFTER`](../tools/compare_region_slots.py) は2組の保存先から入口2形式と全枠のCを読み直し、ハッシュ、引数、出口、読み書き、コンパイル条件を検査します。静的な再計測に実行比較は含みません。入口テストに `NIRVANA_BZIP2_ENTRY_REPLAY` で自分が生成した信頼できる保存先を渡すと、保存した `entry.c` と `result.c` を再コンパイルして実行します。
+
 ### 生成した関数ごとの調査
 
 [静的な計測ツール](../tools/profile_module_c.py)は、未編集の `module-locals-c` を一つ読み、関数を行数の降順に並べます。次の実行例では一時ファイルを残さずJSONを標準出力へ書きます。
