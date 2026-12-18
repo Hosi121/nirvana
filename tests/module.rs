@@ -49,3 +49,5 @@ mod sqlite_complete;
 
 #[path = "module/bzip2_decompress.rs"]
 mod bzip2_decompress;
+#[path = "module/bzip2_region.rs"]
+mod bzip2_region;

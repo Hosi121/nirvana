@@ -8,6 +8,8 @@ use crate::model::ir::{Assignment, BinaryOp, Control, Expr, IrInstruction, Progr
 use crate::model::module_ir::{Instruction, Module, Target};
 use std::collections::{BTreeMap, BTreeSet};
 
+mod slot;
+
 #[derive(Debug)]
 pub struct Region {
     program: Program,
@@ -18,6 +20,8 @@ pub struct Region {
     returns: BTreeSet<u64>,
     // Table address, computed PC -> initial-image indices (display only).
     slots: BTreeMap<(u64, u64), Vec<u64>>,
+    /// Branch selecting the entry in the initial image, outside this view.
+    dispatch: Option<u64>,
 }
 
 impl Region {
@@ -26,6 +30,9 @@ impl Region {
     }
     pub fn guards(&self) -> &BTreeMap<u64, Vec<u64>> {
         &self.guards
+    }
+    pub fn boundaries(&self) -> &BTreeMap<u64, &'static str> {
+        &self.boundaries
     }
     pub fn emit(&self) -> Result<ReadableC, String> {
         let rendered = emit_region(&self.program, None).map_err(|e| e.to_string())?;
@@ -59,6 +66,13 @@ impl Region {
         let mut header = format!(
             "/* Entry-only region. {result}\n   Observes RAM; no register writeback or PC resumption.\n"
         );
+        if let Some(pc) = self.dispatch {
+            let cfg = self.program.cfg();
+            let entry = cfg.block(cfg.entry()).start;
+            header.push_str(&format!(
+                "   Start at {entry:#x} with live inputs after dispatch at {pc:#x}. The dispatcher is outside this region.\n"
+            ));
+        }
         for (exit, kind) in &self.boundaries {
             header.push_str(&format!("   Stop before {kind} at {exit:#x} ({exit}).\n"));
         }
@@ -74,6 +88,16 @@ impl Region {
 }
 
 pub fn recover(module: &Module) -> Result<Region, String> {
+    recover_inner(module, None)
+}
+
+/// Start at the destination of a zero-based initial table slot. The caller
+/// supplies values at that PC. Shared continuations remain explicit exits.
+pub fn recover_slot(module: &Module, index: u64) -> Result<Region, String> {
+    recover_inner(module, Some(index))
+}
+
+fn recover_inner(module: &Module, index: Option<u64>) -> Result<Region, String> {
     let src = &module.program;
     if src.memory_layout().is_some() {
         return Err("region requires contiguous guest RAM".into());
@@ -86,23 +110,38 @@ pub fn recover(module: &Module) -> Result<Region, String> {
         .ok_or("missing entry region")?;
     let end = entry.checked_add(root.size).ok_or("region overflow")?;
     let owns = |pc: &u64| (entry..end).contains(pc);
-    let body: BTreeMap<_, _> = src
+    let mut body: BTreeMap<_, _> = src
         .instructions()
         .iter()
         .filter(|i| owns(&i.address()))
         .map(|i| (i.address(), i))
         .collect();
-    if body.len() > 2048 {
-        return Err("region source instruction limit".into());
-    }
     if module.jump_tables.len() > 8192 {
         return Err("region table count limit".into());
     }
     let mut slots = BTreeMap::<(u64, u64), Vec<u64>>::new();
+    let mut boundaries = BTreeMap::new();
+    let mut dispatch = None;
+    let entry = if let Some(index) = index {
+        let selection = slot::select(module, &mut body, index)?;
+        dispatch = Some(selection.branch);
+        slots.insert((selection.table, selection.entry), vec![index]);
+        for pc in selection.shared {
+            if !matches!(body[&pc], Instruction::Return { .. }) {
+                boundaries.insert(pc, "shared continuation");
+            }
+        }
+        selection.entry
+    } else {
+        entry
+    };
+    if body.len() > 2048 {
+        return Err("region source instruction limit".into());
+    }
     let mut hints = BTreeMap::<u64, BTreeSet<u64>>::new();
     let mut table_count = 0;
     for table in &module.jump_tables {
-        if !body.contains_key(&table.branch) {
+        if dispatch.is_some() || !body.contains_key(&table.branch) {
             continue;
         }
         table_count += 1;
@@ -139,10 +178,13 @@ pub fn recover(module: &Module) -> Result<Region, String> {
     let mut next = end;
     let mut code = Vec::new();
     let mut guards = BTreeMap::new();
-    let mut boundaries = BTreeMap::new();
     let mut returns = BTreeSet::new();
     let capture = Reg(src.register_count());
     for (&address, &source) in &body {
+        if boundaries.contains_key(&address) {
+            code.push(site(address, Control::Return(Expr::Const(address))));
+            continue;
+        }
         let size = source.size();
         let mut assignments = Vec::new();
         let control = match source {
@@ -230,6 +272,7 @@ pub fn recover(module: &Module) -> Result<Region, String> {
         boundaries,
         returns,
         slots,
+        dispatch,
     };
     validate_guards(module, &region)?;
     Ok(region)

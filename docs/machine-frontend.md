@@ -108,6 +108,8 @@ cargo run -- STRIPPED_ELF --entry 0x401200 --emit module-readable-c
 | `--emit module-readable-c` | 名前付きC関数・構造化した制御・検査付きの途中再開を持つ複数関数C |
 | `--emit module-locals-c` | 生存範囲を共有する局所変数・φコピー・途中再開用の値復元を加えた複数関数C |
 | `--emit module-region-c` | 入口からのスカラー処理を、出口PCとゲストRAMを観測する読解用のC関数として出力 |
+| `--emit module-result-c` | 出口PC、RETに到達したか、到達時のRAXを返す読解用C |
+| `--region-slot N` | 上記の読解用の二形式で、入口関数にある唯一の分岐表の0始まりの枠から開始 |
 | `--emit module-values` | レジスタSSA・生存範囲・MemorySSAの世代とLoadへの書込み候補をJSONで出力 |
 | `--run-effects RESULTS` | 指定したint返り値列でモデルを実行し、出力byte列を標準出力へ送る |
 | `--emit ir` / `decoded` | IR／デコード済み命令のテキスト |
@@ -128,7 +130,11 @@ cargo run -- STRIPPED_ELF --entry 0x401200 --emit module-readable-c
 
 `module-region-c`は、例えば `python3 tools/dev.py cargo run -- ./lua --symbol genlink --emit module-region-c` で利用できます。出力関数 `nirvana_readable` の引数は生成Cのコメントにある入口レジスタと、必要な場合は配置済みのゲストRAM・基点・サイズです。表の初期値と実行時の行先を区別します。実際に読み込んだ行先が候補に一致した場合だけ、その先の処理を本文へ取り込みます。
 
-戻り値はゲストの**出口PC**です。RET、CALL、未対応の効果の手前ではその命令のPCを返し、領域を出る分岐や候補外の間接移転では行先を返します。RAXの返り値、全レジスタ、途中再開、実行予算を必要とする場合は既存のmodule実行経路を使います。通常の `readable-c` と同様に範囲外のメモリアクセスでCの支援関数はabortします。連続RAMと入口領域の最大2,048命令に限定しています。
+戻り値はゲストの**出口PC**です。RET、CALL、未対応の効果の手前ではその命令のPCを返し、領域を出る分岐や候補外の間接移転では行先を返します。`module-result-c` の `struct nirvana_result` は `pc` に加えて `returned` と、これが真のときだけ有効な `rax` を返します。動的な行先がたまたまRETの位置と一致しただけなら `returned` は偽です。全レジスタ、途中再開、実行予算を必要とする場合は既存のmodule実行経路を使います。通常の `readable-c` と同様に範囲外のメモリアクセスでCの支援関数はabortします。連続RAMと選択領域の最大2,048命令に限定しています。
+
+関数が大きいときは `python3 tools/dev.py cargo run -- ./bzip2 --symbol BZ2_decompress --emit module-region-c --region-slot 0` のように、`module-jumps` で表示した初期画像の表の枠を指定できます。表の先頭からのバイト差を要素幅で割った値が枠番号です。候補が一意でない、指定した枠がない、初期RAMと候補が一致しない、行先が入口関数の外にある場合はエラーになります。
+
+入力は**選択した行先PCに入った時点**の値です。分岐表を読む命令とそこまでの処理は実行しません。別の入口に出会うまで最初の分岐までの直線部分をまとめ、その後はその部分を通らずにほかの枠や関数入口から到達できる命令の直前で止めます。合流点は `shared continuation` として表示します。残った間接移転は実行時の行先を返します。分岐表を書き換えたときにどの枠が実行されるかは、この出力からは判定できません。
 
 strip入力の範囲読取りはCIE v1/v3、32-bitレコード長、絶対／PC相対の対応ポインタ表現を扱います。
 範囲の重なり、実行可能なファイルbyteとの対応、逆参照と整数overflowを検査し、位置付きのエラーを返します。

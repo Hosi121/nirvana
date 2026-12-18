@@ -145,6 +145,11 @@ fn lua_region_projection() {
     assert_eq!(table.entry_limit_hint, Some(34));
     assert_eq!(table.entries.len(), 34);
     assert_eq!(table.targets().len(), 6);
+    assert!(
+        module_region::recover_slot(&m, 4)
+            .unwrap_err()
+            .contains("outside entry function")
+    );
     for (k, slot) in table.entries.iter().enumerate() {
         assert_eq!(slot.address, 0x45b18 + 4 * k as u64);
         let expected = match k {
@@ -241,15 +246,20 @@ pub(super) fn check_region(
     m: &Module,
     link: &[&str],
 ) {
+    compile_region(src, exe, Some(&m.image.memory), link);
+}
+
+fn compile_region(
+    src: &std::path::Path,
+    exe: &std::path::Path,
+    input: Option<&[u8]>,
+    link: &[&str],
+) {
     for opt in ["-O0", "-O2"] {
         let mut flags = vec![opt, "-fsanitize=undefined", "-fno-sanitize-recover=all"];
         flags.extend_from_slice(link);
         native::compile_c(src, exe, &flags);
-        let result = native::run_output_bytes(
-            exe,
-            Some(&m.image.memory),
-            std::time::Duration::from_secs(5),
-        );
+        let result = native::run_output_bytes(exe, input, std::time::Duration::from_secs(5));
         assert!(
             result.status.success(),
             "{}",
@@ -369,4 +379,165 @@ int main(void) {{
         std::fs::write(&source, output.code + &harness).unwrap();
         check_region(&source, &test, &m, &[]);
     }
+}
+
+#[test]
+fn region_slot_validates_the_initial_image_and_stops_before_a_shared_store() {
+    use nirvana::codegen::module_region::recover_slot;
+    use std::{process::Command, time::Duration};
+
+    let scratch = native::Scratch::new();
+    let asm = scratch.0.join("slots.S");
+    let binary = scratch.0.join("slots");
+    std::fs::write(
+        &asm,
+        r#"
+.text
+.globl fixture
+.type fixture,@function
+fixture:
+    mov (%rdi),%rax
+    and $3,%eax
+    lea table(%rip),%rdx
+    jmp *(%rdx,%rax,8)
+.Lfirst:
+    mov (%rdi),%eax
+    test %eax,%eax
+    jz .Lshared
+    mov %eax,4(%rdi)
+    jmp .Lshared
+.Lsecond:
+    mov $42,%eax
+    jmp .Lshared
+.Lthird:
+    jmp *8(%rdi)
+.Lshared:
+    movl $17,8(%rdi)
+    ret
+.size fixture,.-fixture
+.data
+.align 8
+table:
+    .quad .Lfirst,.Lsecond,.Lthird,.Lfirst
+.section .note.GNU-stack,"",@progbits
+"#,
+    )
+    .unwrap();
+    fixture::build("cc", &asm, &binary, "-O2", false);
+    let mut m = module_ir::lift_elf(
+        &std::fs::read(&binary).unwrap(),
+        "fixture",
+        LinkedOptions {
+            load_bias: 0,
+            stack_size: 4096,
+        },
+    )
+    .unwrap();
+    let [table] = m.jump_tables.as_mut_slice() else {
+        panic!("expected one table")
+    };
+    assert_eq!(table.entries.len(), 4);
+    let entry = table.entries[0].target;
+    table.entries.reverse();
+    let region = recover_slot(&m, 3).unwrap();
+    let cfg = region.program().cfg();
+    assert_eq!(cfg.block(cfg.entry()).start, entry);
+    assert_eq!(region.boundaries().len(), 1);
+    let (&shared, &kind) = region.boundaries().first_key_value().unwrap();
+    assert_eq!(kind, "shared continuation");
+    assert!(region.guards().is_empty());
+    let c = region.emit_result().unwrap();
+    assert_eq!(c.parameters, [nirvana::ir::Reg(7)]);
+    assert!(c.code.contains("slots [3]"));
+    let harness = format!(
+        r#"
+#include <assert.h>
+int main(void) {{
+    for (unsigned i=0; i<2; ++i) {{
+        uint8_t memory[12] = {{0}};
+        memory[0]=i;
+        memory[4]=99;
+        struct nirvana_result r=nirvana_readable(32,memory,32,sizeof(memory));
+        assert(!r.returned && r.pc=={shared});
+        assert(memory[4]==(i?1:99) && memory[8]==0);
+    }}
+}}
+"#
+    );
+    let source = scratch.0.join("slots.c");
+    let test = scratch.0.join("check");
+    std::fs::write(&source, c.code + &harness).unwrap();
+    compile_region(&source, &test, None, &[]);
+
+    // A direct prefix can reach a real RET. A computed exit is still
+    // evaluated even if its runtime destination coincides with that RET.
+    let second = recover_slot(&m, 1).unwrap();
+    let (&ret, &kind) = second.boundaries().first_key_value().unwrap();
+    assert_eq!(kind, "RET");
+    let third = recover_slot(&m, 2).unwrap();
+    assert!(third.boundaries().is_empty());
+    let dynamic = third.emit_result().unwrap();
+    assert_eq!(dynamic.parameters, [nirvana::ir::Reg(7)]);
+    let harness = format!(
+        r#"
+#include <assert.h>
+#include <string.h>
+int main(void) {{
+    uint64_t pc={ret};
+    uint8_t memory[16] = {{0}};
+    memcpy(memory+8,&pc,8);
+    struct nirvana_result r=nirvana_readable(32,memory,32,sizeof(memory));
+    assert(!r.returned && r.pc==pc);
+}}
+"#
+    );
+    std::fs::write(&source, dynamic.code + &harness).unwrap();
+    compile_region(&source, &test, None, &[]);
+
+    let cli = |args: &[&str]| {
+        native::command_output(
+            Command::new(env!("CARGO_BIN_EXE_nirvana"))
+                .arg(&binary)
+                .args(["--symbol", "fixture"])
+                .args(args),
+            None,
+            Duration::from_secs(5),
+        )
+    };
+    for mode in ["module-region-c", "module-result-c"] {
+        let result = cli(&["--emit", mode, "--region-slot", "3"]);
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        assert!(String::from_utf8_lossy(&result.stdout).contains("slots [3]"));
+    }
+    for args in [
+        &["--emit", "module-c", "--region-slot", "0"][..],
+        &["--emit", "module-region-c", "--region-slot", "4"],
+        &[
+            "--emit",
+            "module-region-c",
+            "--region-slot",
+            "0",
+            "--region-slot",
+            "1",
+        ],
+    ] {
+        let result = cli(args);
+        assert!(!result.status.success() && result.stdout.is_empty());
+        assert!(String::from_utf8_lossy(&result.stderr).contains("slot"));
+    }
+    assert!(recover_slot(&m, u64::MAX).unwrap_err().contains("overflow"));
+    m.jump_tables.push(m.jump_tables[0].clone());
+    assert!(recover_slot(&m, 0).unwrap_err().contains("unique"));
+    m.jump_tables.pop();
+    m.jump_tables[0].entries[1].target ^= 1;
+    assert!(recover_slot(&m, 0).unwrap_err().contains("initial image"));
+    m.jump_tables[0].entries[1].target ^= 1;
+    m.jump_tables[0].entries[1].address += 1;
+    assert!(recover_slot(&m, 0).unwrap_err().contains("initial image"));
+    m.jump_tables.clear();
+    assert!(recover_slot(&m, 0).unwrap_err().contains("no table"));
 }

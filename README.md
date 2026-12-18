@@ -43,6 +43,8 @@ python3 tools/dev.py cargo run --release -- ./program --symbol main --emit modul
 | `types` / `record-types` | 整数幅・フィールド配置・構造体の候補を調べる |
 | `references` / `module-values` / `module-jumps` | 文字列・値の寿命・書込み元・分岐先を調べる |
 
+大きな状態機械の一部を読むには、`module-region-c` または `module-result-c` に `--region-slot 0` を付けます。初期画像の分岐表で0番目の枠が指すPCから、ほかの経路と合流する位置までを取り出します。入力はそのPCに到達した時点のレジスタとRAMです。
+
 対応する命令・入力形式と全オプションは[CLIリファレンス](docs/machine-frontend.md)にあります。
 複数関数とsocket I/Oの実行例には[HTTPサーバfixture](tests/fixtures/http-server/README.md)を使えます。
 
