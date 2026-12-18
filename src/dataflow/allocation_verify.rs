@@ -325,20 +325,25 @@ fn check(
         queued[id.index()] = false;
         work.spend(1)?;
         let block = cfg.block(id);
+        let mut predecessors = block.predecessors.iter().filter(|p| reachable.contains(p));
+        // Intersection with TOP is the identity. Start directly with the
+        // first predecessor, avoiding both the full set and the first meet.
         let mut before = if id == cfg.entry() {
             Facts::empty(mapping.registers.len())
         } else {
-            work.spend(top.len())?;
-            top.clone()
+            let first = predecessors
+                .next()
+                .ok_or_else(|| malformed(None, "reachable block without predecessor"))?;
+            let first = &outgoing[first.index()];
+            work.spend(first.len())?;
+            first.clone()
         };
-        let mut predecessors = 0;
-        for pred in block.predecessors.iter().filter(|p| reachable.contains(p)) {
-            predecessors += 1;
+        for pred in predecessors {
+            if before.len() == 0 {
+                break;
+            }
             work.spend(before.len() + outgoing[pred.index()].len())?;
             before.intersect(&outgoing[pred.index()]);
-        }
-        if id != cfg.entry() && predecessors == 0 {
-            return Err(malformed(None, "reachable block without predecessor"));
         }
         work.spend(before.len())?;
         incoming[id.index()] = before.clone();
