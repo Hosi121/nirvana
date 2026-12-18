@@ -1,4 +1,4 @@
-//! Entry-only projection for reading scalar module regions. The observable
+//! Entry-only projection for reading module regions. The observable
 //! result is the exit PC and guest memory, optionally also RAX before RET. This is not a resumable frame.
 //! Each indirect transfer evaluates the original target once, then dispatches
 //! by that value. Hints only choose which continuations we try to inline.
@@ -215,7 +215,10 @@ fn recover_inner(module: &Module, index: Option<u64>) -> Result<Region, String> 
                 code.push(i.clone());
                 continue;
             }
-            Instruction::Vector(v) if compact || dispatch.is_some() && slot::register_only(v) => {
+            // Entry projections preserve full-width memory checks in the
+            // same instruction, at either size. Slot walks intentionally
+            // stop before checked accesses (see slot::direct).
+            Instruction::Vector(v) if dispatch.is_none() || slot::register_only(v) => {
                 code.push(v.clone().into_checked_core().map_err(|e| e.to_string())?);
                 continue;
             }

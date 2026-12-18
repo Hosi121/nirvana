@@ -969,12 +969,8 @@ helper:
 }
 
 #[test]
-fn large_entry_preserves_vector_preflight_and_the_physical_site_bound() {
-    use nirvana::{
-        codegen::module_region,
-        ir::{Reg, RunStatus},
-        module_ir::Limit,
-    };
+fn ordinary_and_large_entries_preserve_vector_preflight_and_the_physical_site_bound() {
+    use nirvana::codegen::module_region;
     let scratch = native::Scratch::new();
     let asm = scratch.0.join("long.S");
     let binary = scratch.0.join("long");
@@ -1011,12 +1007,32 @@ fixture:
         )
         .unwrap()
     };
-    let m = build(2050);
-    let region = module_region::recover(&m).unwrap();
+    for padding in [0, 2050] {
+        check_vector_entry(&build(padding), padding, &scratch.0);
+    }
+    assert_eq!(
+        module_region::recover(&build(4093)).unwrap_err(),
+        "region source instruction limit"
+    );
+}
+
+fn check_vector_entry(m: &Module, padding: usize, scratch: &std::path::Path) {
+    use nirvana::{
+        ir::{Reg, RunStatus},
+        module_ir::Limit,
+    };
+    let region = nirvana::codegen::module_region::recover(m).unwrap();
     assert_eq!(region.boundaries().len(), 1);
     let (&ret, &kind) = region.boundaries().first_key_value().unwrap();
     assert_eq!(kind, "RET");
-    assert_eq!(region.runs().values().map(Vec::len).sum::<usize>(), 2053);
+    if padding == 0 {
+        assert!(region.runs().is_empty());
+    } else {
+        assert_eq!(
+            region.runs().values().map(Vec::len).sum::<usize>(),
+            padding + 3
+        );
+    }
     let c = region.emit_result().unwrap();
     assert_eq!(c.parameters, [Reg(7)]);
     for (base, len) in [(32, 32), (33, 32), (32, 24), (32, 15)] {
@@ -1031,7 +1047,7 @@ fixture:
                 base,
                 &mem,
                 Limits {
-                    instructions: 2053,
+                    instructions: padding + 3,
                     imports: 0,
                 },
                 &mut RejectImports,
@@ -1059,14 +1075,32 @@ fixture:
         assert_eq!(view.state.memory, original.state.memory);
         assert_eq!(&view.state.registers[..count], &original.state.registers);
     }
-    let source = scratch.0.join("long.c");
+    let source = scratch.join("long.c");
+    let checks = r#"
+#include <assert.h>
+#include <setjmp.h>
+#include <string.h>
+static jmp_buf fault;
+static uint8_t mem[32];
+_Noreturn void __wrap_abort(void) { longjmp(fault, 1); }
+static void invalid(uint64_t base, uint64_t size) {
+    uint8_t before[32];
+    memcpy(before, mem, sizeof(mem));
+    if (setjmp(fault) == 0) {
+        (void)nirvana_readable(base, mem, base, size);
+        assert(0);
+    }
+    assert(!memcmp(mem, before, sizeof(mem)));
+}
+"#;
     let harness = format!(
         r#"
-#include <assert.h>
-#include <string.h>
+{checks}
 int main(void) {{
-    uint8_t mem[32]={{0}};
     for (int i=0;i<16;i++) mem[i]=(uint8_t)(i+1);
+    invalid(33,32);
+    invalid(32,24);
+    invalid(32,15);
     struct nirvana_result r=nirvana_readable(32,mem,32,sizeof(mem));
     assert(r.returned && r.pc=={ret} && r.rax==UINT64_C(0x0807060504030201));
     assert(!memcmp(mem,mem+16,16));
@@ -1074,10 +1108,31 @@ int main(void) {{
 "#
     );
     std::fs::write(&source, c.code + &harness).unwrap();
-    compile_region(&source, &scratch.0.join("check-long"), None, &[]);
-    assert_eq!(
-        module_region::recover(&build(4093)).unwrap_err(),
-        "region source instruction limit"
+    compile_region(
+        &source,
+        &scratch.join("check-long"),
+        None,
+        &["-Wl,--wrap=abort"],
+    );
+    let pc_harness = format!(
+        r#"
+{checks}
+int main(void) {{
+    for (int i=0;i<16;i++) mem[i]=(uint8_t)(i+1);
+    invalid(33,32);
+    invalid(32,24);
+    invalid(32,15);
+    assert(nirvana_readable(32,mem,32,sizeof(mem))=={ret});
+    assert(!memcmp(mem,mem+16,16));
+}}
+"#
+    );
+    std::fs::write(&source, region.emit().unwrap().code + &pc_harness).unwrap();
+    compile_region(
+        &source,
+        &scratch.join("check-long"),
+        None,
+        &["-Wl,--wrap=abort"],
     );
 }
 
