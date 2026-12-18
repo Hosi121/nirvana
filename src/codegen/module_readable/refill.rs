@@ -168,7 +168,10 @@ impl Path<'_> {
         let guard = cfg.block_at(target)?;
         if count.width != U32
             || !matches!(count.operator, "<=" | "<")
-            || count.immediate > 32
+            || !matches!(
+                count.rhs,
+                x86::ComparisonRhs::Immediate(0..=32) | x86::ComparisonRhs::SelfTest
+            )
             || !scope.contains(&Event::Block(guard))
             || scope.contains(&Event::Block(cfg.block_at(cfg.block(header).end)?))
         {
@@ -195,7 +198,10 @@ impl Path<'_> {
         };
         let update = cfg.block_at(cfg.block(guard).end)?;
         if check.operator != "=="
-            || check.immediate != 0
+            || !matches!(
+                check.rhs,
+                x86::ComparisonRhs::Immediate(0) | x86::ComparisonRhs::SelfTest
+            )
             || check.width != U32
             || dst.index as usize != check.register.0
             || dst.width != U32

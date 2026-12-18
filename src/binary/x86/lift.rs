@@ -13,7 +13,7 @@ use crate::model::ir::{
 
 mod bmi2;
 mod comparison;
-pub(crate) use comparison::{Comparison, comparison};
+pub(crate) use comparison::{Comparison, ComparisonRhs, comparison};
 
 const A: usize = 21;
 const V: usize = 22;

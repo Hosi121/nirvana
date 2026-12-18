@@ -1,15 +1,35 @@
-//! Recover only the exact register/immediate CMP and self-TEST sequences
+//! Recover only the exact register CMP and self-TEST sequences
 //! emitted by this lifter. Module IR can also come from other producers.
 use super::*;
 use crate::model::ir::UnaryOp;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ComparisonRhs {
+    Immediate(u64),
+    Register(Reg),
+    SelfTest,
+}
+
 pub(crate) struct Comparison {
     pub register: Reg,
     pub width: Width,
-    pub immediate: u64,
-    pub test: bool,
+    pub rhs: ComparisonRhs,
     pub signed: bool,
     pub operator: &'static str,
+}
+
+fn operand(value: &Expr) -> Option<(Reg, Width)> {
+    let (register, width) = match value {
+        Expr::Register(reg) => (*reg, Width::U64),
+        Expr::Unary(UnaryOp::Extract { start: 0, width }, item) => {
+            let Expr::Register(reg) = **item else {
+                return None;
+            };
+            (reg, *width)
+        }
+        _ => return None,
+    };
+    (register.0 < CF).then_some((register, width))
 }
 
 pub(crate) fn comparison(
@@ -35,33 +55,30 @@ pub(crate) fn comparison(
     if left.destination != Place::Register(Reg(A)) || right.destination != Place::Register(Reg(V)) {
         return None;
     }
-    let (register, width) = match &left.value {
-        Expr::Register(reg) => (*reg, Width::U64),
-        Expr::Unary(UnaryOp::Extract { start: 0, width }, item) => {
-            let Expr::Register(reg) = **item else {
+    use ComparisonRhs::*;
+    let (register, width) = operand(&left.value)?;
+    let (kind, rhs) = match right.value {
+        Expr::Const(n) if n <= width.mask() => (Alu::Cmp, Immediate(n)),
+        _ if right.value == left.value => (Alu::Test, SelfTest),
+        _ => {
+            let (reg, bits) = operand(&right.value)?;
+            if width != bits || reg == register {
                 return None;
-            };
-            (reg, *width)
+            }
+            (Alu::Cmp, Register(reg))
         }
-        _ => return None,
     };
-    if register.0 >= CF {
-        return None;
-    }
-    let (kind, immediate) = match right.value {
-        Expr::Const(n) if n <= width.mask() => (Alu::Cmp, n),
-        _ if right.value == left.value => (Alu::Test, 0),
-        _ => return None,
-    };
-    let test = kind == Alu::Test;
     let cc = (2..=7).chain(12..=15).find(|&cc| condition(cc) == *guard)? ^ u8::from(invert);
     let signed = cc >= 12;
     // Signed 64-bit conversion needs a separate portable C representation.
     // Skip constant range tests that would cause -Wtype-limits warnings.
-    if (test && !matches!(cc, 4 | 5))
-        || (signed && (width == Width::U64 || immediate >= width.mask() >> 1))
-        || (matches!(cc, 2 | 3) && immediate == 0)
-        || (matches!(cc, 6 | 7) && immediate == width.mask())
+    // Self-TEST clears OF and leaves the sign and zero of the source.
+    if (rhs == SelfTest && !signed && !matches!(cc, 4 | 5))
+        || (signed && width == Width::U64)
+        || matches!(rhs, Immediate(n) if
+              signed && n >= width.mask() >> 1
+              || matches!(cc, 2 | 3) && n == 0
+              || matches!(cc, 6 | 7) && n == width.mask())
     {
         return None;
     }
@@ -76,8 +93,7 @@ pub(crate) fn comparison(
     Some(Comparison {
         register,
         width,
-        immediate,
-        test,
+        rhs,
         signed,
         operator: match cc {
             2 | 12 => "<",

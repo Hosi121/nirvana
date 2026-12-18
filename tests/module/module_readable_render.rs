@@ -1417,3 +1417,101 @@ fn out_of_line_arm_keeps_private_steps_and_the_shared_continuation_distinct() {
         330 * 6
     );
 }
+
+#[test]
+fn register_guards_compare_only_the_selected_lanes_and_resume_at_raw_flags() {
+    use crate::support::module_fixture::{self, Case};
+    let scratch = native::Scratch::new();
+    let m = with_irreducible_tail(
+        &scratch,
+        r#"
+    mov (%rdi),%rax
+    mov 8(%rdi),%rdx
+    cmp %edx,%eax
+    jle .Lsmall
+    addl $1,16(%rdi)
+.Lsmall:
+    test %eax,%eax
+    jg .Lpositive
+    addl $2,16(%rdi)
+.Lpositive:
+    cmp %dx,%ax
+    jb .Llow
+    addl $4,16(%rdi)
+.Llow:
+    cmp %dl,%al
+    jge .Lbyte
+    addl $8,16(%rdi)
+.Lbyte:
+    cmp %rdx,%rax
+    jne rest
+    addl $16,16(%rdi)
+"#,
+    );
+    let plain = nirvana::module_readable::emit_c(&m).unwrap().code;
+    for text in [
+        "nirvana_signed32(r[0]) > nirvana_signed32(r[2])",
+        "nirvana_signed32(r[0]) <= 0",
+        "(uint16_t)r[0] >= (uint16_t)r[2]",
+        "nirvana_signed8(r[0]) < nirvana_signed8(r[2])",
+        "nv_pending = r[0] == r[2];",
+    ] {
+        assert!(plain.contains(text), "{text}");
+    }
+    let mut regs = m.initial_registers();
+    regs[0] = 0xffff_ffff_8000_0081;
+    regs[2] = 0x2345_6789_7fff_0080;
+    regs[16..21].copy_from_slice(&[2, 3, 4, 5, 6]);
+    let pcs: Vec<_> = m
+        .program
+        .instructions()
+        .iter()
+        .map(|i| i.address())
+        .filter(|&pc| pc >= m.program.entry())
+        .take(17)
+        .collect();
+    let mut cases = Vec::new();
+    let mut expected = Vec::new();
+    for &pc in &pcs {
+        for (x, y) in [
+            (0u64, 0u64),
+            (u64::MAX, 0),
+            (0, 0xffff_ffff_0000_0000),
+            (0x8765_abcd_8000_0081, 0xffff_eeee_7fff_ff7f),
+            (0x7fff_007f, 0x8000_0080),
+            (0x1234_5678_0000_ffff, 0x7777_ffff_0000_ffff),
+        ] {
+            for budget in [0, 1, 2, 64] {
+                let c = Case {
+                    pc,
+                    input: [x, y, 0, 0],
+                    budget,
+                    patch: None,
+                };
+                let (row, _) = module_fixture::expected_with_state(&m, &c, Some(&regs));
+                if pc == pcs[0] && budget == 64 {
+                    let flags = u64::from(x as i32 > y as i32)
+                        + 2 * u64::from(x as i32 <= 0)
+                        + 4 * u64::from(x as u16 >= y as u16)
+                        + 8 * u64::from((x as i8) < y as i8)
+                        + 16 * u64::from(x == y);
+                    assert_eq!(row[3], flags);
+                }
+                cases.push(c);
+                expected.push(row);
+            }
+        }
+    }
+    assert_eq!(
+        module_fixture::check_generated_with_state(
+            &m,
+            &cases,
+            &expected,
+            &scratch.0,
+            true,
+            &[64],
+            Some(&regs)
+        ),
+        408 * 6
+    );
+}

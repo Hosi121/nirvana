@@ -1,7 +1,7 @@
 //! Keep the ordered flag effects in a shared helper. Only the sequential
 //! path can use the source operand. Direct entry at Jcc observes raw flags.
 use super::*;
-use crate::binary::x86::{self, Comparison};
+use crate::binary::x86::{self, Comparison, ComparisonRhs};
 use crate::codegen::module_outline::StepSite;
 use crate::model::ir::{IrInstruction, Place, Width};
 
@@ -46,12 +46,17 @@ impl<'a> Pair<'a> {
         code: &mut String,
     ) -> Result<(), String> {
         let c = &self.comparison;
+        let test = c.rhs == ComparisonRhs::SelfTest;
         let bits = c.width.bits();
-        let helper = format!("nv_{}{bits}", if c.test { "test" } else { "cmp" });
-        if renderer.flag_helpers.insert((c.width, c.test)) {
+        let helper = format!("nv_{}{bits}", if test { "test" } else { "cmp" });
+        if renderer.flag_helpers.insert((c.width, test)) {
             // The lifter checked the full effects. Only the first two
             // assignments depend on the operands, which are passed by value.
-            let args = if c.test { "" } else { ", uint64_t rhs" };
+            let args = if test {
+                String::new()
+            } else {
+                format!(", uint{bits}_t rhs")
+            };
             writeln!(
                 renderer.helpers,
                 "\nstatic inline void {helper}(uint64_t *r, uint{bits}_t lhs{args}) {{"
@@ -61,7 +66,7 @@ impl<'a> Pair<'a> {
                 .effects
                 .assignments
                 .iter()
-                .zip(["lhs", if c.test { "lhs" } else { "rhs" }])
+                .zip(["lhs", if test { "lhs" } else { "rhs" }])
             {
                 let Place::Register(reg) = a.destination else {
                     unreachable!()
@@ -75,19 +80,33 @@ impl<'a> Pair<'a> {
         let address = self.producer.address;
         let bindings = operands::Bindings::between(local, address, self.branch.address);
         let operand = bindings.input(c.register);
-        let lhs = if c.signed {
-            format!("nirvana_signed{bits}({operand})")
-        } else if c.width == Width::U64 {
-            operand.clone()
-        } else {
-            format!("(uint{bits}_t){operand}")
-        };
-        let rhs = match c.immediate {
-            n if c.width == Width::U8 && !c.signed && (n as u8).is_ascii_alphanumeric() => {
-                format!("'{}'", n as u8 as char)
+        let compare = |input: &str| {
+            if c.signed {
+                format!("nirvana_signed{bits}({input})")
+            } else if c.width == Width::U64 {
+                input.to_owned()
+            } else {
+                format!("(uint{bits}_t){input}")
             }
-            n if n > i32::MAX as u64 => format!("UINT64_C({n})"),
-            n => n.to_string(),
+        };
+        let lhs = compare(&operand);
+        let (rhs, args) = match c.rhs {
+            ComparisonRhs::SelfTest => ("0".to_owned(), operand),
+            ComparisonRhs::Register(r) => {
+                let other = bindings.input(r);
+                (compare(&other), format!("{operand}, {other}"))
+            }
+            ComparisonRhs::Immediate(n) => {
+                let literal = match n {
+                    n if c.width == Width::U8 && !c.signed && (n as u8).is_ascii_alphanumeric() => {
+                        format!("'{}'", n as u8 as char)
+                    }
+                    n if n > i32::MAX as u64 => format!("UINT64_C({n})"),
+                    n => n.to_string(),
+                };
+                let args = format!("{operand}, {literal}");
+                (literal, args)
+            }
         };
         step_header(renderer.notes, code, indent, address, self.producer.label);
         let outer = indent;
@@ -112,11 +131,6 @@ impl<'a> Pair<'a> {
             line(code, outer, "}");
         }
         let indent = outer;
-        let args = if c.test {
-            operand
-        } else {
-            format!("{operand}, {rhs}")
-        };
         line(code, indent, &format!("{helper}(r, {args});"));
 
         bindings.restore(self.effects, None, indent, code);

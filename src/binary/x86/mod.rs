@@ -20,7 +20,7 @@ pub use decode::{
 pub(crate) use effects::lift_effects_with_resolver;
 pub use effects::{EffectLiftError, lift_effects};
 pub(crate) use lift::lift_instruction;
-pub(crate) use lift::{Comparison, check_effect_flags, comparison};
+pub(crate) use lift::{Comparison, ComparisonRhs, check_effect_flags, comparison};
 pub use lift::{LiftError, lift};
 pub use strings::{StringInstruction, StringOperation, decode_string_at};
 pub use tls::{FS_GUARD_OFFSET, decode_fs_guard_at};
