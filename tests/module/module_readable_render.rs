@@ -825,3 +825,94 @@ fn arithmetic_helpers_preserve_scratch_reentry_and_both_fault_boundaries() {
     let changed = nirvana::module_readable::emit_c_with_locals(&m).unwrap();
     assert!(!changed.code.contains("nv_sar32("));
 }
+
+#[test]
+fn straight_copies_capture_sources_before_checked_stores() {
+    use crate::support::module_fixture::{self, Case};
+    use nirvana::ir::AccessKind;
+    let scratch = native::Scratch::new();
+    let assembly = irreducible(
+        r#"
+    mov (%rdi),%r9
+    mov 8(%rdi),%rax
+    mov %eax,%ecx
+    movslq %ecx,%rdx
+    lea -4(%r9),%rsi
+    movzwl 4(%rsi),%r8d
+    mov %cx,6(%rsi)
+    mov %edx,8(%rsi)
+    movq $-1,12(%rsi)
+    mov 4(%rsi),%rax
+    jmp rest
+    .pushsection .far,"a",@progbits
+    .quad 0x89abcdef01234567
+    .popsection
+"#,
+    );
+    let m = module_with_flags(
+        &scratch,
+        &assembly,
+        &["-Wl,--section-start=.far=0x13370000"],
+    );
+    let pc = m.program.entry();
+    let data = module_fixture::state_address(&m) + 8;
+    let mut regs = m.initial_registers();
+    regs[0] = 0x1234_5678_8000_8001;
+    regs[1] = 0xa987_6543_ffff_eedd;
+    regs[6] = data - 4;
+    regs[9] = data;
+    regs[21] = 0xbaad_f00d;
+    let rendered = nirvana::module_readable::emit_c_with_locals(&m).unwrap();
+    let body = rendered
+        .code
+        .split_once("/* function main at ")
+        .unwrap()
+        .1
+        .split_once("nv_resume: ;")
+        .unwrap()
+        .0;
+    assert!(body.contains("r[9] = r[21] = nirvana_load("));
+    assert!(body.contains(" + 6, 2, r[21] = (uint16_t)"));
+    let case = |pc, address, budget| Case {
+        pc,
+        input: [address, 0x1234_5678_8000_8001, 0, 19],
+        budget,
+        patch: None,
+    };
+    let mut cases = Vec::new();
+    for i in m
+        .program
+        .instructions()
+        .iter()
+        .filter(|i| i.address() >= pc)
+        .take(11)
+    {
+        for budget in [0, 1, 2, 64] {
+            cases.push(case(i.address(), data, budget));
+        }
+    }
+    for (address, access, saved) in [
+        (0x13370000, AccessKind::Write, 0x8001),
+        (u64::MAX, AccessKind::Read, 0x8000_8001),
+    ] {
+        let c = case(pc, address, 64);
+        let (row, status) = module_fixture::expected_with_state(&m, &c, Some(&regs));
+        assert!(matches!(status, Status::Fault(f) if f.access == access && f.width == 2));
+        assert_eq!(row[13 + 21], saved);
+        cases.push(c);
+    }
+    let rows = cases
+        .iter()
+        .map(|c| module_fixture::expected_with_state(&m, c, Some(&regs)).0)
+        .collect::<Vec<_>>();
+    let total = module_fixture::check_generated_with_state(
+        &m,
+        &cases,
+        &rows,
+        &scratch.0,
+        true,
+        &[64],
+        Some(&regs),
+    );
+    assert_eq!(total, 46 * 6);
+}

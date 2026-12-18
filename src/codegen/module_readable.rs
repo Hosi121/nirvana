@@ -11,6 +11,7 @@ mod operands;
 mod partial;
 mod refill;
 mod resume;
+mod straight;
 mod writeback;
 use resume::resume_defaults;
 
@@ -643,12 +644,18 @@ impl Renderer<'_> {
             .get(&address)
             .ok_or("module step lacks original instruction")?;
         step_header(self.notes, code, indent, address, label);
-        line(code, indent, "{");
-        let inner = indent + 1;
         let named = local.filter(|p| !p.register_steps.contains(&address));
         let local_step = named
             .map(|local| local.steps.get(&address).ok_or("missing local step"))
             .transpose()?;
+        if matches!(instruction, Instruction::Core(core) if core.assignments.is_empty())
+            && local_step.is_none_or(|s| s.assignments.is_empty() && s.after.is_empty())
+            && self.keys.at(address).next().is_none()
+        {
+            return Ok(());
+        }
+        line(code, indent, "{");
+        let inner = indent + 1;
         let named_expressions =
             named.map(|local| Expressions::with_locals(REGISTER_COUNT, local.local_count));
         let body_expressions = named_expressions.as_ref().unwrap_or(expressions);

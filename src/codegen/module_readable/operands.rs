@@ -17,6 +17,7 @@ pub(super) fn operation(module: &Module, insn: &Instruction) -> Option<Operation
     (x86::lift_instruction(decoded).ok()? == *core).then_some(decoded.operation)
 }
 
+#[derive(Default)]
 pub(super) struct Bindings<'a> {
     count: usize,
     before: &'a [Binding],

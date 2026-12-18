@@ -191,16 +191,14 @@ impl Renderer<'_> {
                             && site.address == pair.producer.address
                         {
                             pair.emit(self, expr, local, roles.get(&site.address), indent, code)?;
-                        } else if let Some(next) = sites.get(index + 1)
-                            && local
-                                .and_then(|p| p.steps.get(&site.address))
-                                .is_none_or(|s| s.after.is_empty())
-                            && let Some(arithmetic) =
-                                arithmetic::Arithmetic::recover(self, site.address)
-                        {
-                            let bindings =
-                                operands::Bindings::between(local, site.address, next.address);
-                            arithmetic.emit(self, expr, bindings, site, indent, code)?;
+                        } else if let Some(step) = straight::Step::recover(
+                            self,
+                            expr,
+                            local,
+                            site.address,
+                            sites.get(index + 1),
+                        )? {
+                            step.emit(self.notes, site, indent, code);
                         } else {
                             self.step(site.address, site.label, expr, local, indent, code)?;
                         }

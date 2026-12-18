@@ -3,7 +3,6 @@
 //! write the address snapshot, load, store and flag suffix stay in the helper.
 use super::*;
 use crate::binary::x86::{self, Alu, Operand, Operation, Shift};
-use crate::codegen::module_outline::StepSite;
 use crate::model::ir::{Assignment, IrInstruction, Place, Reg, Width};
 
 #[derive(PartialEq, Eq)]
@@ -88,7 +87,6 @@ fn operation(op: Operation) -> Option<(&'static str, Operand, bool)> {
 }
 
 pub(super) struct Arithmetic<'a> {
-    instruction: &'a IrInstruction,
     name: String,
     template: Template<'a>,
     first: &'a Expr,
@@ -97,14 +95,8 @@ pub(super) struct Arithmetic<'a> {
 }
 
 impl<'a> Arithmetic<'a> {
-    pub fn recover(renderer: &Renderer<'a>, pc: u64) -> Option<Self> {
-        let insn = renderer.instructions[&pc];
-        let Instruction::Core(i) = insn else {
-            return None;
-        };
-        if i.control != Control::Next || renderer.keys.at(pc).next().is_some() {
-            return None;
-        }
+    pub fn recover(renderer: &Renderer<'a>, i: &'a IrInstruction) -> Option<Self> {
+        let insn = renderer.instructions[&i.address];
         let (name, dst, write) = operation(operands::operation(renderer.module, insn)?)?;
         let width = dst.width()?;
         let memory = matches!(dst, Operand::Memory { .. });
@@ -159,7 +151,6 @@ impl<'a> Arithmetic<'a> {
             return None;
         }
         Some(Self {
-            instruction: i,
             name,
             template,
             first: &first.value,
@@ -168,15 +159,12 @@ impl<'a> Arithmetic<'a> {
         })
     }
 
-    pub fn emit(
+    pub fn call(
         self,
         renderer: &mut Renderer<'a>,
         expr: &Expressions,
-        bindings: operands::Bindings<'_>,
-        site: &StepSite,
-        indent: usize,
-        code: &mut String,
-    ) -> Result<(), String> {
+        bindings: &operands::Bindings<'_>,
+    ) -> Result<(String, Option<Reg>), String> {
         let memory = if self.template.load.is_empty() {
             ""
         } else {
@@ -192,13 +180,9 @@ impl<'a> Arithmetic<'a> {
         });
         let first = bindings.value(self.first);
         let second = bindings.value(self.second);
-        step_header(renderer.notes, code, indent, site.address, site.label);
-        line(
-            code,
-            indent,
-            &format!("{prefix}{}(r, {memory}{first}, {second});", self.name),
-        );
-        bindings.restore(self.instruction, self.destination, indent, code);
-        Ok(())
+        Ok((
+            format!("{prefix}{}(r, {memory}{first}, {second});", self.name),
+            self.destination,
+        ))
     }
 }
