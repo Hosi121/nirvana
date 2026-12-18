@@ -126,7 +126,10 @@ fn header_wait_and_instruction_suspension() {
             (0, i as u32 + 1, 0)
         );
     }
+    check_state_dispatch(&m, state, stream, &mut expected, &mut input);
     check_refill_boundaries(&m, state, stream, &mut expected, &mut input);
+    assert_eq!(expected.len(), 235);
+    let tab = m.image.memory_offset(table.table, 160).unwrap();
     let output = nirvana::module_readable::emit_c_with_locals(&m).unwrap();
     assert_eq!(output.report.local_fallback_functions, 0);
     assert_eq!(output.report.register_only_steps, 30);
@@ -308,6 +311,27 @@ int main(void) {{
         }}
     }}
     free(s->memory);free(s);
+    for(unsigned slot=0;slot<40;++slot) for(unsigned mode=0;mode<3;++mode) {{
+        s=nv_create();assert(s);
+        if(mode==2) memcpy(s->memory+{tab}+4*slot,s->memory+{tab}+4*((slot+1)%40),4);
+        memset(s->memory+{d},0,65536);
+        memset(s->memory+{z},0,160);
+        memcpy(s->memory+{d},&stream,8);
+        s->memory[{d}+8]=(uint8_t)(11+slot);
+        int32_t negative=-8;
+        memcpy(s->memory+{d}+36,&negative,4);
+        s->memory[{d}+0xfa64]=9;
+        memcpy(s->memory+{z},&data,8);
+        s->memory[{z}+8]=1;
+        memset(s->memory+{z}+12,0xff,4);
+        s->memory[{z}+128]=0xff;
+        s->r[7]={state};s->pc={entry};s->imports_left=0;
+        for(unsigned i=0;i<1u+(mode==1);++i) {{
+            assert(scanf("%" SCNu64,&budget)==1);
+            observe(s,budget);
+        }}
+        free(s->memory);free(s);
+    }}
     uint64_t cursor;
     uint32_t low,byte,count;
     while(scanf("%" SCNu64 " %" SCNu32 " %" SCNu32 " %" SCNu32,&cursor,&low,&byte,&count)==4) {{
@@ -377,6 +401,93 @@ fn observation(report: &module_ir::Report, budget: usize) -> Vec<u64> {
     row.extend(fault);
     row.extend_from_slice(&report.state.registers);
     row
+}
+
+// For every table slot, run once through the key guard, once through
+// that same guard with a pause inside the target, and once with a stale
+// initial key/PC pair. A signed -8 count makes the first byte trigger a
+// carry and then an input wait, even in the one-bit states.
+fn check_state_dispatch(
+    m: &module_ir::Module,
+    state: u64,
+    stream: u64,
+    expected: &mut Vec<Vec<u64>>,
+    input: &mut String,
+) {
+    let table = &m.jump_tables[0];
+    let t = m.image.memory_offset(table.table, 160).unwrap();
+    let d = m.image.memory_offset(state, 65536).unwrap();
+    let z = m.image.memory_offset(stream, 160).unwrap();
+    let before = expected.len();
+    for slot in 0..40 {
+        for mode in 0..3 {
+            let actual = if mode == 2 { (slot + 1) % 40 } else { slot };
+            let target = table.entries[actual].target;
+            let mut memory = m.image.memory.clone();
+            memory.copy_within(t + actual * 4..t + actual * 4 + 4, t + slot * 4);
+            memory[d..d + 65536].fill(0);
+            memory[z..z + 160].fill(0);
+            memory[d..d + 8].copy_from_slice(&stream.to_le_bytes());
+            memory[d + 8] = 11 + slot as u8;
+            memory[d + 36..d + 40].copy_from_slice(&(-8i32).to_le_bytes());
+            memory[d + 0xfa64] = 9;
+            memory[z..z + 8].copy_from_slice(&(stream + 128).to_le_bytes());
+            memory[z + 8] = 1;
+            memory[z + 12..z + 16].fill(0xff);
+            memory[z + 128] = 0xff;
+            let mut regs = m.initial_registers();
+            regs[7] = state;
+            let run = |pc, regs: &[u64], ram: &[u8], instructions| {
+                m.program
+                    .run_from(
+                        pc,
+                        regs,
+                        m.image.memory_base,
+                        ram,
+                        Limits {
+                            instructions,
+                            imports: 0,
+                        },
+                        &mut RejectImports,
+                    )
+                    .unwrap()
+            };
+            let budget = 1024;
+            let full = run(m.program.entry(), &regs, &memory, budget);
+            let pos = full
+                .state
+                .trace
+                .windows(2)
+                .position(|p| p == [table.branch, target])
+                .unwrap_or_else(|| panic!("missing target {target:#x}, slot {slot}, mode {mode}"));
+            assert_eq!(full.status, Status::Returned(0), "slot {slot}, mode {mode}");
+            assert_eq!(&full.state.memory[z + 8..z + 16], [0; 8]);
+            assert_eq!(full.state.memory[z + 16], 1);
+            if mode == 1 {
+                let limit = pos + 2;
+                let paused = run(m.program.entry(), &regs, &memory, limit);
+                assert_eq!(paused.status, Status::Suspended(Limit::Instructions));
+                assert_eq!(paused.pc, full.state.trace[limit]);
+                expected.push(observation(&paused, limit));
+                let resumed = run(
+                    paused.pc,
+                    &paused.state.registers,
+                    &paused.state.memory,
+                    budget,
+                );
+                assert_eq!(resumed.status, full.status);
+                assert_eq!(resumed.state.registers, full.state.registers);
+                assert!(resumed.state.memory == full.state.memory);
+                assert_eq!(resumed.state.trace, full.state.trace[limit..]);
+                expected.push(observation(&resumed, budget));
+                writeln!(input, "{limit}").unwrap();
+            } else {
+                expected.push(observation(&full, budget));
+            }
+            writeln!(input, "{budget}").unwrap();
+        }
+    }
+    assert_eq!(expected.len() - before, 160);
 }
 
 // Exercise the join at the low counter's wrap, every label in the refill
