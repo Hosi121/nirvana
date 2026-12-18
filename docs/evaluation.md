@@ -117,6 +117,23 @@ NIRVANA_CLANG=clang-18 python3 tools/dev.py cargo test --locked --test module --
 
 Luaの `genlink` は32命令と停止位置3個、SQLiteの `sqlite3_complete` は319命令と停止位置3個、bzip2の `BZ2_decompress` は2,207命令と停止位置12個を維持しました。bzip2の従来の到達数2,219には停止位置も含まれます。
 
+#### 支配木を使ったときの生成と再コンパイル
+
+[同じ12入口の実測](../tools/corpora/large-module-entries-transfer-v1.m2.json)では、`095d8e1` と [支配木](architecture.md#cfgの構造化)を使う `22c25fb` で、共通して生成できた31出力のSHA-256がすべて一致しました。内訳はモジュールIR 12件、領域C 11件、再開用C 8件です。上表の12件と既存の3件は、入口に含む位置と停止位置もすべて同じです。入力は既に開発用です。
+
+| 段階ごとに30秒以内で成功 | `095d8e1` | `22c25fb` |
+| --- | ---: | ---: |
+| モジュールIR | 12 | 12 |
+| 領域Cの生成 | 11 | 12 |
+| 領域CのGCC O0・O2 | 11 | 12 |
+| 再開用Cの生成 | 8 | 12 |
+| 再開用CのGCC O0 | 8 | 9 |
+| 再開用CのGCC O0・O2 | 7 | 6 |
+
+`inflate_fast` の領域Cは時間切れから6.22秒になり、本文は337行で `goto` は34本です。再開用Cの生成は `inflate_fast` が21.50秒から2.30秒、`uncompress2` が28.93秒から9.13秒になりました。旧版で時間切れの `inflate` は6.54秒、`yaml_parser_scan` は9.99秒、`yaml_parser_load` は13.83秒、`yaml_parser_parse` は11.72秒でした。いずれも計測用の処理を挿入していない開発ビルドでの単回計測です。
+
+再開用CのGCCは `uncompress2`、`deflate`、`inflate` がO2で、上記のLibYAML 3入口がO0・O2の両方で時間切れです。`deflate` は前回26.19秒で通った生成物と同一です。また `deflate` とこの3入口は、モジュール全体の値解析の保存量が上限に達し、全関数で局所変数の復元を断念しています。生成数、コンパイル数、読みやすさを別々に追います。
+
 #### 元のライブラリと生成したCを実行する
 
 [実行テスト](../tests/module/transfer.rs)では、下記の手順で用意したELFとソース配布物のSHA-256を検査し、[チェックサム](../tests/fixtures/transfer/adler32.c)、[復号表](../tests/fixtures/transfer/inflate-table.c)、[イベント解放](../tests/fixtures/transfer/yaml-event.c)の比較用プログラムから元の関数を呼びます。生成Cを編集せず、GCCのO0・O2で厳格なC11とUBSanを使って検査しました。

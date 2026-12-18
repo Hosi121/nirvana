@@ -1,0 +1,2931 @@
+{
+  "schema": "nirvana-module-recovery-comparison-v1",
+  "contract": {
+    "manifest_sha256": "1e1d301bccd03105f876083bde780ec3eb357f8b9e7da3b2df3dd5533d64daee",
+    "collector_sha256": "8a4ddf5b8e13a1f4b2f00f6dc5f5807a21d8b617621fb8fe6249943afcf647b4",
+    "compiler": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+    "limits": {
+      "stage_seconds": 30,
+      "address_space_bytes": 1073741824,
+      "output_file_bytes": 16777216
+    }
+  },
+  "before": {
+    "nirvana_version": "nirvana 0.1.0 git=095d8e1638d3b8374c86cdaef9da54a37d69a265 source_dirty=false",
+    "nirvana_sha256": "116e9b06df7591e9833f75c8c3ace5ff07f7df9fd6ac59fa4765d9185aa9a16e"
+  },
+  "after": {
+    "nirvana_version": "nirvana 0.1.0 git=22c25fbee8bf0cf9ea521ff91f2b521013cca734 source_dirty=false",
+    "nirvana_sha256": "998b831c59100d94a3147696b6409cc40025086f7a2169ffb38c9bf8b3aa554e"
+  },
+  "summary": {
+    "total": 12,
+    "module-ir": {
+      "generate": {
+        "before": 12,
+        "after": 12,
+        "both": 12
+      }
+    },
+    "module-locals-c": {
+      "generate": {
+        "before": 8,
+        "after": 12,
+        "both": 8
+      },
+      "measured": {
+        "before": 8,
+        "after": 12,
+        "both": 8
+      },
+      "O0": {
+        "before": 8,
+        "after": 9,
+        "both": 8
+      },
+      "O2": {
+        "before": 7,
+        "after": 6,
+        "both": 6
+      },
+      "compiled_pair": {
+        "before": 7,
+        "after": 6,
+        "both": 6
+      }
+    },
+    "module-result-c": {
+      "generate": {
+        "before": 11,
+        "after": 12,
+        "both": 11
+      },
+      "measured": {
+        "before": 11,
+        "after": 12,
+        "both": 11
+      },
+      "O0": {
+        "before": 11,
+        "after": 12,
+        "both": 11
+      },
+      "O2": {
+        "before": 11,
+        "after": 12,
+        "both": 11
+      },
+      "compiled_pair": {
+        "before": 11,
+        "after": 12,
+        "both": 11
+      }
+    }
+  },
+  "projects": {
+    "libyaml": {
+      "total": 6,
+      "module-ir": {
+        "generate": {
+          "before": 6,
+          "after": 6,
+          "both": 6
+        }
+      },
+      "module-locals-c": {
+        "generate": {
+          "before": 3,
+          "after": 6,
+          "both": 3
+        },
+        "measured": {
+          "before": 3,
+          "after": 6,
+          "both": 3
+        },
+        "O0": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        },
+        "O2": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        },
+        "compiled_pair": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        }
+      },
+      "module-result-c": {
+        "generate": {
+          "before": 6,
+          "after": 6,
+          "both": 6
+        },
+        "measured": {
+          "before": 6,
+          "after": 6,
+          "both": 6
+        },
+        "O0": {
+          "before": 6,
+          "after": 6,
+          "both": 6
+        },
+        "O2": {
+          "before": 6,
+          "after": 6,
+          "both": 6
+        },
+        "compiled_pair": {
+          "before": 6,
+          "after": 6,
+          "both": 6
+        }
+      }
+    },
+    "zlib": {
+      "total": 6,
+      "module-ir": {
+        "generate": {
+          "before": 6,
+          "after": 6,
+          "both": 6
+        }
+      },
+      "module-locals-c": {
+        "generate": {
+          "before": 5,
+          "after": 6,
+          "both": 5
+        },
+        "measured": {
+          "before": 5,
+          "after": 6,
+          "both": 5
+        },
+        "O0": {
+          "before": 5,
+          "after": 6,
+          "both": 5
+        },
+        "O2": {
+          "before": 4,
+          "after": 3,
+          "both": 3
+        },
+        "compiled_pair": {
+          "before": 4,
+          "after": 3,
+          "both": 3
+        }
+      },
+      "module-result-c": {
+        "generate": {
+          "before": 5,
+          "after": 6,
+          "both": 5
+        },
+        "measured": {
+          "before": 5,
+          "after": 6,
+          "both": 5
+        },
+        "O0": {
+          "before": 5,
+          "after": 6,
+          "both": 5
+        },
+        "O2": {
+          "before": 5,
+          "after": 6,
+          "both": 5
+        },
+        "compiled_pair": {
+          "before": 5,
+          "after": 6,
+          "both": 5
+        }
+      }
+    }
+  },
+  "strata": {
+    "small": {
+      "total": 3,
+      "module-ir": {
+        "generate": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        }
+      },
+      "module-locals-c": {
+        "generate": {
+          "before": 2,
+          "after": 3,
+          "both": 2
+        },
+        "measured": {
+          "before": 2,
+          "after": 3,
+          "both": 2
+        },
+        "O0": {
+          "before": 2,
+          "after": 2,
+          "both": 2
+        },
+        "O2": {
+          "before": 1,
+          "after": 1,
+          "both": 1
+        },
+        "compiled_pair": {
+          "before": 1,
+          "after": 1,
+          "both": 1
+        }
+      },
+      "module-result-c": {
+        "generate": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        },
+        "measured": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        },
+        "O0": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        },
+        "O2": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        },
+        "compiled_pair": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        }
+      }
+    },
+    "medium": {
+      "total": 6,
+      "module-ir": {
+        "generate": {
+          "before": 6,
+          "after": 6,
+          "both": 6
+        }
+      },
+      "module-locals-c": {
+        "generate": {
+          "before": 4,
+          "after": 6,
+          "both": 4
+        },
+        "measured": {
+          "before": 4,
+          "after": 6,
+          "both": 4
+        },
+        "O0": {
+          "before": 4,
+          "after": 4,
+          "both": 4
+        },
+        "O2": {
+          "before": 4,
+          "after": 4,
+          "both": 4
+        },
+        "compiled_pair": {
+          "before": 4,
+          "after": 4,
+          "both": 4
+        }
+      },
+      "module-result-c": {
+        "generate": {
+          "before": 5,
+          "after": 6,
+          "both": 5
+        },
+        "measured": {
+          "before": 5,
+          "after": 6,
+          "both": 5
+        },
+        "O0": {
+          "before": 5,
+          "after": 6,
+          "both": 5
+        },
+        "O2": {
+          "before": 5,
+          "after": 6,
+          "both": 5
+        },
+        "compiled_pair": {
+          "before": 5,
+          "after": 6,
+          "both": 5
+        }
+      }
+    },
+    "large": {
+      "total": 3,
+      "module-ir": {
+        "generate": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        }
+      },
+      "module-locals-c": {
+        "generate": {
+          "before": 2,
+          "after": 3,
+          "both": 2
+        },
+        "measured": {
+          "before": 2,
+          "after": 3,
+          "both": 2
+        },
+        "O0": {
+          "before": 2,
+          "after": 3,
+          "both": 2
+        },
+        "O2": {
+          "before": 2,
+          "after": 1,
+          "both": 1
+        },
+        "compiled_pair": {
+          "before": 2,
+          "after": 1,
+          "both": 1
+        }
+      },
+      "module-result-c": {
+        "generate": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        },
+        "measured": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        },
+        "O0": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        },
+        "O2": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        },
+        "compiled_pair": {
+          "before": 3,
+          "after": 3,
+          "both": 3
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "project": "zlib",
+      "symbol": "uncompress2",
+      "symbol_bytes": 483,
+      "binary_sha256": "ef23d13c0c56b36051098fe160dfcb3162afcde9c93798d616a2a73da45e0a1b",
+      "stratum": "small",
+      "equal": {
+        "module-ir": {
+          "sha256": true
+        },
+        "module-locals-c": {
+          "pc": true,
+          "resume_cases": true,
+          "resume_pcs_sha256": true,
+          "module_resume_sha256": true
+        },
+        "module-result-c": {
+          "parameters": true,
+          "boundaries": true
+        }
+      },
+      "before": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 0.492727,
+          "sha256": "6fb6c5e1de261d45d9070a57baa6a335fe0609f3b883cb1e983e3b42ea3a2125",
+          "output_bytes": 2714214
+        },
+        "module-locals-c": {
+          "status": "passed",
+          "seconds": 28.933339,
+          "sha256": "e580e878d772269ab8b6c392ee94fb70a9ada1127057efc587fc57aca3d812be",
+          "output_bytes": 2362801,
+          "entry": {
+            "pc": "0x20120",
+            "lines": 1288,
+            "steps": 155,
+            "resume_cases": 121,
+            "resume_pcs_sha256": "eb6a5692b5f31ecfb6d78e0467ba7b2d0c92577c3f0b0ef58ff9f3bb9076629a",
+            "duplicate_steps": 34,
+            "register_only_steps": 0,
+            "body_reloads": 0,
+            "body_step_gotos": 34,
+            "body_resume_gotos": 1,
+            "body_budget_returns": 155,
+            "direct_comparisons": 0,
+            "locals_fallback": "cannot analyze: bb33 has unresolved jump edge to Outside(131843)",
+            "goto_fallback": null,
+            "partial_loop_heads": 0,
+            "partial_ifs": 0,
+            "placed_cases": 0,
+            "module_functions": 15,
+            "module_resume_cases": 3621,
+            "module_resume_sha256": "6426f4e2b3ff1e36ab78ff17c1b1a15cfe8e4549e799656c6257d1ad28ee44ba"
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 15.126332
+          },
+          "O2": {
+            "status": "timeout",
+            "seconds": 30.207159,
+            "reason": "timeout"
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 0.417322,
+          "sha256": "1094794bcee0caee40d4c11d06ba6838fa55feb23af5ca7ae1118ce4ca6a5ac0",
+          "output_bytes": 5167,
+          "entry": {
+            "lines": 30,
+            "bytes": 1096,
+            "max_line": 253,
+            "goto": 1,
+            "switches": 0,
+            "cases": 0,
+            "continues": 0,
+            "anonymous": 18,
+            "bare_declarations": 2,
+            "reads": 3,
+            "writes": 15,
+            "forever": 0,
+            "conditional": 0,
+            "expanded_conditional": 0,
+            "parameters": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              12,
+              13,
+              14,
+              15
+            ],
+            "boundaries": [
+              [
+                "CALL",
+                "0x2019c"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.176719
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 0.23592
+          }
+        }
+      },
+      "after": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 0.517574,
+          "sha256": "6fb6c5e1de261d45d9070a57baa6a335fe0609f3b883cb1e983e3b42ea3a2125",
+          "output_bytes": 2714214
+        },
+        "module-locals-c": {
+          "status": "passed",
+          "seconds": 9.134598,
+          "sha256": "e580e878d772269ab8b6c392ee94fb70a9ada1127057efc587fc57aca3d812be",
+          "output_bytes": 2362801,
+          "entry": {
+            "pc": "0x20120",
+            "lines": 1288,
+            "steps": 155,
+            "resume_cases": 121,
+            "resume_pcs_sha256": "eb6a5692b5f31ecfb6d78e0467ba7b2d0c92577c3f0b0ef58ff9f3bb9076629a",
+            "duplicate_steps": 34,
+            "register_only_steps": 0,
+            "body_reloads": 0,
+            "body_step_gotos": 34,
+            "body_resume_gotos": 1,
+            "body_budget_returns": 155,
+            "direct_comparisons": 0,
+            "locals_fallback": "cannot analyze: bb33 has unresolved jump edge to Outside(131843)",
+            "goto_fallback": null,
+            "partial_loop_heads": 0,
+            "partial_ifs": 0,
+            "placed_cases": 0,
+            "module_functions": 15,
+            "module_resume_cases": 3621,
+            "module_resume_sha256": "6426f4e2b3ff1e36ab78ff17c1b1a15cfe8e4549e799656c6257d1ad28ee44ba"
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 23.949981
+          },
+          "O2": {
+            "status": "timeout",
+            "seconds": 30.132356,
+            "reason": "timeout"
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 0.502588,
+          "sha256": "1094794bcee0caee40d4c11d06ba6838fa55feb23af5ca7ae1118ce4ca6a5ac0",
+          "output_bytes": 5167,
+          "entry": {
+            "lines": 30,
+            "bytes": 1096,
+            "max_line": 253,
+            "goto": 1,
+            "switches": 0,
+            "cases": 0,
+            "continues": 0,
+            "anonymous": 18,
+            "bare_declarations": 2,
+            "reads": 3,
+            "writes": 15,
+            "forever": 0,
+            "conditional": 0,
+            "expanded_conditional": 0,
+            "parameters": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              12,
+              13,
+              14,
+              15
+            ],
+            "boundaries": [
+              [
+                "CALL",
+                "0x2019c"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.257114
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 0.270282
+          }
+        }
+      }
+    },
+    {
+      "project": "zlib",
+      "symbol": "adler32_z",
+      "symbol_bytes": 1137,
+      "binary_sha256": "ef23d13c0c56b36051098fe160dfcb3162afcde9c93798d616a2a73da45e0a1b",
+      "stratum": "medium",
+      "equal": {
+        "module-ir": {
+          "sha256": true
+        },
+        "module-locals-c": {
+          "pc": true,
+          "resume_cases": true,
+          "resume_pcs_sha256": true,
+          "module_resume_sha256": true
+        },
+        "module-result-c": {
+          "parameters": true,
+          "boundaries": true
+        }
+      },
+      "before": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 0.126887,
+          "sha256": "01037fec971b1e30a0fabfc52139f6c08b178cf5583a1e3e625797497ddfc1b7",
+          "output_bytes": 276815
+        },
+        "module-locals-c": {
+          "status": "passed",
+          "seconds": 0.874438,
+          "sha256": "978dc6dd9f07981e5459bc6e368d9b72c0e9b2cf47c410e910b8102131707fb1",
+          "output_bytes": 788079,
+          "entry": {
+            "pc": "0x12940",
+            "lines": 7420,
+            "steps": 412,
+            "resume_cases": 297,
+            "resume_pcs_sha256": "77a767c4362dbabf7ab7b331c87237cf2b93950c90114eceea637d362bafc15d",
+            "duplicate_steps": 115,
+            "register_only_steps": 0,
+            "body_reloads": 264,
+            "body_step_gotos": 115,
+            "body_resume_gotos": 1,
+            "body_budget_returns": 412,
+            "direct_comparisons": 0,
+            "locals_fallback": null,
+            "goto_fallback": null,
+            "partial_loop_heads": 0,
+            "partial_ifs": 0,
+            "placed_cases": 0,
+            "module_functions": 1,
+            "module_resume_cases": 297,
+            "module_resume_sha256": "2211ab22b8501cd77dfe6a8d37db604bec4cca76f8e8c62ab88fe93ba18b1b94"
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 1.401056
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 3.989669
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 0.806375,
+          "sha256": "95d4b062aafafdb0752328f17c453a8db47ed2cb8cec89b75e519300a6c9f704",
+          "output_bytes": 12817,
+          "entry": {
+            "lines": 237,
+            "bytes": 8589,
+            "max_line": 434,
+            "goto": 9,
+            "switches": 0,
+            "cases": 0,
+            "continues": 0,
+            "anonymous": 423,
+            "bare_declarations": 28,
+            "reads": 81,
+            "writes": 24,
+            "forever": 5,
+            "conditional": 0,
+            "expanded_conditional": 0,
+            "parameters": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              12,
+              13,
+              14,
+              15
+            ],
+            "boundaries": [
+              [
+                "RET",
+                "0x12b36"
+              ],
+              [
+                "RET",
+                "0x12bb6"
+              ],
+              [
+                "RET",
+                "0x12bf9"
+              ],
+              [
+                "RET",
+                "0x12db0"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.182404
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 0.568763
+          }
+        }
+      },
+      "after": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 0.182144,
+          "sha256": "01037fec971b1e30a0fabfc52139f6c08b178cf5583a1e3e625797497ddfc1b7",
+          "output_bytes": 276815
+        },
+        "module-locals-c": {
+          "status": "passed",
+          "seconds": 1.400608,
+          "sha256": "978dc6dd9f07981e5459bc6e368d9b72c0e9b2cf47c410e910b8102131707fb1",
+          "output_bytes": 788079,
+          "entry": {
+            "pc": "0x12940",
+            "lines": 7420,
+            "steps": 412,
+            "resume_cases": 297,
+            "resume_pcs_sha256": "77a767c4362dbabf7ab7b331c87237cf2b93950c90114eceea637d362bafc15d",
+            "duplicate_steps": 115,
+            "register_only_steps": 0,
+            "body_reloads": 264,
+            "body_step_gotos": 115,
+            "body_resume_gotos": 1,
+            "body_budget_returns": 412,
+            "direct_comparisons": 0,
+            "locals_fallback": null,
+            "goto_fallback": null,
+            "partial_loop_heads": 0,
+            "partial_ifs": 0,
+            "placed_cases": 0,
+            "module_functions": 1,
+            "module_resume_cases": 297,
+            "module_resume_sha256": "2211ab22b8501cd77dfe6a8d37db604bec4cca76f8e8c62ab88fe93ba18b1b94"
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 1.978359
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 5.132718
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 1.034766,
+          "sha256": "95d4b062aafafdb0752328f17c453a8db47ed2cb8cec89b75e519300a6c9f704",
+          "output_bytes": 12817,
+          "entry": {
+            "lines": 237,
+            "bytes": 8589,
+            "max_line": 434,
+            "goto": 9,
+            "switches": 0,
+            "cases": 0,
+            "continues": 0,
+            "anonymous": 423,
+            "bare_declarations": 28,
+            "reads": 81,
+            "writes": 24,
+            "forever": 5,
+            "conditional": 0,
+            "expanded_conditional": 0,
+            "parameters": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              12,
+              13,
+              14,
+              15
+            ],
+            "boundaries": [
+              [
+                "RET",
+                "0x12b36"
+              ],
+              [
+                "RET",
+                "0x12bb6"
+              ],
+              [
+                "RET",
+                "0x12bf9"
+              ],
+              [
+                "RET",
+                "0x12db0"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.236703
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 0.426847
+          }
+        }
+      }
+    },
+    {
+      "project": "zlib",
+      "symbol": "inflate_table",
+      "symbol_bytes": 1403,
+      "binary_sha256": "ef23d13c0c56b36051098fe160dfcb3162afcde9c93798d616a2a73da45e0a1b",
+      "stratum": "medium",
+      "equal": {
+        "module-ir": {
+          "sha256": true
+        },
+        "module-locals-c": {
+          "pc": true,
+          "resume_cases": true,
+          "resume_pcs_sha256": true,
+          "module_resume_sha256": true
+        },
+        "module-result-c": {
+          "parameters": true,
+          "boundaries": true
+        }
+      },
+      "before": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 0.139918,
+          "sha256": "2c3b7087b647afd232d9bf3e392b2def93c907d65c917b711884e8e86de09732",
+          "output_bytes": 236905
+        },
+        "module-locals-c": {
+          "status": "passed",
+          "seconds": 0.492387,
+          "sha256": "a76e4e7aeec97d0aa7bd8e1cc1d8309557d0343cc91c671853c379569bcc2206",
+          "output_bytes": 535516,
+          "entry": {
+            "pc": "0x1dcf0",
+            "lines": 1243,
+            "steps": 344,
+            "resume_cases": 344,
+            "resume_pcs_sha256": "54575d1ba164d458f2b2d2dd99f09cc764edfac005ce2581c67f7e92d4766ea7",
+            "duplicate_steps": 0,
+            "register_only_steps": 0,
+            "body_reloads": 0,
+            "body_step_gotos": 30,
+            "body_resume_gotos": 1,
+            "body_budget_returns": 344,
+            "direct_comparisons": 29,
+            "locals_fallback": "cannot analyze: bb73 has unresolved jump edge to Outside(123499)",
+            "goto_fallback": "structured steps exceed the total copy budget of 688",
+            "partial_loop_heads": 9,
+            "partial_ifs": 13,
+            "placed_cases": 0,
+            "module_functions": 1,
+            "module_resume_cases": 344,
+            "module_resume_sha256": "6a5bf9f8e6bbc8e8a3896daba1500cbdce4ae2d0dc95114240f8401e86d6de1c"
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.587451
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 2.443106
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 4.567563,
+          "sha256": "3d5189d2146f8eed9e7b8aab2dd0830d61ea6237fb0561280d9255b4d38a2629",
+          "output_bytes": 14998,
+          "entry": {
+            "lines": 318,
+            "bytes": 10325,
+            "max_line": 285,
+            "goto": 28,
+            "switches": 0,
+            "cases": 0,
+            "continues": 2,
+            "anonymous": 444,
+            "bare_declarations": 13,
+            "reads": 60,
+            "writes": 61,
+            "forever": 9,
+            "conditional": 1,
+            "expanded_conditional": 1,
+            "parameters": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              12,
+              13,
+              14,
+              15
+            ],
+            "boundaries": [
+              [
+                "RET",
+                "0x1ddd8"
+              ],
+              [
+                "CALL",
+                "0x1e266"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.19033
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 0.639124
+          }
+        }
+      },
+      "after": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 0.16131,
+          "sha256": "2c3b7087b647afd232d9bf3e392b2def93c907d65c917b711884e8e86de09732",
+          "output_bytes": 236905
+        },
+        "module-locals-c": {
+          "status": "passed",
+          "seconds": 0.303077,
+          "sha256": "a76e4e7aeec97d0aa7bd8e1cc1d8309557d0343cc91c671853c379569bcc2206",
+          "output_bytes": 535516,
+          "entry": {
+            "pc": "0x1dcf0",
+            "lines": 1243,
+            "steps": 344,
+            "resume_cases": 344,
+            "resume_pcs_sha256": "54575d1ba164d458f2b2d2dd99f09cc764edfac005ce2581c67f7e92d4766ea7",
+            "duplicate_steps": 0,
+            "register_only_steps": 0,
+            "body_reloads": 0,
+            "body_step_gotos": 30,
+            "body_resume_gotos": 1,
+            "body_budget_returns": 344,
+            "direct_comparisons": 29,
+            "locals_fallback": "cannot analyze: bb73 has unresolved jump edge to Outside(123499)",
+            "goto_fallback": "structured steps exceed the total copy budget of 688",
+            "partial_loop_heads": 9,
+            "partial_ifs": 13,
+            "placed_cases": 0,
+            "module_functions": 1,
+            "module_resume_cases": 344,
+            "module_resume_sha256": "6a5bf9f8e6bbc8e8a3896daba1500cbdce4ae2d0dc95114240f8401e86d6de1c"
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.717634
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 1.924581
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 4.648884,
+          "sha256": "3d5189d2146f8eed9e7b8aab2dd0830d61ea6237fb0561280d9255b4d38a2629",
+          "output_bytes": 14998,
+          "entry": {
+            "lines": 318,
+            "bytes": 10325,
+            "max_line": 285,
+            "goto": 28,
+            "switches": 0,
+            "cases": 0,
+            "continues": 2,
+            "anonymous": 444,
+            "bare_declarations": 13,
+            "reads": 60,
+            "writes": 61,
+            "forever": 9,
+            "conditional": 1,
+            "expanded_conditional": 1,
+            "parameters": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              12,
+              13,
+              14,
+              15
+            ],
+            "boundaries": [
+              [
+                "RET",
+                "0x1ddd8"
+              ],
+              [
+                "CALL",
+                "0x1e266"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.30717
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 0.849629
+          }
+        }
+      }
+    },
+    {
+      "project": "zlib",
+      "symbol": "inflate_fast",
+      "symbol_bytes": 1456,
+      "binary_sha256": "ef23d13c0c56b36051098fe160dfcb3162afcde9c93798d616a2a73da45e0a1b",
+      "stratum": "medium",
+      "equal": {
+        "module-ir": {
+          "sha256": true
+        },
+        "module-locals-c": {
+          "pc": true,
+          "resume_cases": true,
+          "resume_pcs_sha256": true,
+          "module_resume_sha256": true
+        }
+      },
+      "before": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 0.223847,
+          "sha256": "059718e5e663c1472975239ce992da3ad47da4419c05efe99d2a901ff51556a2",
+          "output_bytes": 340979
+        },
+        "module-locals-c": {
+          "status": "passed",
+          "seconds": 21.500925,
+          "sha256": "273b8d15267bb39299ba8e46b897f1ff349d9ecf44ea89326e9175dd05c02f30",
+          "output_bytes": 656162,
+          "entry": {
+            "pc": "0x1aaa0",
+            "lines": 7236,
+            "steps": 402,
+            "resume_cases": 402,
+            "resume_pcs_sha256": "6e908fc67dbb2c076f262c0e4ef5f36199a341729ae7684680180de259574ff4",
+            "duplicate_steps": 0,
+            "register_only_steps": 0,
+            "body_reloads": 12,
+            "body_step_gotos": 29,
+            "body_resume_gotos": 1,
+            "body_budget_returns": 402,
+            "direct_comparisons": 28,
+            "locals_fallback": null,
+            "goto_fallback": "irreducible control flow",
+            "partial_loop_heads": 7,
+            "partial_ifs": 13,
+            "placed_cases": 0,
+            "module_functions": 1,
+            "module_resume_cases": 402,
+            "module_resume_sha256": "6881b1346cf51461b14c0daa1b1aea597db686a1e8f9a8a80a673c78cf8892d8"
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 1.154508
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 3.456781
+          }
+        },
+        "module-result-c": {
+          "status": "timeout",
+          "seconds": 30.089293,
+          "reason": "timeout",
+          "O0": {
+            "status": "not_attempted"
+          },
+          "O2": {
+            "status": "not_attempted"
+          }
+        }
+      },
+      "after": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 0.171985,
+          "sha256": "059718e5e663c1472975239ce992da3ad47da4419c05efe99d2a901ff51556a2",
+          "output_bytes": 340979
+        },
+        "module-locals-c": {
+          "status": "passed",
+          "seconds": 2.297431,
+          "sha256": "273b8d15267bb39299ba8e46b897f1ff349d9ecf44ea89326e9175dd05c02f30",
+          "output_bytes": 656162,
+          "entry": {
+            "pc": "0x1aaa0",
+            "lines": 7236,
+            "steps": 402,
+            "resume_cases": 402,
+            "resume_pcs_sha256": "6e908fc67dbb2c076f262c0e4ef5f36199a341729ae7684680180de259574ff4",
+            "duplicate_steps": 0,
+            "register_only_steps": 0,
+            "body_reloads": 12,
+            "body_step_gotos": 29,
+            "body_resume_gotos": 1,
+            "body_budget_returns": 402,
+            "direct_comparisons": 28,
+            "locals_fallback": null,
+            "goto_fallback": "irreducible control flow",
+            "partial_loop_heads": 7,
+            "partial_ifs": 13,
+            "placed_cases": 0,
+            "module_functions": 1,
+            "module_resume_cases": 402,
+            "module_resume_sha256": "6881b1346cf51461b14c0daa1b1aea597db686a1e8f9a8a80a673c78cf8892d8"
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 1.293157
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 6.124128
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 6.217886,
+          "sha256": "69e937d61f2cbc2a81e77d665c26747761e4e25cf0d16491c780d57115c53e58",
+          "output_bytes": 15357,
+          "entry": {
+            "lines": 337,
+            "bytes": 11645,
+            "max_line": 222,
+            "goto": 34,
+            "switches": 0,
+            "cases": 0,
+            "continues": 1,
+            "anonymous": 516,
+            "bare_declarations": 22,
+            "reads": 84,
+            "writes": 46,
+            "forever": 8,
+            "conditional": 0,
+            "expanded_conditional": 0,
+            "parameters": [
+              3,
+              4,
+              5,
+              6,
+              7,
+              12,
+              13,
+              14,
+              15
+            ],
+            "boundaries": [
+              [
+                "RET",
+                "0x1acfc"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.265618
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 0.865027
+          }
+        }
+      }
+    },
+    {
+      "project": "zlib",
+      "symbol": "deflate",
+      "symbol_bytes": 4578,
+      "binary_sha256": "ef23d13c0c56b36051098fe160dfcb3162afcde9c93798d616a2a73da45e0a1b",
+      "stratum": "large",
+      "equal": {
+        "module-ir": {
+          "sha256": true
+        },
+        "module-locals-c": {
+          "pc": true,
+          "resume_cases": true,
+          "resume_pcs_sha256": true,
+          "module_resume_sha256": true
+        },
+        "module-result-c": {
+          "parameters": true,
+          "boundaries": true
+        }
+      },
+      "before": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 0.321873,
+          "sha256": "cd58f29b4f9d59077b72975587e99c6023237df9b8e6ed0743db5e5c7c902d3f",
+          "output_bytes": 2749652
+        },
+        "module-locals-c": {
+          "status": "passed",
+          "seconds": 7.448935,
+          "sha256": "05d9cab6fbc7ababd16067a08f533873486dcb65ef8b32c815df1a2cf9e05377",
+          "output_bytes": 2510330,
+          "entry": {
+            "pc": "0x15760",
+            "lines": 4024,
+            "steps": 1051,
+            "resume_cases": 1051,
+            "resume_pcs_sha256": "90869813d706a9460f515a231df8cf79a55cc2be17835d60771e984239bc0074",
+            "duplicate_steps": 0,
+            "register_only_steps": 0,
+            "body_reloads": 0,
+            "body_step_gotos": 117,
+            "body_resume_gotos": 1,
+            "body_budget_returns": 1051,
+            "direct_comparisons": 90,
+            "locals_fallback": "module value storage limit",
+            "goto_fallback": "bb26 exceeds the static copy limit of 32",
+            "partial_loop_heads": 5,
+            "partial_ifs": 41,
+            "placed_cases": 0,
+            "module_functions": 21,
+            "module_resume_cases": 4045,
+            "module_resume_sha256": "bee68d01f91d9fc288ec8e36b3a0908e5f115ac4958770e5d0086fcab10a15ba"
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 13.855853
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 26.188223
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 0.303604,
+          "sha256": "4dc30392eeb068307f34e609e10c97bfa76f935c725b018a5228ce335f69b765",
+          "output_bytes": 4206,
+          "entry": {
+            "lines": 11,
+            "bytes": 531,
+            "max_line": 207,
+            "goto": 0,
+            "switches": 0,
+            "cases": 0,
+            "continues": 0,
+            "anonymous": 0,
+            "bare_declarations": 0,
+            "reads": 0,
+            "writes": 7,
+            "forever": 0,
+            "conditional": 0,
+            "expanded_conditional": 0,
+            "parameters": [
+              3,
+              4,
+              5,
+              7,
+              12,
+              13,
+              14,
+              15
+            ],
+            "boundaries": [
+              [
+                "CALL",
+                "0x15776"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.137152
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 0.20137
+          }
+        }
+      },
+      "after": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 0.298779,
+          "sha256": "cd58f29b4f9d59077b72975587e99c6023237df9b8e6ed0743db5e5c7c902d3f",
+          "output_bytes": 2749652
+        },
+        "module-locals-c": {
+          "status": "passed",
+          "seconds": 9.252937,
+          "sha256": "05d9cab6fbc7ababd16067a08f533873486dcb65ef8b32c815df1a2cf9e05377",
+          "output_bytes": 2510330,
+          "entry": {
+            "pc": "0x15760",
+            "lines": 4024,
+            "steps": 1051,
+            "resume_cases": 1051,
+            "resume_pcs_sha256": "90869813d706a9460f515a231df8cf79a55cc2be17835d60771e984239bc0074",
+            "duplicate_steps": 0,
+            "register_only_steps": 0,
+            "body_reloads": 0,
+            "body_step_gotos": 117,
+            "body_resume_gotos": 1,
+            "body_budget_returns": 1051,
+            "direct_comparisons": 90,
+            "locals_fallback": "module value storage limit",
+            "goto_fallback": "bb26 exceeds the static copy limit of 32",
+            "partial_loop_heads": 5,
+            "partial_ifs": 41,
+            "placed_cases": 0,
+            "module_functions": 21,
+            "module_resume_cases": 4045,
+            "module_resume_sha256": "bee68d01f91d9fc288ec8e36b3a0908e5f115ac4958770e5d0086fcab10a15ba"
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 17.419436
+          },
+          "O2": {
+            "status": "timeout",
+            "seconds": 30.1438,
+            "reason": "timeout"
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 0.345881,
+          "sha256": "4dc30392eeb068307f34e609e10c97bfa76f935c725b018a5228ce335f69b765",
+          "output_bytes": 4206,
+          "entry": {
+            "lines": 11,
+            "bytes": 531,
+            "max_line": 207,
+            "goto": 0,
+            "switches": 0,
+            "cases": 0,
+            "continues": 0,
+            "anonymous": 0,
+            "bare_declarations": 0,
+            "reads": 0,
+            "writes": 7,
+            "forever": 0,
+            "conditional": 0,
+            "expanded_conditional": 0,
+            "parameters": [
+              3,
+              4,
+              5,
+              7,
+              12,
+              13,
+              14,
+              15
+            ],
+            "boundaries": [
+              [
+                "CALL",
+                "0x15776"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.188555
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 0.174775
+          }
+        }
+      }
+    },
+    {
+      "project": "zlib",
+      "symbol": "inflate",
+      "symbol_bytes": 7624,
+      "binary_sha256": "ef23d13c0c56b36051098fe160dfcb3162afcde9c93798d616a2a73da45e0a1b",
+      "stratum": "large",
+      "equal": {
+        "module-ir": {
+          "sha256": true
+        },
+        "module-result-c": {
+          "parameters": true,
+          "boundaries": true
+        }
+      },
+      "before": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 1.03398,
+          "sha256": "4957cd7df2f1a37bc276b85f2d7b4f8da581005ec1588ea5738329aede8bcb63",
+          "output_bytes": 2555277
+        },
+        "module-locals-c": {
+          "status": "timeout",
+          "seconds": 30.102917,
+          "reason": "timeout",
+          "O0": {
+            "status": "not_attempted"
+          },
+          "O2": {
+            "status": "not_attempted"
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 0.703351,
+          "sha256": "38bd07b9856fbcc8a9c5ba7822293c2a42f94acd5665baa97207d3814e8642fd",
+          "output_bytes": 4804,
+          "entry": {
+            "lines": 18,
+            "bytes": 808,
+            "max_line": 222,
+            "goto": 0,
+            "switches": 0,
+            "cases": 0,
+            "continues": 0,
+            "anonymous": 10,
+            "bare_declarations": 0,
+            "reads": 1,
+            "writes": 11,
+            "forever": 0,
+            "conditional": 0,
+            "expanded_conditional": 0,
+            "parameters": [
+              3,
+              4,
+              5,
+              6,
+              7,
+              12,
+              13,
+              14,
+              15
+            ],
+            "boundaries": [
+              [
+                "CALL",
+                "0x1b5a9"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.191901
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 0.239651
+          }
+        }
+      },
+      "after": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 0.532494,
+          "sha256": "4957cd7df2f1a37bc276b85f2d7b4f8da581005ec1588ea5738329aede8bcb63",
+          "output_bytes": 2555277
+        },
+        "module-locals-c": {
+          "status": "passed",
+          "seconds": 6.544927,
+          "sha256": "7584387b905f39ce85d933ce85aa3432256441718c8e86aeec7d3a3d723ec1de",
+          "output_bytes": 2187082,
+          "entry": {
+            "pc": "0x1b560",
+            "lines": 24530,
+            "steps": 1874,
+            "resume_cases": 1874,
+            "resume_pcs_sha256": "e22021af74a2e7dd3a0eeb6c48a856bbcab7d731a5f85f49bc7e8b987b4d6c51",
+            "duplicate_steps": 0,
+            "register_only_steps": 278,
+            "body_reloads": 248,
+            "body_step_gotos": 228,
+            "body_resume_gotos": 46,
+            "body_budget_returns": 1874,
+            "direct_comparisons": 191,
+            "locals_fallback": null,
+            "goto_fallback": "irreducible control flow",
+            "partial_loop_heads": 23,
+            "partial_ifs": 51,
+            "placed_cases": 12,
+            "module_functions": 9,
+            "module_resume_cases": 3313,
+            "module_resume_sha256": "8e8a091c2966f947fcebcfb752c63e6ec4004992b2c687d376836ac42133ef2e"
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 14.573157
+          },
+          "O2": {
+            "status": "timeout",
+            "seconds": 30.14485,
+            "reason": "timeout"
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 0.433016,
+          "sha256": "38bd07b9856fbcc8a9c5ba7822293c2a42f94acd5665baa97207d3814e8642fd",
+          "output_bytes": 4804,
+          "entry": {
+            "lines": 18,
+            "bytes": 808,
+            "max_line": 222,
+            "goto": 0,
+            "switches": 0,
+            "cases": 0,
+            "continues": 0,
+            "anonymous": 10,
+            "bare_declarations": 0,
+            "reads": 1,
+            "writes": 11,
+            "forever": 0,
+            "conditional": 0,
+            "expanded_conditional": 0,
+            "parameters": [
+              3,
+              4,
+              5,
+              6,
+              7,
+              12,
+              13,
+              14,
+              15
+            ],
+            "boundaries": [
+              [
+                "CALL",
+                "0x1b5a9"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.252655
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 0.248342
+          }
+        }
+      }
+    },
+    {
+      "project": "libyaml",
+      "symbol": "yaml_parser_scan",
+      "symbol_bytes": 287,
+      "binary_sha256": "90e84f9c2aba901a1186bc4b67361ad4d11a8045a18e2f9eb78ba054a7e89635",
+      "stratum": "small",
+      "equal": {
+        "module-ir": {
+          "sha256": true
+        },
+        "module-result-c": {
+          "parameters": true,
+          "boundaries": true
+        }
+      },
+      "before": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 0.486528,
+          "sha256": "527c64b21e9c8c5fc0ff18a38470fdd809b5245cafc23598fa44709eda2ade9a",
+          "output_bytes": 5592086
+        },
+        "module-locals-c": {
+          "status": "timeout",
+          "seconds": 30.102407,
+          "reason": "timeout",
+          "O0": {
+            "status": "not_attempted"
+          },
+          "O2": {
+            "status": "not_attempted"
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 0.568597,
+          "sha256": "ad8c1cb1ca35e077a234bb4381e430609ddc29090174ca99250dcab061ba6b3b",
+          "output_bytes": 6808,
+          "entry": {
+            "lines": 76,
+            "bytes": 2916,
+            "max_line": 132,
+            "goto": 3,
+            "switches": 0,
+            "cases": 0,
+            "continues": 0,
+            "anonymous": 88,
+            "bare_declarations": 0,
+            "reads": 16,
+            "writes": 26,
+            "forever": 0,
+            "conditional": 0,
+            "expanded_conditional": 0,
+            "parameters": [
+              4,
+              6,
+              7
+            ],
+            "boundaries": [
+              [
+                "RET",
+                "0x299b9"
+              ],
+              [
+                "CALL",
+                "0x299c9"
+              ],
+              [
+                "CALL",
+                "0x299fb"
+              ],
+              [
+                "CALL",
+                "0x29a1a"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.172817
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 0.352051
+          }
+        }
+      },
+      "after": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 0.687095,
+          "sha256": "527c64b21e9c8c5fc0ff18a38470fdd809b5245cafc23598fa44709eda2ade9a",
+          "output_bytes": 5592086
+        },
+        "module-locals-c": {
+          "status": "passed",
+          "seconds": 9.986853,
+          "sha256": "05985f48122494f9d9279af100692e6f30e4edcecbc36c7406de447842da07f8",
+          "output_bytes": 2949283,
+          "entry": {
+            "pc": "0x29900",
+            "lines": 609,
+            "steps": 63,
+            "resume_cases": 61,
+            "resume_pcs_sha256": "1873a81500ec13bcf38f10f9271fa050b93159505c465902dbfc20fe41bff8d3",
+            "duplicate_steps": 2,
+            "register_only_steps": 0,
+            "body_reloads": 0,
+            "body_step_gotos": 2,
+            "body_resume_gotos": 1,
+            "body_budget_returns": 63,
+            "direct_comparisons": 0,
+            "locals_fallback": "module value storage limit",
+            "goto_fallback": null,
+            "partial_loop_heads": 0,
+            "partial_ifs": 0,
+            "placed_cases": 0,
+            "module_functions": 26,
+            "module_resume_cases": 9164,
+            "module_resume_sha256": "62cc406e7db5c0228c8d6f16c1a5ee59a3e676f50eb6efd9772c9bdacc50c104"
+          },
+          "O0": {
+            "status": "timeout",
+            "seconds": 30.191147,
+            "reason": "timeout"
+          },
+          "O2": {
+            "status": "timeout",
+            "seconds": 30.172645,
+            "reason": "timeout"
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 0.770914,
+          "sha256": "ad8c1cb1ca35e077a234bb4381e430609ddc29090174ca99250dcab061ba6b3b",
+          "output_bytes": 6808,
+          "entry": {
+            "lines": 76,
+            "bytes": 2916,
+            "max_line": 132,
+            "goto": 3,
+            "switches": 0,
+            "cases": 0,
+            "continues": 0,
+            "anonymous": 88,
+            "bare_declarations": 0,
+            "reads": 16,
+            "writes": 26,
+            "forever": 0,
+            "conditional": 0,
+            "expanded_conditional": 0,
+            "parameters": [
+              4,
+              6,
+              7
+            ],
+            "boundaries": [
+              [
+                "RET",
+                "0x299b9"
+              ],
+              [
+                "CALL",
+                "0x299c9"
+              ],
+              [
+                "CALL",
+                "0x299fb"
+              ],
+              [
+                "CALL",
+                "0x29a1a"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.198871
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 0.571536
+          }
+        }
+      }
+    },
+    {
+      "project": "libyaml",
+      "symbol": "yaml_event_delete",
+      "symbol_bytes": 309,
+      "binary_sha256": "90e84f9c2aba901a1186bc4b67361ad4d11a8045a18e2f9eb78ba054a7e89635",
+      "stratum": "small",
+      "equal": {
+        "module-ir": {
+          "sha256": true
+        },
+        "module-locals-c": {
+          "pc": true,
+          "resume_cases": true,
+          "resume_pcs_sha256": true,
+          "module_resume_sha256": true
+        },
+        "module-result-c": {
+          "parameters": true,
+          "boundaries": true
+        }
+      },
+      "before": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 0.1909,
+          "sha256": "9734dd7839705551d20f4428e53032368a04f7cc9c09f6179aa793615613ed0e",
+          "output_bytes": 45572
+        },
+        "module-locals-c": {
+          "status": "passed",
+          "seconds": 0.186107,
+          "sha256": "ee00ccdc0dbe0e46b9379c2fde8bc71c2ccf1116d79aae1dac66dbe19ea0148d",
+          "output_bytes": 608750,
+          "entry": {
+            "pc": "0x13410",
+            "lines": 421,
+            "steps": 78,
+            "resume_cases": 78,
+            "resume_pcs_sha256": "c5b45ae5446447281e9042cd43c858f47ecdddba4b1bdb94b51987a9cded5894",
+            "duplicate_steps": 0,
+            "register_only_steps": 0,
+            "body_reloads": 0,
+            "body_step_gotos": 12,
+            "body_resume_gotos": 2,
+            "body_budget_returns": 78,
+            "direct_comparisons": 12,
+            "locals_fallback": "cannot analyze: bb28 has unresolved jump edge to Outside(79173)",
+            "goto_fallback": "reentry validation failed: missing original instruction at 0x13448",
+            "partial_loop_heads": 0,
+            "partial_ifs": 6,
+            "placed_cases": 3,
+            "module_functions": 1,
+            "module_resume_cases": 78,
+            "module_resume_sha256": "2cb788b1133a988c7d35a8caebf93ef4e0933342672ad6c846c280670ef76a10"
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.433487
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 1.815401
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 0.538113,
+          "sha256": "9732ea6c0f5df8a2b524315180ee47ee7ec78f44ecf5d15b961251279323e230",
+          "output_bytes": 6592,
+          "entry": {
+            "lines": 75,
+            "bytes": 2313,
+            "max_line": 147,
+            "goto": 13,
+            "switches": 1,
+            "cases": 5,
+            "continues": 0,
+            "anonymous": 46,
+            "bare_declarations": 3,
+            "reads": 14,
+            "writes": 4,
+            "forever": 1,
+            "conditional": 0,
+            "expanded_conditional": 0,
+            "parameters": [
+              3,
+              4,
+              5,
+              7
+            ],
+            "boundaries": [
+              [
+                "CALL",
+                "0x13451"
+              ],
+              [
+                "CALL",
+                "0x1345f"
+              ],
+              [
+                "module effect",
+                "0x13486"
+              ],
+              [
+                "CALL",
+                "0x13499"
+              ],
+              [
+                "CALL",
+                "0x134b9"
+              ],
+              [
+                "CALL",
+                "0x134c7"
+              ],
+              [
+                "CALL",
+                "0x13501"
+              ],
+              [
+                "CALL",
+                "0x1350f"
+              ],
+              [
+                "CALL",
+                "0x13540"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.18769
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 0.232824
+          }
+        }
+      },
+      "after": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 0.209668,
+          "sha256": "9734dd7839705551d20f4428e53032368a04f7cc9c09f6179aa793615613ed0e",
+          "output_bytes": 45572
+        },
+        "module-locals-c": {
+          "status": "passed",
+          "seconds": 0.169587,
+          "sha256": "ee00ccdc0dbe0e46b9379c2fde8bc71c2ccf1116d79aae1dac66dbe19ea0148d",
+          "output_bytes": 608750,
+          "entry": {
+            "pc": "0x13410",
+            "lines": 421,
+            "steps": 78,
+            "resume_cases": 78,
+            "resume_pcs_sha256": "c5b45ae5446447281e9042cd43c858f47ecdddba4b1bdb94b51987a9cded5894",
+            "duplicate_steps": 0,
+            "register_only_steps": 0,
+            "body_reloads": 0,
+            "body_step_gotos": 12,
+            "body_resume_gotos": 2,
+            "body_budget_returns": 78,
+            "direct_comparisons": 12,
+            "locals_fallback": "cannot analyze: bb28 has unresolved jump edge to Outside(79173)",
+            "goto_fallback": "reentry validation failed: missing original instruction at 0x13448",
+            "partial_loop_heads": 0,
+            "partial_ifs": 6,
+            "placed_cases": 3,
+            "module_functions": 1,
+            "module_resume_cases": 78,
+            "module_resume_sha256": "2cb788b1133a988c7d35a8caebf93ef4e0933342672ad6c846c280670ef76a10"
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.541858
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 2.40089
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 0.388945,
+          "sha256": "9732ea6c0f5df8a2b524315180ee47ee7ec78f44ecf5d15b961251279323e230",
+          "output_bytes": 6592,
+          "entry": {
+            "lines": 75,
+            "bytes": 2313,
+            "max_line": 147,
+            "goto": 13,
+            "switches": 1,
+            "cases": 5,
+            "continues": 0,
+            "anonymous": 46,
+            "bare_declarations": 3,
+            "reads": 14,
+            "writes": 4,
+            "forever": 1,
+            "conditional": 0,
+            "expanded_conditional": 0,
+            "parameters": [
+              3,
+              4,
+              5,
+              7
+            ],
+            "boundaries": [
+              [
+                "CALL",
+                "0x13451"
+              ],
+              [
+                "CALL",
+                "0x1345f"
+              ],
+              [
+                "module effect",
+                "0x13486"
+              ],
+              [
+                "CALL",
+                "0x13499"
+              ],
+              [
+                "CALL",
+                "0x134b9"
+              ],
+              [
+                "CALL",
+                "0x134c7"
+              ],
+              [
+                "CALL",
+                "0x13501"
+              ],
+              [
+                "CALL",
+                "0x1350f"
+              ],
+              [
+                "CALL",
+                "0x13540"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.20486
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 0.390314
+          }
+        }
+      }
+    },
+    {
+      "project": "libyaml",
+      "symbol": "yaml_parser_update_buffer",
+      "symbol_bytes": 2196,
+      "binary_sha256": "90e84f9c2aba901a1186bc4b67361ad4d11a8045a18e2f9eb78ba054a7e89635",
+      "stratum": "medium",
+      "equal": {
+        "module-ir": {
+          "sha256": true
+        },
+        "module-locals-c": {
+          "pc": true,
+          "resume_cases": true,
+          "resume_pcs_sha256": true,
+          "module_resume_sha256": true
+        },
+        "module-result-c": {
+          "parameters": true,
+          "boundaries": true
+        }
+      },
+      "before": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 0.187308,
+          "sha256": "c5cde80ad0ea3d7b5f00c387f0c7b70ed97b55149f8b54eee3d22915f9c48431",
+          "output_bytes": 341416
+        },
+        "module-locals-c": {
+          "status": "passed",
+          "seconds": 5.379849,
+          "sha256": "f89945565b4ee493c9720da38d0950ea105b45f26e44d19df237b924724e7b01",
+          "output_bytes": 790658,
+          "entry": {
+            "pc": "0x1efd0",
+            "lines": 4973,
+            "steps": 437,
+            "resume_cases": 437,
+            "resume_pcs_sha256": "52f9ef280babbf088442e4aca8f3db9c401e2f8feeb694e6969e5a181fedd882",
+            "duplicate_steps": 0,
+            "register_only_steps": 0,
+            "body_reloads": 37,
+            "body_step_gotos": 70,
+            "body_resume_gotos": 1,
+            "body_budget_returns": 437,
+            "direct_comparisons": 48,
+            "locals_fallback": null,
+            "goto_fallback": "irreducible control flow",
+            "partial_loop_heads": 2,
+            "partial_ifs": 16,
+            "placed_cases": 0,
+            "module_functions": 2,
+            "module_resume_cases": 503,
+            "module_resume_sha256": "44fabc88e2d50da1f61260f62936cefec7ed3546e0d81e4c1cb4c1fcad4f6a43"
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 1.154677
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 4.28983
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 5.542808,
+          "sha256": "9bb26f3cc47651d7baa59cba739166c95f62736336f52bcf5512ac663d3ac1f7",
+          "output_bytes": 16146,
+          "entry": {
+            "lines": 371,
+            "bytes": 11496,
+            "max_line": 192,
+            "goto": 76,
+            "switches": 0,
+            "cases": 0,
+            "continues": 1,
+            "anonymous": 434,
+            "bare_declarations": 13,
+            "reads": 63,
+            "writes": 85,
+            "forever": 2,
+            "conditional": 0,
+            "expanded_conditional": 0,
+            "parameters": [
+              3,
+              4,
+              5,
+              6,
+              7,
+              9,
+              12
+            ],
+            "boundaries": [
+              [
+                "RET",
+                "0x1f179"
+              ],
+              [
+                "CALL",
+                "0x1f18d"
+              ],
+              [
+                "CALL",
+                "0x1f202"
+              ],
+              [
+                "CALL",
+                "0x1f260"
+              ],
+              [
+                "CALL",
+                "0x1f7ac"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.274263
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 0.586527
+          }
+        }
+      },
+      "after": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 0.220208,
+          "sha256": "c5cde80ad0ea3d7b5f00c387f0c7b70ed97b55149f8b54eee3d22915f9c48431",
+          "output_bytes": 341416
+        },
+        "module-locals-c": {
+          "status": "passed",
+          "seconds": 2.019508,
+          "sha256": "f89945565b4ee493c9720da38d0950ea105b45f26e44d19df237b924724e7b01",
+          "output_bytes": 790658,
+          "entry": {
+            "pc": "0x1efd0",
+            "lines": 4973,
+            "steps": 437,
+            "resume_cases": 437,
+            "resume_pcs_sha256": "52f9ef280babbf088442e4aca8f3db9c401e2f8feeb694e6969e5a181fedd882",
+            "duplicate_steps": 0,
+            "register_only_steps": 0,
+            "body_reloads": 37,
+            "body_step_gotos": 70,
+            "body_resume_gotos": 1,
+            "body_budget_returns": 437,
+            "direct_comparisons": 48,
+            "locals_fallback": null,
+            "goto_fallback": "irreducible control flow",
+            "partial_loop_heads": 2,
+            "partial_ifs": 16,
+            "placed_cases": 0,
+            "module_functions": 2,
+            "module_resume_cases": 503,
+            "module_resume_sha256": "44fabc88e2d50da1f61260f62936cefec7ed3546e0d81e4c1cb4c1fcad4f6a43"
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 1.187531
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 4.245804
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 2.862831,
+          "sha256": "9bb26f3cc47651d7baa59cba739166c95f62736336f52bcf5512ac663d3ac1f7",
+          "output_bytes": 16146,
+          "entry": {
+            "lines": 371,
+            "bytes": 11496,
+            "max_line": 192,
+            "goto": 76,
+            "switches": 0,
+            "cases": 0,
+            "continues": 1,
+            "anonymous": 434,
+            "bare_declarations": 13,
+            "reads": 63,
+            "writes": 85,
+            "forever": 2,
+            "conditional": 0,
+            "expanded_conditional": 0,
+            "parameters": [
+              3,
+              4,
+              5,
+              6,
+              7,
+              9,
+              12
+            ],
+            "boundaries": [
+              [
+                "RET",
+                "0x1f179"
+              ],
+              [
+                "CALL",
+                "0x1f18d"
+              ],
+              [
+                "CALL",
+                "0x1f202"
+              ],
+              [
+                "CALL",
+                "0x1f260"
+              ],
+              [
+                "CALL",
+                "0x1f7ac"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.303773
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 0.704242
+          }
+        }
+      }
+    },
+    {
+      "project": "libyaml",
+      "symbol": "yaml_parser_load",
+      "symbol_bytes": 2999,
+      "binary_sha256": "90e84f9c2aba901a1186bc4b67361ad4d11a8045a18e2f9eb78ba054a7e89635",
+      "stratum": "medium",
+      "equal": {
+        "module-ir": {
+          "sha256": true
+        },
+        "module-result-c": {
+          "parameters": true,
+          "boundaries": true
+        }
+      },
+      "before": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 0.596366,
+          "sha256": "65037bf6e419a8db04ba1768e22c349594b0b62f0d6931df46cfb6157996144a",
+          "output_bytes": 7158824
+        },
+        "module-locals-c": {
+          "status": "timeout",
+          "seconds": 30.062909,
+          "reason": "timeout",
+          "O0": {
+            "status": "not_attempted"
+          },
+          "O2": {
+            "status": "not_attempted"
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 0.608619,
+          "sha256": "e8a7fbefd07bb4a980dab0e4970aeb98dafccc78dd365d9c102b7ce5b93ab873",
+          "output_bytes": 4647,
+          "entry": {
+            "lines": 21,
+            "bytes": 843,
+            "max_line": 222,
+            "goto": 0,
+            "switches": 0,
+            "cases": 0,
+            "continues": 0,
+            "anonymous": 0,
+            "bare_declarations": 1,
+            "reads": 1,
+            "writes": 9,
+            "forever": 0,
+            "conditional": 0,
+            "expanded_conditional": 0,
+            "parameters": [
+              3,
+              4,
+              5,
+              6,
+              7,
+              12,
+              13,
+              14,
+              15
+            ],
+            "boundaries": [
+              [
+                "module effect",
+                "0x1b4f5"
+              ],
+              [
+                "CALL",
+                "0x1bf83"
+              ],
+              [
+                "CALL",
+                "0x1bfa2"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.189688
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 0.206992
+          }
+        }
+      },
+      "after": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 0.968674,
+          "sha256": "65037bf6e419a8db04ba1768e22c349594b0b62f0d6931df46cfb6157996144a",
+          "output_bytes": 7158824
+        },
+        "module-locals-c": {
+          "status": "passed",
+          "seconds": 13.830391,
+          "sha256": "479fe8b5c5f0543c9271a9028c15129f46c96e99d73814ad4fef33ac328cc7c8",
+          "output_bytes": 4022553,
+          "entry": {
+            "pc": "0x1b490",
+            "lines": 898,
+            "steps": 185,
+            "resume_cases": 185,
+            "resume_pcs_sha256": "357a3ed5440c879dff6f6fcfacaf99e2e363e3de4686d3170b9223a4029696b9",
+            "duplicate_steps": 0,
+            "register_only_steps": 0,
+            "body_reloads": 0,
+            "body_step_gotos": 18,
+            "body_resume_gotos": 1,
+            "body_budget_returns": 185,
+            "direct_comparisons": 12,
+            "locals_fallback": "module value storage limit",
+            "goto_fallback": "irreducible control flow",
+            "partial_loop_heads": 0,
+            "partial_ifs": 2,
+            "placed_cases": 0,
+            "module_functions": 38,
+            "module_resume_cases": 11901,
+            "module_resume_sha256": "d38a62bc731bb7be9b316fd77d8ee8880d300d0f114704e6c5334183eede6d0e"
+          },
+          "O0": {
+            "status": "timeout",
+            "seconds": 30.167814,
+            "reason": "timeout"
+          },
+          "O2": {
+            "status": "timeout",
+            "seconds": 30.12894,
+            "reason": "timeout"
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 0.863395,
+          "sha256": "e8a7fbefd07bb4a980dab0e4970aeb98dafccc78dd365d9c102b7ce5b93ab873",
+          "output_bytes": 4647,
+          "entry": {
+            "lines": 21,
+            "bytes": 843,
+            "max_line": 222,
+            "goto": 0,
+            "switches": 0,
+            "cases": 0,
+            "continues": 0,
+            "anonymous": 0,
+            "bare_declarations": 1,
+            "reads": 1,
+            "writes": 9,
+            "forever": 0,
+            "conditional": 0,
+            "expanded_conditional": 0,
+            "parameters": [
+              3,
+              4,
+              5,
+              6,
+              7,
+              12,
+              13,
+              14,
+              15
+            ],
+            "boundaries": [
+              [
+                "module effect",
+                "0x1b4f5"
+              ],
+              [
+                "CALL",
+                "0x1bf83"
+              ],
+              [
+                "CALL",
+                "0x1bfa2"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.139886
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 0.200726
+          }
+        }
+      }
+    },
+    {
+      "project": "libyaml",
+      "symbol": "yaml_parser_parse",
+      "symbol_bytes": 3023,
+      "binary_sha256": "90e84f9c2aba901a1186bc4b67361ad4d11a8045a18e2f9eb78ba054a7e89635",
+      "stratum": "medium",
+      "equal": {
+        "module-ir": {
+          "sha256": true
+        },
+        "module-result-c": {
+          "parameters": true,
+          "boundaries": true
+        }
+      },
+      "before": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 0.552158,
+          "sha256": "8d4a109462cdcdd5ea68523204c9bbcd2077fd01ea6547a2edc9141f3e3c5255",
+          "output_bytes": 7027757
+        },
+        "module-locals-c": {
+          "status": "timeout",
+          "seconds": 30.093683,
+          "reason": "timeout",
+          "O0": {
+            "status": "not_attempted"
+          },
+          "O2": {
+            "status": "not_attempted"
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 0.546524,
+          "sha256": "d2276c201df9e4198c5fb03ff094f94d0ff0190c214b46532eec7b584340e973",
+          "output_bytes": 4567,
+          "entry": {
+            "lines": 18,
+            "bytes": 763,
+            "max_line": 222,
+            "goto": 0,
+            "switches": 0,
+            "cases": 0,
+            "continues": 0,
+            "anonymous": 0,
+            "bare_declarations": 0,
+            "reads": 0,
+            "writes": 8,
+            "forever": 0,
+            "conditional": 0,
+            "expanded_conditional": 0,
+            "parameters": [
+              3,
+              4,
+              5,
+              6,
+              7,
+              12,
+              13,
+              14,
+              15
+            ],
+            "boundaries": [
+              [
+                "module effect",
+                "0x1e313"
+              ],
+              [
+                "CALL",
+                "0x1ee3d"
+              ],
+              [
+                "CALL",
+                "0x1ee5c"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.161964
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 0.204749
+          }
+        }
+      },
+      "after": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 0.887311,
+          "sha256": "8d4a109462cdcdd5ea68523204c9bbcd2077fd01ea6547a2edc9141f3e3c5255",
+          "output_bytes": 7027757
+        },
+        "module-locals-c": {
+          "status": "passed",
+          "seconds": 11.719919,
+          "sha256": "24a4754594345efa19a9da8bb8d110a603e5a122bb2b321657ded62d558729eb",
+          "output_bytes": 3918948,
+          "entry": {
+            "pc": "0x1e2c0",
+            "lines": 3123,
+            "steps": 628,
+            "resume_cases": 628,
+            "resume_pcs_sha256": "be2f2959c666f78f17a3148dbaeef146da732dde088147ed790800e8c6b8dbe7",
+            "duplicate_steps": 0,
+            "register_only_steps": 0,
+            "body_reloads": 0,
+            "body_step_gotos": 98,
+            "body_resume_gotos": 2,
+            "body_budget_returns": 628,
+            "direct_comparisons": 57,
+            "locals_fallback": "module value storage limit",
+            "goto_fallback": "reentry validation failed: missing original instruction at 0x1e360",
+            "partial_loop_heads": 0,
+            "partial_ifs": 19,
+            "placed_cases": 15,
+            "module_functions": 36,
+            "module_resume_cases": 11630,
+            "module_resume_sha256": "7d55474fa7eb4921ce434aee6d6483c38996390a83c55444beed6b06744d48e9"
+          },
+          "O0": {
+            "status": "timeout",
+            "seconds": 30.102023,
+            "reason": "timeout"
+          },
+          "O2": {
+            "status": "timeout",
+            "seconds": 30.08352,
+            "reason": "timeout"
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 0.642332,
+          "sha256": "d2276c201df9e4198c5fb03ff094f94d0ff0190c214b46532eec7b584340e973",
+          "output_bytes": 4567,
+          "entry": {
+            "lines": 18,
+            "bytes": 763,
+            "max_line": 222,
+            "goto": 0,
+            "switches": 0,
+            "cases": 0,
+            "continues": 0,
+            "anonymous": 0,
+            "bare_declarations": 0,
+            "reads": 0,
+            "writes": 8,
+            "forever": 0,
+            "conditional": 0,
+            "expanded_conditional": 0,
+            "parameters": [
+              3,
+              4,
+              5,
+              6,
+              7,
+              12,
+              13,
+              14,
+              15
+            ],
+            "boundaries": [
+              [
+                "module effect",
+                "0x1e313"
+              ],
+              [
+                "CALL",
+                "0x1ee3d"
+              ],
+              [
+                "CALL",
+                "0x1ee5c"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.245544
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 0.256403
+          }
+        }
+      }
+    },
+    {
+      "project": "libyaml",
+      "symbol": "yaml_emitter_emit",
+      "symbol_bytes": 5473,
+      "binary_sha256": "90e84f9c2aba901a1186bc4b67361ad4d11a8045a18e2f9eb78ba054a7e89635",
+      "stratum": "large",
+      "equal": {
+        "module-ir": {
+          "sha256": true
+        },
+        "module-locals-c": {
+          "pc": true,
+          "resume_cases": true,
+          "resume_pcs_sha256": true,
+          "module_resume_sha256": true
+        },
+        "module-result-c": {
+          "parameters": true,
+          "boundaries": true
+        }
+      },
+      "before": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 0.251024,
+          "sha256": "1963e8f96ce448223227d7fc8cbd94cac8698d4026e8db8bc19537bb239aea07",
+          "output_bytes": 815176
+        },
+        "module-locals-c": {
+          "status": "passed",
+          "seconds": 2.245779,
+          "sha256": "fef934c15038193092f0bb6f6b177ce4a4f350c2f86e7778ee31c1f95ecb7de3",
+          "output_bytes": 897554,
+          "entry": {
+            "pc": "0x19c50",
+            "lines": 3388,
+            "steps": 912,
+            "resume_cases": 912,
+            "resume_pcs_sha256": "ba3bae1adcd4f4f2554c5077e703154a6b8a1e03effb781d72800fcdd00b1f2b",
+            "duplicate_steps": 0,
+            "register_only_steps": 0,
+            "body_reloads": 0,
+            "body_step_gotos": 198,
+            "body_resume_gotos": 1,
+            "body_budget_returns": 912,
+            "direct_comparisons": 144,
+            "locals_fallback": "SSA resource/control limit: local grouping work",
+            "goto_fallback": "irreducible control flow",
+            "partial_loop_heads": 2,
+            "partial_ifs": 38,
+            "placed_cases": 0,
+            "module_functions": 5,
+            "module_resume_cases": 1187,
+            "module_resume_sha256": "7f52cf8621855337aac3e324840e1cb1376af22e45f4596c69e4bf05fe74216e"
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 3.945408
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 6.970184
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 8.141904,
+          "sha256": "5305dc4bab14a73b0f84c4838a369986c764fc1f8c2c5e9f16f5a7246b33c861",
+          "output_bytes": 28901,
+          "entry": {
+            "lines": 811,
+            "bytes": 24156,
+            "max_line": 231,
+            "goto": 210,
+            "switches": 0,
+            "cases": 0,
+            "continues": 13,
+            "anonymous": 857,
+            "bare_declarations": 16,
+            "reads": 140,
+            "writes": 101,
+            "forever": 2,
+            "conditional": 0,
+            "expanded_conditional": 0,
+            "parameters": [
+              3,
+              4,
+              5,
+              6,
+              7,
+              12,
+              13,
+              14,
+              15
+            ],
+            "boundaries": [
+              [
+                "CALL",
+                "0x19f08"
+              ],
+              [
+                "CALL",
+                "0x19f32"
+              ],
+              [
+                "RET",
+                "0x19f96"
+              ],
+              [
+                "CALL",
+                "0x19fae"
+              ],
+              [
+                "CALL",
+                "0x1a0d3"
+              ],
+              [
+                "RET",
+                "0x1a0f0"
+              ],
+              [
+                "CALL",
+                "0x1a10e"
+              ],
+              [
+                "CALL",
+                "0x1add0"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.347708
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 1.144042
+          }
+        }
+      },
+      "after": {
+        "module-ir": {
+          "status": "passed",
+          "seconds": 0.236368,
+          "sha256": "1963e8f96ce448223227d7fc8cbd94cac8698d4026e8db8bc19537bb239aea07",
+          "output_bytes": 815176
+        },
+        "module-locals-c": {
+          "status": "passed",
+          "seconds": 3.023108,
+          "sha256": "fef934c15038193092f0bb6f6b177ce4a4f350c2f86e7778ee31c1f95ecb7de3",
+          "output_bytes": 897554,
+          "entry": {
+            "pc": "0x19c50",
+            "lines": 3388,
+            "steps": 912,
+            "resume_cases": 912,
+            "resume_pcs_sha256": "ba3bae1adcd4f4f2554c5077e703154a6b8a1e03effb781d72800fcdd00b1f2b",
+            "duplicate_steps": 0,
+            "register_only_steps": 0,
+            "body_reloads": 0,
+            "body_step_gotos": 198,
+            "body_resume_gotos": 1,
+            "body_budget_returns": 912,
+            "direct_comparisons": 144,
+            "locals_fallback": "SSA resource/control limit: local grouping work",
+            "goto_fallback": "irreducible control flow",
+            "partial_loop_heads": 2,
+            "partial_ifs": 38,
+            "placed_cases": 0,
+            "module_functions": 5,
+            "module_resume_cases": 1187,
+            "module_resume_sha256": "7f52cf8621855337aac3e324840e1cb1376af22e45f4596c69e4bf05fe74216e"
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 2.687937
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 7.413828
+          }
+        },
+        "module-result-c": {
+          "status": "passed",
+          "seconds": 9.050649,
+          "sha256": "5305dc4bab14a73b0f84c4838a369986c764fc1f8c2c5e9f16f5a7246b33c861",
+          "output_bytes": 28901,
+          "entry": {
+            "lines": 811,
+            "bytes": 24156,
+            "max_line": 231,
+            "goto": 210,
+            "switches": 0,
+            "cases": 0,
+            "continues": 13,
+            "anonymous": 857,
+            "bare_declarations": 16,
+            "reads": 140,
+            "writes": 101,
+            "forever": 2,
+            "conditional": 0,
+            "expanded_conditional": 0,
+            "parameters": [
+              3,
+              4,
+              5,
+              6,
+              7,
+              12,
+              13,
+              14,
+              15
+            ],
+            "boundaries": [
+              [
+                "CALL",
+                "0x19f08"
+              ],
+              [
+                "CALL",
+                "0x19f32"
+              ],
+              [
+                "RET",
+                "0x19f96"
+              ],
+              [
+                "CALL",
+                "0x19fae"
+              ],
+              [
+                "CALL",
+                "0x1a0d3"
+              ],
+              [
+                "RET",
+                "0x1a0f0"
+              ],
+              [
+                "CALL",
+                "0x1a10e"
+              ],
+              [
+                "CALL",
+                "0x1add0"
+              ]
+            ]
+          },
+          "O0": {
+            "status": "passed",
+            "seconds": 0.285725
+          },
+          "O2": {
+            "status": "passed",
+            "seconds": 1.24251
+          }
+        }
+      }
+    }
+  ]
+}
