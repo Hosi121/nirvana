@@ -280,11 +280,11 @@ fn address_expr(address: Addressing, next: u64) -> Expr {
 /// This does not change `decode_at` or `decode_reference_at`. Supported forms
 /// are PXOR/XORPS, MOVAPS/UPS/DQA/DQU (register or m128), PUNPCKL/H{BW,WD,DQ,QDQ} (register
 /// or m128), MOVD/MOVQ between GPR/m32/m64 and XMM, MOVQ between XMM/m64 and XMM,
-/// MOVLPS/MOVHPS from m64, and register MOVHLPS/MOVLHPS. Register
-/// PADDQ, PSHUFD and immediate PSRLQ/PSRLDQ use explicit 64-bit lane values.
-/// Shifts saturate at the vector/lane width. Legacy XOR/unpack
+/// MOVLPS/MOVHPS from m64, and register MOVHLPS/MOVLHPS. PADDQ (register
+/// or m128), register PSHUFD and immediate PSRLQ/PSRLDQ use explicit 64-bit lanes.
+/// Shifts saturate at the vector/lane width. Legacy XOR/unpack/PADDQ
 /// memory operands, MOVAPS, and MOVDQA require 16-byte alignment. Other SIMD,
-/// VEX/EVEX, memory PADDQ/PSHUFD, and redundant prefixes return `DecodeError`.
+/// VEX/EVEX, memory PSHUFD, and redundant prefixes return `DecodeError`.
 pub fn decode_vector_at(bytes: &[u8], address: u64) -> Result<VectorInstruction, DecodeError> {
     let mut decoder = Decoder {
         bytes,
@@ -296,7 +296,7 @@ pub fn decode_vector_at(bytes: &[u8], address: u64) -> Result<VectorInstruction,
     let (register, source) = decoder.modrm()?;
     if matches!(
         operation,
-        Operation::AddQuadwords | Operation::ShuffleDwords | Operation::ShiftImmediate
+        Operation::ShuffleDwords | Operation::ShiftImmediate
     ) && !matches!(source, Source::Register(_))
     {
         return Err(decoder.error("vector operation requires a register operand"));
@@ -455,7 +455,8 @@ pub fn decode_vector_at(bytes: &[u8], address: u64) -> Result<VectorInstruction,
                 Operation::Move { alignment, .. } => (16, alignment),
                 Operation::MoveHalf { .. } | Operation::MoveLowQuadword { .. } => (8, 1),
                 Operation::MoveScalar { width, .. } => (width.bytes() as u32, 1),
-                _ => (16, 16),
+                Operation::AddQuadwords | Operation::Xor | Operation::Unpack { .. } => (16, 16),
+                Operation::ShiftImmediate | Operation::ShuffleDwords => unreachable!(),
             };
             let address = address_expr(memory, next);
             instruction.memory = Some(VectorMemory {

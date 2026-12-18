@@ -78,8 +78,12 @@ pub(crate) fn expected_with_state(
     let (status, fault) = match &report.status {
         Status::Returned(_) => (0, [0; 3]),
         Status::UnknownTarget(_) => (2, [0; 3]),
-        Status::Fault(f) => (
-            1,
+        Status::Fault(f) | Status::Alignment(f) => (
+            if matches!(report.status, Status::Alignment(_)) {
+                9
+            } else {
+                1
+            },
             [
                 f.address,
                 f.width,

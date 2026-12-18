@@ -371,6 +371,7 @@ fn guards_cover_full_memory_operand_and_alignment_before_any_assignment() {
         (&[0xf3, 0x0f, 0x6f, 0x07], AccessKind::Read, 1),
         (&[0xf3, 0x0f, 0x7f, 0x07], AccessKind::Write, 1),
         (&[0x66, 0x0f, 0xef, 0x07], AccessKind::Read, 16),
+        (&[0x66, 0x0f, 0xd4, 0x07], AccessKind::Read, 16),
         (&[0x0f, 0x57, 0x07], AccessKind::Read, 16),
         (&[0x66, 0x0f, 0x6c, 0x07], AccessKind::Read, 16),
     ] {
@@ -437,6 +438,7 @@ fn legacy_decoders_remain_opt_out_and_unsupported_forms_fail_closed() {
         &[0x66, 0x0f, 0x6c, 0xc0],
         &[0x0f, 0x16, 0x00],
         &[0x66, 0x0f, 0xd4, 0xc1],
+        &[0x66, 0x0f, 0xd4, 0x07],
         &[0x66, 0x0f, 0x73, 0xd0, 64],
         &[0x66, 0x0f, 0x73, 0xd8, 16],
         &[0x66, 0x0f, 0x70, 0xc1, 0xee],
@@ -467,7 +469,8 @@ fn legacy_decoders_remain_opt_out_and_unsupported_forms_fail_closed() {
         &[0x66, 0x66, 0x0f, 0xef, 0xc0],
         &[0x48, 0x66, 0x0f, 0xef, 0xc0],
         &[0x40, 0x48, 0x0f, 0x57, 0xc0],
-        &[0x66, 0x0f, 0xd4, 0x07], // PADDQ m128 remains outside this profile.
+        &[0x0f, 0xd4, 0x07], // MMX PADDQ is a distinct operand size.
+        &[0xf3, 0x0f, 0xd4, 0x07],
         &[0x66, 0x0f, 0x70, 0x07, 0],
         &[0x66, 0x0f, 0x73, 0x17, 0],
         &[0x66, 0x0f, 0x73, 0xf0, 1], // PSLLQ is a distinct operation.
@@ -487,6 +490,7 @@ fn every_truncated_prefix_modrm_sib_displacement_and_address_overflow_is_rejecte
         &[0x66, 0x4f, 0x0f, 0x6f, 0x84, 0xf5, 0x98, 0xba, 0xdc, 0xfe][..],
         &[0xf3, 0x45, 0x0f, 0x7f, 0x44, 0x24, 0xe0],
         &[0x0f, 0x10, 0x05, 0x12, 0x34, 0x56, 0x78],
+        &[0x66, 0x0f, 0xd4, 0x05, 0x15, 0x52, 0, 0],
         &[0x66, 0x48, 0x0f, 0x6e, 0xc0],
         &[0x0f, 0x16, 0x04, 0x25, 0x12, 0x34, 0x56, 0x78],
         &[0x66, 0x41, 0x0f, 0x73, 0xd0, 255],
@@ -675,6 +679,7 @@ fn assembler_encoded_forms_match_native_sse_results_memory_and_preserved_flags()
         "movdqa",
         "movdqu",
         "pxor",
+        "paddq",
         "xorps",
         "punpcklqdq",
         "punpcklbw",
@@ -773,16 +778,6 @@ fn assembler_encoded_forms_match_native_sse_results_memory_and_preserved_flags()
         }
     }
     for destination in [0, 7, 8, 15] {
-        for source in [0, 7, 8, 15] {
-            cases.push(OracleCase {
-                mnemonic: "paddq",
-                destination,
-                source: Some(source),
-                store: false,
-                gpr: None,
-                immediate: None,
-            });
-        }
         for (mnemonic, counts) in [
             ("psrlq", vec![0, 1, 7, 8, 31, 32, 63, 64, 65, 127, 255]),
             ("psrldq", vec![0, 1, 7, 8, 9, 15, 16, 17, 255]),
@@ -933,3 +928,29 @@ fn assembler_encoded_forms_match_native_sse_results_memory_and_preserved_flags()
 
 #[path = "x86_vector/ordinary.rs"]
 mod ordinary;
+
+#[test]
+fn rip_relative_paddq_uses_the_next_pc_and_wraps_each_lane_independently() {
+    // The memory form that stopped three pinned LibYAML entry closures.
+    let bytes = [0x66, 0x0f, 0xd4, 0x05, 0x15, 0x52, 0, 0];
+    for bias in [0, 0x10000, 0x321000] {
+        let instruction = x86::decode_vector_at(&bytes, 0x169a3 + bias).unwrap();
+        let guard = instruction.memory.as_ref().unwrap();
+        let base = 0x1bbc0 + bias;
+        let mut registers = [0xfeed_face_1234_5678; COUNT];
+        registers[32] = u64::MAX;
+        registers[33] = 4;
+        assert_eq!(evaluate(guard.address.clone(), &registers), base);
+        assert_eq!(instruction.size, 8);
+        let ram = [1u64, u64::MAX - 1]
+            .into_iter()
+            .flat_map(u64::to_le_bytes)
+            .collect::<Vec<_>>();
+        let observed = guarded(&instruction, &registers, base, &ram).unwrap();
+        let mut expected = registers;
+        expected[32] = 0;
+        expected[33] = 2;
+        assert_eq!(observed.registers[..64], expected[..64]);
+        assert_eq!(observed.memory, ram);
+    }
+}

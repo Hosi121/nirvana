@@ -770,3 +770,93 @@ fn clang_accepts_module_support_at_both_optimization_levels() {
         }
     }
 }
+
+#[test]
+fn paddq_memory_checks_the_whole_access_before_writing_either_lane() {
+    use crate::support::module_fixture::{
+        Case, check_generated_with_memory, expected_with_state, state_address,
+    };
+    use nirvana::module_ir::{Limit, Status};
+    let scratch = native::Scratch::new();
+    let m = module(
+        &scratch,
+        r#"
+.text
+.globl main
+.type main,@function
+main:
+    mov 24(%rdi), %rsi
+    paddq (%rsi), %xmm15
+    ret
+.size main,.-main
+"#,
+    );
+    let mut regs = m.initial_registers();
+    regs[62] = u64::MAX;
+    regs[63] = 5;
+    regs[64..69].fill(0x6789);
+    let state = state_address(&m);
+    let source = (state + 15) & !15;
+    let index = ((source - state) / 8) as usize;
+    assert!(index <= 1);
+    let entry = m.program.entry();
+    let guard = m
+        .program
+        .instructions()
+        .iter()
+        .find(|i| matches!(i, Instruction::Vector(_)))
+        .unwrap()
+        .address();
+    let mut cases = Vec::new();
+    let mut rows = Vec::new();
+    let mut memories = Vec::new();
+    for address in [
+        source,
+        source + 1,
+        m.image.memory_base + m.image.memory.len() as u64 - 8,
+        u64::MAX - 7,
+    ] {
+        for budget in 0..=3 {
+            let mut input = [0, 0, 0, address];
+            input[index] = 1;
+            input[index + 1] = u64::MAX;
+            let case = Case {
+                input,
+                pc: entry,
+                budget,
+                patch: None,
+            };
+            let (row, status) = expected_with_state(&m, &case, Some(&regs));
+            let (_, memory) =
+                crate::support::module_fixture::prepare_with_state(&m, &case, Some(&regs));
+            let add = budget >= 2 && address == source;
+            if budget < 2 || add && budget == 2 {
+                assert_eq!(status, Status::Suspended(Limit::Instructions));
+            } else if add {
+                assert!(matches!(status, Status::Returned(_)));
+            } else {
+                if address == source + 1 {
+                    assert!(matches!(status, Status::Alignment(_)));
+                } else {
+                    assert!(matches!(status, Status::Fault(_)));
+                }
+                assert_eq!(&row[10..13], &[address, 16, 1]);
+                assert_eq!(row[6], guard);
+                assert_eq!(row[7], 2);
+            }
+            let post = &row[13..93];
+            if add {
+                assert_eq!(&post[62..64], &[0, 4]);
+            } else {
+                assert_eq!(&post[62..69], &regs[62..69]);
+            }
+            memories.push(memory);
+            cases.push(case);
+            rows.push(row);
+        }
+    }
+    assert_eq!(
+        check_generated_with_memory(&m, &cases, &rows, &memories, &scratch.0, &regs),
+        cases.len() * 6
+    );
+}

@@ -65,7 +65,9 @@ BMI2のMULXは積の両半分、SHLX/SHRX/SARXは語幅でmaskしたcount、BZHI
 
 PUNPCKは指定した半分の8/16/32/64-bit要素を交互に並べ、両出力を保存してからXMMを更新します。MOVD/MOVQのXMM宛先は上位bitを0にし、32-bit GPR宛先もゼロ拡張します。狭いメモリ転送は4/8 byteを非整列で検査し、packed unpackは16-byte幅と整列を検査します。
 
-レジスタ形式のPADDQ・PSHUFD・即値PSRLQ/PSRLDQも扱います。シフト数がlane幅・vector幅以上なら結果は0です。単一関数では全幅とalignmentの`CheckMemory`を代入の先頭に置き、一つの機械語命令として実行します。moduleも同じ全幅の事前検査を使います。
+[PADDQ](https://cdrdv2-public.intel.com/858447/253667-088-sdm-vol-2b.pdf#page=209) はXMMとm128のどちらもソースに取れます。上下の64-bitを独立に加算し、桁あふれを切り捨て、フラグを保ちます。legacy SSE2のメモリ形式では、両方の書込みに先立って16 byte全体の範囲と16 byte整列を検査します。[LibYAMLと同じRIP相対命令](../tests/binary/x86_vector.rs)と、[異常停止時のPCとレジスタ](../tests/module/module_emit.rs)も検査します。
+
+レジスタ形式のPSHUFDと即値PSRLQ/PSRLDQも扱います。シフト数がlane幅・vector幅以上なら結果は0です。単一関数では全幅とalignmentの`CheckMemory`を代入の先頭に置き、一つの機械語命令として実行します。moduleも同じ全幅の事前検査を使います。
 
 個別のprefix・オペランド制限は[vector lifter](../src/binary/x86/vector.rs)にまとめています。命令の意味は[Intel SDM Vol.2B](https://cdrdv2-public.intel.com/858447/253667-088-sdm-vol-2b.pdf)を参照しています。
 仕様は[Intel SDM Vol.1 §18.3.1](https://cdrdv2-public.intel.com/843827/253665-sdm-vol-1-dec-24.pdf)と、[命令リファレンス](https://cdrdv2-public.intel.com/782156/325383-sdm-vol-2abcd.pdf)を参照してください。
