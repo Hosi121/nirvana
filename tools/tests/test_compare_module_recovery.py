@@ -114,7 +114,36 @@ class ModuleComparisonTests(unittest.TestCase):
         (self.b / "report.json").write_text(json.dumps(self.report))
         changes = compare(self.a, self.b, self.manifest)["cases"][0]["equal"]
         self.assertFalse(changes["module-ir"]["sha256"])
+        self.assertFalse(changes["module-ir"]["debug_tokens"])
         self.assertFalse(changes["module-result-c"]["boundaries"])
+
+    def test_ir_normalization_preserves_symbols_values_and_record_order(self):
+        header = b'function name  here at 0x1, 2 bytes\nimport "a, b" at 0x10\n'
+        first = b"Core(\n    IrInstruction {\n        address: 12,\n        assignments: [],\n    },\n)\n"
+        compact = b"Core(IrInstruction { address: 12, assignments: [] })\n"
+        last = b"Return { address: 13, size: 1, extra_pop: 0 }\n"
+
+        def replace(root, data):
+            report = json.loads((root / "report.json").read_text())
+            report["cases"][0]["outputs"]["module-ir"].update(
+                stdout_bytes=len(data), stdout_sha256=sha256(data))
+            (root / "example-f-module-ir.stdout").write_bytes(data)
+            (root / "report.json").write_text(json.dumps(report))
+
+        replace(self.a, header + first + last)
+        for data, equal in [
+            (header + compact + last, True),
+            (header.replace(b"  ", b" ") + compact + last, False),
+            (header.replace(b"a, b", b"a,b") + compact + last, False),
+            (header + compact.replace(b"12", b"22") + last, False),
+            (header + last + compact, False),
+            (header + compact.replace(b"12", b"1 2") + last, None),
+            (header + compact.replace(b"12", b'"12"') + last, None),
+        ]:
+            replace(self.b, data)
+            changes = compare(self.a, self.b, self.manifest)["cases"][0]["equal"]["module-ir"]
+            self.assertFalse(changes["sha256"])
+            self.assertIs(changes.get("debug_tokens"), equal)
 
     def test_resume_fingerprint_ignores_order_but_detects_replaced_pc_in_callee(self):
         def rewrite(root, case_pc, *, reverse=False, callee=False):

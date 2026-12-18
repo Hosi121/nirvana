@@ -18,6 +18,23 @@ MODES = {"module-ir": None, "module-locals-c": "compiles", "module-result-c": "r
 FLAGS = ["gcc", "-x", "c", "-std=c11", "-Wall", "-Wextra", "-Werror", "-pedantic"]
 
 
+def ir_tokens(root, stem, digest):
+    """Preserve headers byte-for-byte and compare ordered Rust Debug tokens.
+
+    The instruction types have no string fields. Refuse to normalize other
+    formats or to join two words/numbers separated by whitespace.
+    """
+    data = (root / (stem + "-module-ir.stdout")).read_bytes()
+    if sha256(data) != digest:
+        raise ValueError(f"{stem}: IR changed during comparison")
+    header = re.match(rb"(?:(?:function|import) [^\n]*\n)*", data)[0]
+    body = data[len(header):]
+    if not body or re.search(rb"[^\w \r\n\t:(){}\[\],]|\w\s+\w", body):
+        return None
+    compact = body.translate(None, b" \t\r\n")
+    return header, re.sub(rb",(?=[)\]}])", b"", compact)
+
+
 def recount(data, symbol, mode):
     if mode == "module-result-c":
         return measure(data, result=True)
@@ -175,6 +192,12 @@ def compare(before, after, manifest):
                 a, b = a.get("entry", {}), b.get("entry", {})
             if all(k in a and k in b for k in fields):
                 common[mode] = {k: a[k] == b[k] for k in fields}
+                if mode == "module-ir" and not common[mode]["sha256"]:
+                    stem = project + "-" + symbol
+                    lhs = ir_tokens(before, stem, a["sha256"])
+                    rhs = ir_tokens(after, stem, b["sha256"])
+                    if lhs is not None and rhs is not None:
+                        common[mode]["debug_tokens"] = lhs == rhs
         rows.append(dict(project=project, symbol=symbol, symbol_bytes=size, binary_sha256=elf,
                          stratum=bucket, equal=common, before=first, after=second))
     strata = {k: summary([r for r in rows if r["stratum"] == k]) for k in ("small", "medium", "large")}
