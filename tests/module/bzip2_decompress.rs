@@ -152,6 +152,26 @@ fn header_wait_and_instruction_suspension() {
         .unwrap()
         .0;
     assert_eq!(body.matches("if (!nv_begin_step(f, ").count(), 2686);
+    // A relocated arm begins at the exact checked step, after a guard
+    // that can still reject a stale key. The label must remain unique
+    // in the whole body for instruction-budget reentry.
+    let mut placed = 0;
+    for (slot, row) in table.entries.iter().enumerate() {
+        let pc = row.target;
+        let guard = format!("if (nv_target != UINT64_C({pc:#x})) break;");
+        if let Some((before, after)) = body.split_once(&guard) {
+            let case = format!("case UINT64_C({slot}):");
+            assert!(before.trim_end().ends_with(&case));
+            let step = format!("if (!nv_begin_step(f, {pc:#x})) return;");
+            let line = after.trim_start().lines().next().unwrap();
+            assert!(line.starts_with("nv_step_") && line.contains(&step));
+            assert_eq!(body.matches(&step).count(), 1);
+            placed += 1;
+        }
+    }
+    assert_eq!(placed, 22);
+    assert_eq!(body.matches("goto nv_step_").count(), 187);
+    assert_eq!(body.matches("goto nv_resume;").count(), 14);
     // Initial state plus all 40 table states. Three variable-length reads
     // compare the required width against the count on the right.
     assert_eq!(body.matches("const int32_t buffered_bits = ").count(), 41);

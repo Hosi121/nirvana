@@ -5,6 +5,14 @@ use super::*;
 use crate::codegen::{module_switch_keys::KeyUse, module_tail_dispatch::Transfer};
 use std::collections::BTreeSet;
 
+// The original guard and its final break. A failed match must still
+// leave this key switch and test the actual PC on the residual path.
+pub(super) struct Case {
+    pub target: u64,
+    pub indent: usize,
+    pub range: std::ops::Range<usize>,
+}
+
 #[derive(Debug, PartialEq)]
 struct Group {
     keys: Vec<u64>,
@@ -38,6 +46,7 @@ impl Renderer<'_> {
         local: Option<&Locals>,
         indent: usize,
         code: &mut String,
+        mut cases: Option<&mut Vec<Case>>,
     ) -> Result<BTreeSet<u64>, String> {
         let function = self
             .plan
@@ -71,6 +80,11 @@ impl Renderer<'_> {
                 for value in keys {
                     line(code, indent + 2, &format!("case UINT64_C({value}):"));
                 }
+                let start = code.len();
+                let direct = match targets.as_slice() {
+                    [(target, _)] if !needs_reload(local, *target) => Some(*target),
+                    _ => None,
+                };
                 for (target, label) in targets {
                     if function.resumes.get(&target) != Some(&label) {
                         return Err("selector target does not match function entry map".into());
@@ -86,6 +100,15 @@ impl Renderer<'_> {
                     );
                 }
                 line(code, indent + 3, "break;");
+                if let (Some(target), Some(cases)) = (direct, cases.as_deref_mut())
+                    && cases.len() < 256
+                {
+                    cases.push(Case {
+                        target,
+                        indent: indent + 3,
+                        range: start..code.len(),
+                    });
+                }
             }
             line(code, indent + 2, "default: break;");
             line(code, indent + 1, "}");

@@ -26,7 +26,7 @@ use crate::codegen::loop_labels::LoopLabels;
 use crate::codegen::module_emit::{
     c_string, comment, image_initialization, posix_header, runtime_header,
 };
-use crate::codegen::module_outline::{FunctionPlan, Plan};
+use crate::codegen::module_outline::{FunctionPlan, Plan, StepSite};
 use crate::control_flow::structure::Node;
 use crate::dataflow::{
     module_local_plan::{self, Locals},
@@ -587,7 +587,7 @@ impl Renderer<'_> {
                         );
                     }
                     *site += 1;
-                    self.step(*address, planned.label, expressions, local, indent, code)?;
+                    self.step(planned, expressions, local, indent, code, None)?;
                 }
                 Node::If {
                     condition,
@@ -684,13 +684,14 @@ impl Renderer<'_> {
 
     fn step(
         &self,
-        address: u64,
-        label: usize,
+        site: &StepSite,
         expressions: &Expressions,
         local: Option<&Locals>,
         indent: usize,
         code: &mut String,
+        cases: Option<&mut Vec<selectors::Case>>,
     ) -> Result<(), String> {
+        let (address, label) = (site.address, site.label);
         let instruction = self
             .instructions
             .get(&address)
@@ -829,7 +830,7 @@ impl Renderer<'_> {
                     None
                 };
                 let keyed = if use_guards(local) {
-                    self.selector_cases(address, guarded, local, inner, code)?
+                    self.selector_cases(address, guarded, local, inner, code, cases)?
                 } else {
                     Default::default()
                 };

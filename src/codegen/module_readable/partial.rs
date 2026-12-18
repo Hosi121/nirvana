@@ -179,7 +179,11 @@ impl Renderer<'_> {
             from,
             local,
         };
-        for item in arms::plan(function, events, &flow)? {
+        let items = arms::plan(function, events, &flow)?;
+        let mut offsets = Vec::with_capacity(items.len() + 1);
+        let mut cases = Vec::new();
+        for &item in &items {
+            offsets.push(code.len());
             match item {
                 Item::Loop(_) => {
                     line(code, indent, "for (;;) {");
@@ -234,7 +238,7 @@ impl Renderer<'_> {
                                 producer = Some(index);
                             }
                         } else {
-                            self.step(site.address, site.label, expr, local, indent, code)?;
+                            self.step(site, expr, local, indent, code, Some(&mut cases))?;
                         }
                     }
                     if let Some(index) = producer {
@@ -265,6 +269,11 @@ impl Renderer<'_> {
         }
         if indent != 1 {
             return Err("unclosed module condition or loop".into());
+        }
+        offsets.push(code.len());
+        if let Some(placed) = arms::place(function, &flow, &items, &offsets, &cases, code) {
+            code.truncate(offsets[0]);
+            code.push_str(&placed);
         }
         Ok(rechecks)
     }

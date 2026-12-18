@@ -14,12 +14,29 @@ pub(super) fn valid<'a>(
     items: &[Item],
     flow: &impl Fn(BlockId) -> BlockFlow<'a>,
 ) -> bool {
+    at_cuts(function, items, flow, &BTreeSet::new())
+}
+
+// Also check a partition into independent pieces. Each cut erases
+// the implicit continuation and must be outside every loop and if.
+pub(super) fn at_cuts<'a>(
+    function: &FunctionPlan,
+    items: &[Item],
+    flow: &impl Fn(BlockId) -> BlockFlow<'a>,
+    cuts: &BTreeSet<usize>,
+) -> bool {
     let shape = &function.shape;
     let cfg = shape.cfg();
     let mut seen = BTreeSet::new();
     let mut stack = Vec::new();
     let mut next = None;
-    for item in items.iter().rev().copied() {
+    for (index, item) in items.iter().copied().enumerate().rev() {
+        if cuts.contains(&(index + 1)) {
+            if !stack.is_empty() {
+                return false;
+            }
+            next = None;
+        }
         match item {
             Item::EndLoop(id) => {
                 stack.push(Frame::Loop(id, next));
@@ -152,6 +169,14 @@ mod tests {
         ];
         let check = |items: &[Item]| valid(&function, items, &flow);
         assert!(check(&good));
+        // Reject cuts inside a scope, at the skip destination, or across
+        // the implicit fallthrough from block 1. Block 2 jumps explicitly.
+        let cut = |end| at_cuts(&function, &good, &flow, &BTreeSet::from([end]));
+        for i in 1..=4 {
+            assert!(!cut(i));
+        }
+        assert!(cut(5));
+        assert!(cut(good.len()));
         let mut wrong = good;
         wrong[0] = Item::Block(at(0), Some(true));
         assert!(!check(&wrong));

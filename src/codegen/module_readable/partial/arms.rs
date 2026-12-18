@@ -5,7 +5,9 @@ use super::*;
 use std::collections::BTreeSet;
 
 mod check;
+mod placement;
 mod private;
+pub(super) use placement::place;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Item {
