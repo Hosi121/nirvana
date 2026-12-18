@@ -4,6 +4,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from compare_module_recovery import recount
 from profile_module_c import profile, span
 
 
@@ -75,6 +76,18 @@ class ProfileTests(unittest.TestCase):
                         source.replace("    nv_step_1: ; /* 0x11 */", reload)):
             with self.assertRaises(ValueError):
                 profile(invalid.encode())
+
+    def test_entry_and_closure_resume_costs_are_distinct(self):
+        metrics = recount(SOURCE.encode(), "a/b", "module-locals-c")
+        self.assertEqual(metrics["module_functions"], 2)
+        self.assertEqual(metrics["module_locals_fallback"], 1)
+        self.assertEqual(metrics["resume_cases"], 1)
+        self.assertEqual(metrics["module_resume_cases"], 4)
+        self.assertEqual(metrics["resume_reloads"], 0)
+        self.assertEqual(metrics["module_resume_reloads"], 4)
+        self.assertEqual(metrics["module_repeated_resume_reloads"], 1)
+        self.assertEqual(metrics["module_resume_defaults"], 1)
+        self.assertGreater(metrics["module_resume_lines"], metrics["resume_lines"])
 
     def test_defaults_override_and_fallback(self):
         report = profile(SOURCE.encode())

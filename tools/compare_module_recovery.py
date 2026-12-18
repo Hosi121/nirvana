@@ -43,7 +43,7 @@ def recount(data, symbol, mode):
     if len(functions) != 1:
         raise ValueError("expected one body for the entry symbol")
     f = functions[0]
-    metrics = {k: f[k] for k in ("pc", "lines", "steps", "resume_cases", "resume_pcs_sha256", "duplicate_steps",
+    metrics = {k: f[k] for k in ("pc", "lines", "steps", "resume_pcs_sha256", "duplicate_steps",
                                  "register_only_steps", "body_reloads", "body_step_gotos", "body_resume_gotos",
                                  "body_budget_returns", "direct_comparisons", "locals_fallback", "goto_fallback")}
     for k in ("partial_loop_heads", "partial_ifs", "placed_cases"):
@@ -52,7 +52,10 @@ def recount(data, symbol, mode):
     # a changed set of guest functions or interior PCs in one of its callees.
     closure = sorted((int(fn["pc"], 16), fn["resume_pcs_sha256"]) for fn in report["functions"])
     metrics["module_functions"] = len(closure)
-    metrics["module_resume_cases"] = report["totals"]["resume_cases"]
+    metrics["module_locals_fallback"] = sum(fn["locals_fallback"] is not None for fn in report["functions"])
+    for key in ("resume_cases", "resume_lines", "resume_reloads", "resume_defaults", "repeated_resume_reloads"):
+        metrics[key] = f[key]
+        metrics["module_" + key] = report["totals"][key]
     metrics["module_resume_sha256"] = sha256(
         "".join(f"{pc} {digest}\n" for pc, digest in closure).encode("ascii"))
     return metrics
