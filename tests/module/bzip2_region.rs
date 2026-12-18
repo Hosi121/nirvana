@@ -510,6 +510,39 @@ fn vector_index_slots_unpack_bitmaps_and_selector_runs() {
     assert_eq!(total, 216);
 }
 
+// Only select snapshots from a trusted local generator. Compare the
+// observation contract, register order and boundaries before compiling.
+fn replay(output: &mut ReadableC, dir: &std::ffi::OsStr, filename: &str) {
+    let old = std::fs::read_to_string(std::path::Path::new(dir).join(filename)).unwrap();
+    let registers = old
+        .lines()
+        .filter_map(|line| {
+            line.split_once(": input machine register ")?
+                .1
+                .strip_suffix(" */")?
+                .parse()
+                .ok()
+                .map(Reg)
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(registers, output.parameters, "{filename}");
+    let contract = |source: &str| {
+        source
+            .lines()
+            .filter(|l| {
+                l.starts_with("/* Entry-only region.")
+                    || l.contains("Start at")
+                    || l.contains("Stop before")
+                    || l.contains("Initial table")
+                    || l.contains("ordered runs.")
+            })
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(contract(&old), contract(&output.code), "{filename}");
+    output.code = old;
+}
+
 #[test]
 #[ignore = "requires pinned bzip2 ELF; see docs/evaluation.md"]
 fn every_slot_reaches_each_listed_boundary_with_the_same_memory() {
@@ -554,32 +587,7 @@ fn every_slot_reaches_each_listed_boundary_with_the_same_memory() {
             );
         }
         if let Some(dir) = std::env::var_os("NIRVANA_BZIP2_REGION_REPLAY") {
-            // Only use trusted, unedited snapshots. Check the parameter
-            // order, entry and every boundary before reusing the harness.
-            let old =
-                std::fs::read_to_string(std::path::Path::new(&dir).join(format!("s{slot}.c")))
-                    .unwrap();
-            let registers = old
-                .lines()
-                .filter_map(|line| {
-                    line.split_once(": input machine register ")?
-                        .1
-                        .strip_suffix(" */")?
-                        .parse()
-                        .ok()
-                        .map(Reg)
-                })
-                .collect::<Vec<_>>();
-            assert_eq!(registers, output.parameters, "slot {slot}");
-            let boundary = |source: &str| {
-                source
-                    .lines()
-                    .filter(|l| l.contains("Stop before") || l.contains("Start at"))
-                    .map(String::from)
-                    .collect::<Vec<_>>()
-            };
-            assert_eq!(boundary(&old), boundary(&output.code), "slot {slot}");
-            output.code = old;
+            replay(&mut output, &dir, &format!("s{slot}.c"));
         }
         let mut probe = Probe::<65536>::new(&m, &region, &output);
         probe.base = START;
@@ -1063,7 +1071,7 @@ fn entry_projection_reaches_all_states_and_observes_actual_targets_and_ram() {
     }
     let mut checked = 0;
     for with_result in [false, true] {
-        let output = if with_result {
+        let mut output = if with_result {
             r.emit_result()
         } else {
             r.emit()
@@ -1111,6 +1119,13 @@ fn entry_projection_reaches_all_states_and_observes_actual_targets_and_ram() {
         }
         for e in &t.entries {
             assert!(output.code.contains(&format!("case {:#x}ULL:", e.target)));
+        }
+        if let Some(dir) = std::env::var_os("NIRVANA_BZIP2_ENTRY_REPLAY") {
+            replay(
+                &mut output,
+                &dir,
+                if with_result { "result.c" } else { "entry.c" },
+            );
         }
         checked += compare_root_c(&output, &cases, m.image.memory_base, with_result);
     }
