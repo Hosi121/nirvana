@@ -85,6 +85,7 @@ struct Sample {
     exit: Exit,
     written: usize,
     minimum_input: bool,
+    sanity_control: Option<bool>,
 }
 
 impl Sample {
@@ -98,6 +99,7 @@ impl Sample {
             exit,
             written,
             minimum_input: false,
+            sanity_control: None,
         }
     }
 }
@@ -172,6 +174,21 @@ fn samples(nested: bool) -> Vec<Sample> {
         s.bits.copy(len, 5, nested);
         cases.push(s);
     }
+    // An internal-state control, not a claim about public zlib inputs.
+    // Keep the compressed bytes and initialized history identical, vary
+    // only the check of a distance one byte beyond the reported history.
+    for strict in [true, false] {
+        let mut s = if strict {
+            Sample::new(Exit::Bad, 0)
+        } else {
+            Sample::new(Exit::End, 7)
+        };
+        s.history = 6;
+        s.next = 6;
+        s.sanity_control = Some(strict);
+        s.bits.copy(7, 7, nested);
+        cases.push(s);
+    }
     for s in &mut cases {
         s.bits.symbol(256);
     }
@@ -216,7 +233,7 @@ fn fast_decoder_matches_native_stream_updates_window_copies_and_errors() {
     let mut exits = [0; 3];
     for (kind, cases) in [(0, samples(false)), (1, samples(true)), (2, long_codes())] {
         for (i, s) in cases.into_iter().enumerate() {
-            let held = i % 8;
+            let held = if s.sanity_control.is_some() { 0 } else { i % 8 };
             let (hold, mut bytes) = s.bits.bytes(held);
             if s.minimum_input {
                 bytes.truncate(6);
@@ -240,6 +257,7 @@ fn fast_decoder_matches_native_stream_updates_window_copies_and_errors() {
                     s.history as u64,
                     s.next as u64,
                     kind,
+                    u64::from(s.sanity_control.unwrap_or(true)),
                 ],
                 &bytes,
             );
@@ -302,7 +320,7 @@ fn fast_decoder_matches_native_stream_updates_window_copies_and_errors() {
             check_region(&reader, &input, &case, 0x1acfc, Some(rax), memory);
         }
     }
-    assert_eq!(exits, [4, 208, 12]);
-    coverage.check(&m, m.program.instructions().len(), 36);
+    assert_eq!(exits, [4, 210, 14]);
+    coverage.check(&m, m.program.instructions().len(), 37);
     eprintln!("inflate_fast: {exits:?} at LEN/TYPE/BAD");
 }

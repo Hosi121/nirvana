@@ -76,7 +76,7 @@ static void tables(unsigned kind) {
 
 int main(void) {
     _Static_assert(sizeof(f) < 49152 && sizeof(void *) == 8, "guest layout");
-    uint64_t header[9];
+    uint64_t header[10];
     assert(fread(header, sizeof(header), 1, stdin) == 1);
     base = header[0];
     uint64_t input = header[1], output = header[2], prefix = header[3];
@@ -105,7 +105,10 @@ int main(void) {
     f.state.whave = (unsigned)header[6];
     f.state.wnext = (unsigned)header[7];
     f.state.window = f.window;
-    f.state.sane = 1;
+    /* All window bytes, including those beyond whave, are initialized.
+     * Permit the internal-state control only in its exact bounded fixture. */
+    assert(header[9] == 1 || (header[9] == 0 && header[6] == 6 && header[7] == 6));
+    f.state.sane = (int)header[9];
     assert(header[8] <= 2);
     tables((unsigned)header[8]);
     snapshot();

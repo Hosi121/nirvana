@@ -46,6 +46,17 @@ fn samples() -> Vec<(u64, u32, Vec<u16>)> {
     for bits in [1, 3, 5, 7] {
         cases.push((2, bits, vec![5; 32]));
     }
+    // Over-subscribe at depth two, then end a short subtable before
+    // reaching the longest codes. Finally fill two 64-entry subtables:
+    // 640 entries exceed the distance-table cap but fit a lengths table.
+    cases.push((1, 2, vec![2; 5]));
+    cases.push((1, 2, vec![2, 2, 3, 3, 4, 4, 5, 5, 5, 5]));
+    // One length-3 code leaves room for two length-4 codes. Stop
+    // growing that subtable after another level, before length 5.
+    cases.push((1, 2, vec![2, 2, 3, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5]));
+    let mut wide: Vec<u16> = (1..=8).collect();
+    wide.extend([15; 128]);
+    cases.push((1, 9, wide));
     cases
 }
 
@@ -142,9 +153,9 @@ fn inflate_table_matches_the_native_decoder_on_success_and_both_errors() {
         check_resumed(&report, &resume, &[], &input, &name);
         check_region(&reader, &input, &name, ret, Some(rax), memory);
     }
-    assert_eq!(counts, [10, 74, 32]);
+    assert_eq!(counts, [11, 77, 32]);
     assert_eq!(partial, 24);
     assert_eq!(exits.len(), 1);
-    coverage.check(&m, 336, 36);
+    coverage.check(&m, 336, 39);
     eprintln!("inflate_table: {counts:?} at -1/0/1, {partial} partial tables, RETs {exits:x?}");
 }

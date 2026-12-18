@@ -109,7 +109,9 @@ fn scanner_dequeues_real_tokens_and_stops_before_an_empty_queue_refill() {
             report.state.memory == ram,
             "unexpected stores before {pc:#x}"
         );
-        check_region(&reader, &input, &format!("call={pc:#x}"), pc, None, &ram);
+        let case = format!("call={pc:#x}");
+        check_resumed(&report, &resume, &[], &input, &case);
+        check_region(&reader, &input, &case, pc, None, &ram);
         coverage.record(&report);
     }
     let covered: BTreeSet<u64> = projection

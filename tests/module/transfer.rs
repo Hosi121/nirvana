@@ -60,8 +60,25 @@ fn wire(words: &[u64], ram: &[u8]) -> Vec<u8> {
     data
 }
 
-fn check_wire(exe: &Path, input: &[u8], expected: &[u8], case: &str) {
-    let out = run(exe, input);
+fn check_wire(exe: &Path, input: &[u8], trace: &[u64], expected: &[u8], case: &str) {
+    let bytes = run(exe, input);
+    let mut out = bytes.as_slice();
+    for (i, &pc) in trace.iter().enumerate() {
+        let Some((word, rest)) = out.split_first_chunk::<8>() else {
+            panic!(
+                "{case} {} stopped before step {i} at {pc:#x}",
+                exe.display()
+            );
+        };
+        let actual = u64::from_le_bytes(*word);
+        assert_eq!(
+            actual,
+            pc,
+            "{case} {} step {i}: expected {pc:#x}, got {actual:#x}",
+            exe.display()
+        );
+        out = rest;
+    }
     assert_eq!(out.len(), expected.len(), "{case} {}", exe.display());
     if let Some(i) = out.iter().zip(expected).position(|(a, b)| a != b) {
         panic!(
@@ -142,24 +159,41 @@ fn check_resumed(
     input: &[u8],
     case: &str,
 ) {
-    let Status::Returned(_) = report.status else {
-        panic!("{case}: {:?}", report.status);
+    let trace = &report.state.trace;
+    let (status, budget) = match report.status {
+        Status::Returned(_) => (0, STEPS),
+        Status::UnknownTarget(pc) if pc == report.pc => (2, trace.len()),
+        Status::Suspended(module_ir::Limit::Instructions) => (4, trace.len()),
+        _ => panic!("{case}: {:?}", report.status),
     };
     assert_eq!(report.imports, freed.len());
-    let trace = &report.state.trace;
-    let mut header = vec![
-        0,
-        report.pc,
-        trace.len() as u64,
-        (STEPS - trace.len()) as u64,
-        0,
-        freed.len() as u64,
-    ];
-    header.extend_from_slice(freed);
-    header.extend_from_slice(&report.state.registers);
-    let all = wire(&header, &report.state.memory);
-    for exe in resume {
-        check_wire(exe, input, &all, case);
+    assert!(!trace.is_empty() && trace.len() <= budget);
+
+    // One continuous run and another with the budget exhausted after
+    // every instruction. Compare the latter's PC stream byte-for-byte;
+    // the only extra inputs are two numbers, never the expected PCs.
+    for single in [false, true] {
+        let request = wire(&[budget as u64, u64::from(single)], input);
+        let pcs = if single { trace.as_slice() } else { &[] };
+        let mut expected = vec![
+            status,
+            report.pc,
+            trace.len() as u64,
+            if single {
+                0
+            } else {
+                (budget - trace.len()) as u64
+            },
+            0,
+            freed.len() as u64,
+        ];
+        expected.extend_from_slice(freed);
+        expected.extend_from_slice(&report.state.registers);
+        let all = wire(&expected, &report.state.memory);
+        let label = format!("{case} single_step={single}");
+        for exe in resume {
+            check_wire(exe, &request, pcs, &all, &label);
+        }
     }
 }
 
@@ -175,7 +209,7 @@ fn check_region(
     // other registers or the guest instruction counter.
     let result = wire(&[pc, u64::from(answer.is_some()), answer.unwrap_or(0)], ram);
     for exe in reader {
-        check_wire(exe, input, &result, case);
+        check_wire(exe, input, &[], &result, case);
     }
 }
 

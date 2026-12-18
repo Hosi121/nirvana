@@ -125,6 +125,7 @@ fn yaml_events_clear_the_object_and_release_owned_fields_in_order() {
                     &mut observed,
                 )
                 .unwrap();
+            assert!(matches!(report.status, Status::Returned(_)), "{case}");
             assert_eq!(observed.0, released, "{case}");
             let bytes = &report.state.memory;
             assert_eq!(&bytes[start..start + size], after, "{case}");
@@ -165,6 +166,7 @@ fn yaml_events_clear_the_object_and_release_owned_fields_in_order() {
                 "{case}"
             );
             assert_eq!(state.pc, pc, "{case}");
+            check_resumed(&state, &resume, &[], &input, &case);
             let answer =
                 (projection.boundaries()[&pc] == "RET").then_some(state.state.registers[0]);
             check_region(&reader, &input, &case, pc, answer, &state.state.memory);

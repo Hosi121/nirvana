@@ -13,6 +13,7 @@ struct Sample {
     prefix: u64,
     shift: u64,
     text: Option<String>,
+    remaining: usize,
 }
 
 impl Sample {
@@ -26,6 +27,7 @@ impl Sample {
             prefix: 0,
             shift: 0,
             text: None,
+            remaining: 0,
         }
     }
 }
@@ -145,13 +147,130 @@ fn samples() -> Vec<Sample> {
     limit.offset = i64::MAX as u64 - 1;
     limit.eof = false;
     out.push(limit);
+    // The UTF-8 BOM probe sees exactly two bytes or a near match.
+    for value in ["xy", "\u{fefe}"] {
+        let mut s = Sample::new(encoded(value, 1), 0);
+        s.text = Some(value.into());
+        out.push(s);
+    }
+    // With another read possible, a partial character must be retained.
+    // One complete character is enough to satisfy this request.
+    for (encoding, tail) in [
+        (1, &[0xe1, 0x80][..]),
+        (1, &[0xf0, 0x90]),
+        (2, &[0x22]),
+        (3, &[0x22]),
+        (2, &[0xff, 0xdb]),
+        (3, &[0xdb, 0xff]),
+    ] {
+        let mut raw = encoded("x", encoding);
+        raw.extend(tail);
+        let mut s = Sample::new(raw, encoding);
+        s.eof = false;
+        s.remaining = tail.len();
+        s.text = Some("x".into());
+        out.push(s);
+    }
+    // Return without touching either buffer.
+    let mut empty = Sample::new(Vec::new(), 1);
+    empty.text = Some(String::new());
+    out.push(empty);
+    let mut ready = Sample::new(vec![0xff], 1);
+    ready.eof = false;
+    ready.prefix = 2;
+    ready.remaining = 1;
+    ready.text = Some("qq".into());
+    out.push(ready);
     out
+}
+
+const IMAGE: usize = 2048;
+
+// This ELF saves three registers on entry without other stack writes.
+fn save_frame(m: &Module, regs: &[u64], ram: &mut [u8]) {
+    let sp = m.image.memory_offset(regs[4] - 24, 24).unwrap();
+    for (j, r) in [3, 5, 12].into_iter().enumerate() {
+        ram[sp + 8 * j..sp + 8 * j + 8].copy_from_slice(&regs[r].to_le_bytes());
+    }
+}
+
+fn check_call_stops(
+    m: &Module,
+    original: &Path,
+    resume: &[PathBuf; 2],
+    reader: &[PathBuf; 2],
+    coverage: &mut Coverage,
+) {
+    // Number of instructions on each path in the pinned ELF, excluding
+    // the call. None of these prefixes consumes the supplied raw bytes.
+    let projection = nirvana::codegen::module_region::recover(m).unwrap();
+    let mut calls = BTreeSet::new();
+    for (pc, steps, encoding, prefix, shift, raw) in [
+        (0x1f7ac, 10, 1, 0, 0, &[][..]),       // missing callback
+        (0x1f18d, 24, 0, 0, 0, &[0xef, 0xbb]), // incomplete BOM
+        (0x1f202, 27, 1, 1, 5, b"b"),          // compact unread output
+        (0x1f260, 34, 1, 0, 0, &[]),           // empty raw buffer
+        (0x1f260, 62, 1, 0, 0, &[0xf0]),       // incomplete UTF-8 character
+    ] {
+        let case = format!("CALL {pc:#x}, raw={raw:x?}");
+        let mut regs = m.initial_registers();
+        regs[7] = regs[4] - 32768;
+        regs[6] = prefix + 1;
+        for r in [3, 5, 12] {
+            regs[r] = 0xd00d_1234_abcd_0000 ^ (r as u64);
+        }
+        // Use a zero-length request to get a valid relocated snapshot.
+        // Only the guest sees a missing read handler or a refill request.
+        let request = wire(
+            &[regs[7], encoding, 0, 13, 0, raw.len() as u64, prefix, shift],
+            raw,
+        );
+        let response = run(original, &request);
+        let mut ram = m.image.memory.clone();
+        let base = m.image.memory_offset(regs[7], IMAGE).unwrap();
+        ram[base..base + IMAGE].copy_from_slice(&response[..IMAGE]);
+        if pc == 0x1f7ac {
+            assert_eq!(&ram[base + 0x58..base + 0x60], &1u64.to_le_bytes());
+            ram[base + 0x58..base + 0x60].fill(0);
+        }
+        let input = wire(&regs, &ram);
+        let report = m
+            .program
+            .run(
+                &regs,
+                m.image.memory_base,
+                &ram,
+                Limits {
+                    instructions: steps,
+                    imports: 0,
+                },
+                &mut RejectImports,
+            )
+            .unwrap();
+        assert_eq!(projection.boundaries()[&pc], "CALL");
+        assert_eq!(
+            report.status,
+            Status::Suspended(module_ir::Limit::Instructions),
+            "{case}"
+        );
+        assert_eq!(report.pc, pc, "{case}");
+        save_frame(m, &regs, &mut ram);
+        assert!(
+            report.state.memory == ram,
+            "unexpected stores before {case}"
+        );
+        check_resumed(&report, resume, &[], &input, &case);
+        check_region(reader, &input, &case, pc, None, &ram);
+        coverage.record(&report);
+        calls.insert(pc);
+    }
+    assert_eq!(calls.len(), 4);
+    assert_eq!(projection.boundaries().len(), calls.len() + 1);
 }
 
 #[test]
 #[ignore = "requires pinned LibYAML ELF and archive; see docs/evaluation.md"]
 fn decode_raw_yaml_across_utf_widths_boms_and_rejected_octets() {
-    const IMAGE: usize = 2048;
     const OUTPUT: usize = 1280;
     const RET: u64 = 0x1f179;
     let dir = native::Scratch::new();
@@ -212,12 +331,16 @@ fn decode_raw_yaml_across_utf_widths_boms_and_rejected_octets() {
         assert_eq!(report.state.trace.last(), Some(&RET), "{case}");
         ram[base..base + IMAGE].copy_from_slice(after);
         if let Some(mut text) = s.text {
-            if s.eof {
+            if s.eof && !s.raw.is_empty() {
                 text.push('\0');
             }
             assert_eq!(word(2), text.len() as u64, "{case}");
             assert_eq!(word(3), text.chars().count() as u64, "{case}");
-            assert_eq!(word(4), s.offset + s.raw.len() as u64, "{case}");
+            assert_eq!(
+                word(4),
+                s.offset + (s.raw.len() - s.remaining) as u64,
+                "{case}"
+            );
             assert_eq!(
                 &after[OUTPUT..OUTPUT + text.len()],
                 text.as_bytes(),
@@ -244,10 +367,8 @@ fn decode_raw_yaml_across_utf_widths_boms_and_rejected_octets() {
             let at = base + word(1) as usize;
             ram[at..at + 8].copy_from_slice(&addr.to_le_bytes());
         }
-        // The original leaf saves these registers, with no stack locals.
-        let sp = m.image.memory_offset(regs[4] - 24, 24).unwrap();
-        for (j, r) in [3, 5, 12].into_iter().enumerate() {
-            ram[sp + 8 * j..sp + 8 * j + 8].copy_from_slice(&regs[r].to_le_bytes());
+        save_frame(&m, &regs, &mut ram);
+        for r in [3, 5, 12] {
             assert_eq!(report.state.registers[r], regs[r], "{case}");
         }
         if let Some(index) = ram
@@ -264,11 +385,12 @@ fn decode_raw_yaml_across_utf_widths_boms_and_rejected_octets() {
         check_region(&reader, &input, &case, RET, Some(answer), &ram);
         coverage.record(&report);
     }
-    coverage.check(&m, 403, 42);
+    check_call_stops(&m, &original, &resume, &reader, &mut coverage);
+    coverage.check(&m, 414, 55);
     eprintln!(
         "yaml_parser_update_buffer: {counts:?} errors/successes, {} diagnostics",
         problems.len()
     );
-    assert_eq!(counts, [66, 198]);
+    assert_eq!(counts, [66, 208]);
     assert_eq!(problems.len(), 11);
 }

@@ -72,11 +72,13 @@ fn emitter_buffers_start_events_and_classifies_utf8_before_state_dispatch() {
     const IMAGE: usize = 2048;
     let dir = native::Scratch::new();
     let m = yaml_module("yaml_emitter_emit");
+    eprintln!("emitter table diagnostics: {:?}", m.jump_table_diagnostics);
     let projection = nirvana::codegen::module_region::recover(&m).unwrap();
     assert_eq!(projection.boundaries()[&RET], "RET");
     assert!(!projection.guards().contains_key(&JMP));
     let original = yaml_oracle(&dir.0, "yaml-emit.c");
     let reader = region(&m, &dir.0);
+    let resume = resumable(&m, &dir.0, false);
     let mut coverage = Coverage::default();
     let mut flags = BTreeSet::new();
     let mut targets = BTreeSet::new();
@@ -147,6 +149,16 @@ fn emitter_buffers_start_events_and_classifies_utf8_before_state_dispatch() {
             if let Some(answer) = result.1 {
                 assert_eq!(report.state.registers[0], answer, "{case}");
             }
+            // The current projection computes each destination but has
+            // no lifted code there. Target validation precedes the next
+            // instruction budget check, even for the original 18 slots.
+            let expected = if stop == JMP {
+                Status::UnknownTarget(result.0)
+            } else {
+                Status::Suspended(module_ir::Limit::Instructions)
+            };
+            assert_eq!(report.status, expected, "{case}");
+            check_resumed(&report, &resume, &[], &input, &case);
             coverage.record(&report);
             ram[base..base + IMAGE].copy_from_slice(after);
             let stack = m.image.memory_offset(regs[4] - 88, 88).unwrap();
