@@ -411,7 +411,7 @@ impl Printer<'_> {
             plan.boundary(self, names, code, &mut indent, events.len());
         }
         debug_assert_eq!(indent, 1);
-        if let Some(shared) = bodies.share(self, code, names) {
+        if let Some(shared) = bodies.share(self, code, names, switch.as_ref()) {
             *code = shared;
         }
         Ok(())

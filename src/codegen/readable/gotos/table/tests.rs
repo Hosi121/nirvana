@@ -164,6 +164,7 @@ fn a_shared_tail_follows_the_switch_but_nested_loops_keep_their_own_exits() {
         jumps: vec![],
         omit_labels: BTreeSet::new(),
         exits: BTreeMap::new(),
+        after_loops: BTreeMap::new(),
     };
     let mut routes = BTreeMap::from([
         (b(0), vec![(b(1), Fallthrough)]),
@@ -231,6 +232,7 @@ fn a_common_result_assignment_and_its_writeback_can_both_follow_the_switch() {
         jumps: vec![],
         omit_labels: BTreeSet::new(),
         exits: BTreeMap::new(),
+        after_loops: BTreeMap::new(),
     };
     let goto = |i| (b(i), Goto(b(i)));
     let mut routes = BTreeMap::from([
@@ -312,4 +314,67 @@ fn validate_final_cases_incoming_labels_and_actual_lexical_transfers() {
         }
         assert!(!checked(&bad), "mutation {i}");
     }
+}
+
+#[test]
+fn only_the_outermost_case_loop_can_expose_a_switch_break() {
+    use Event::*;
+    let mut code = sample();
+    code[5].control = Control::Branch {
+        condition: Expr::Register(Reg(1)),
+        target: 8,
+    };
+    code[6].control = Control::Branch {
+        condition: Expr::Register(Reg(1)),
+        target: 6,
+    };
+    code.push(IrInstruction {
+        address: 8,
+        size: 1,
+        assignments: vec![],
+        control: Control::Return(Expr::Const(0)),
+    });
+    let p = Program::new(0, 2, code).unwrap();
+    let b = |pc| p.cfg().block_at(pc).unwrap();
+    let original = (0..9).map(|pc| Block(b(pc))).collect::<Vec<_>>();
+    let mut plan = Switch {
+        first: 1,
+        end: 9,
+        selector: Reg(0),
+        events: vec![
+            Block(b(0)),
+            Open(b(5)),
+            Block(b(5)),
+            Open(b(6)),
+            Block(b(6)),
+            Close(b(6)),
+            Block(b(7)),
+            Close(b(5)),
+            Block(b(4)),
+            Block(b(8)),
+        ],
+        cases: BTreeMap::from([(1, vec![11]), (8, vec![])]),
+        jumps: vec![(12, b(6)), (13, b(7))],
+        omit_labels: BTreeSet::new(),
+        exits: BTreeMap::new(),
+        after_loops: BTreeMap::new(),
+    };
+    let goto = |pc| (b(pc), Goto(b(pc)));
+    let routes = BTreeMap::from([
+        (b(0), vec![(b(1), Fallthrough)]),
+        (b(1), vec![goto(5), (b(2), Fallthrough)]),
+        (b(2), vec![goto(6), (b(3), Fallthrough)]),
+        (b(3), vec![goto(7), (b(4), Fallthrough)]),
+        (b(4), vec![]),
+        (b(5), vec![goto(8), (b(6), Fallthrough)]),
+        (b(6), vec![(b(6), Continue), (b(7), Break)]),
+        (b(7), vec![(b(5), Continue)]),
+        (b(8), vec![]),
+    ]);
+    let labels = BTreeSet::from([b(0), b(5), b(6), b(7), b(8)]);
+    let checked = |plan: &Switch| plan.check(&p, &original, 4, &routes, &labels);
+    assert_eq!(checked(&plan), Some(BTreeMap::from([(b(5), b(8))])));
+    // The transfer is still inside loop 5 until the entire loop is outlined.
+    plan.exits.insert((b(5), b(8)), Break);
+    assert!(checked(&plan).is_none());
 }

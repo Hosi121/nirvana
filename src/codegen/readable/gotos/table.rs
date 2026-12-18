@@ -151,6 +151,9 @@ pub(super) struct Switch {
     cases: BTreeMap<usize, Vec<u64>>,
     jumps: Vec<(u64, BlockId)>,
     pub(super) exits: BTreeMap<(BlockId, BlockId), Transfer>,
+    // The enclosing break would reach this block if the loop were
+    // completely replaced by a call. Filled by the final syntax check.
+    pub(super) after_loops: BTreeMap<BlockId, BlockId>,
 }
 
 pub(super) fn recover(
@@ -239,9 +242,10 @@ pub(super) fn recover(
         cases,
         jumps,
         exits: BTreeMap::new(),
+        after_loops: BTreeMap::new(),
     };
     plan.share_follow(&routes, entry);
-    plan.check(program, events, default, &routes, &protected)?;
+    plan.after_loops = plan.check(program, events, default, &routes, &protected)?;
     Some(plan)
 }
 

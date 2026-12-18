@@ -65,7 +65,13 @@ impl Bodies {
         }
     }
 
-    pub fn share(&self, printer: &Printer<'_>, code: &str, names: &Labels) -> Option<String> {
+    pub fn share(
+        &self,
+        printer: &Printer<'_>,
+        code: &str,
+        names: &Labels,
+        switch: Option<&table::Switch>,
+    ) -> Option<String> {
         if self.closed.len() < 2
             || !printer.compact_memory
             || !printer.region
@@ -93,7 +99,7 @@ impl Bodies {
             }
         }
         let dead = dead_on_entry(printer.source_program, &slots)?;
-        let proof = repeat::Proof::collect(printer, names);
+        let proof = repeat::Proof::collect(printer, names, switch);
         self.replace(code, &dead, names, proof.as_ref())
     }
 
@@ -150,18 +156,28 @@ impl Bodies {
         caller.push_str(code.get(offset..)?);
         // Omit a caller declaration only if nothing else refers to it.
         let tokens = c_tokens::tokens(&caller)?;
-        let unused = SCRATCH
+        let mut unused = SCRATCH
             .iter()
             .filter(|(name, _)| tokens.iter().filter(|t| t.text(&caller) == *name).count() == 1)
             .map(|(name, ty)| format!("    {ty} {name};\n"))
-            .collect::<Vec<_>>();
-        for decl in unused {
-            if !caller.contains(&decl) {
-                return None;
+            .collect::<BTreeSet<_>>();
+        // If the last explicit reference became a switch break, omit only
+        // the unused label. Keep the common continuation in place.
+        if let Some(proof) = proof {
+            for name in proof.after_loops.values().collect::<BTreeSet<_>>() {
+                if tokens.iter().filter(|t| t.text(&caller) == name).count() == 1 {
+                    unused.insert(format!("{name}:;\n"));
+                }
             }
-            caller = caller.replacen(&decl, "", 1);
         }
-        result.push_str(&caller);
+        for line in caller.split_inclusive('\n') {
+            if !unused.remove(line) {
+                result.push_str(line);
+            }
+        }
+        if !unused.is_empty() {
+            return None;
+        }
         (result.len() < code.len()).then_some(result)
     }
 }

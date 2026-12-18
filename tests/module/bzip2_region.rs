@@ -1114,6 +1114,12 @@ fn entry_projection_reaches_all_states_and_observes_actual_targets_and_ram() {
             1
         );
         assert_eq!(output.code.matches("!ensure_bits(").count(), 37);
+        let breaks = output
+            .code
+            .lines()
+            .filter(|l| l.contains("!ensure_bits(") && l.ends_with(" break;"))
+            .count();
+        assert_eq!(breaks, if with_result { 0 } else { 25 });
         for (required, count) in [
             ("1", 9),
             ("3", 1),

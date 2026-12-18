@@ -91,7 +91,7 @@ impl Switch {
         default: usize,
         routes: &Routes,
         labels: &BTreeSet<BlockId>,
-    ) -> Option<()> {
+    ) -> Option<BTreeMap<BlockId, BlockId>> {
         if self.events.get(..self.first)? != original.get(..self.first)?
             || self.end > self.events.len()
         {
@@ -103,6 +103,7 @@ impl Switch {
         let mut next = None;
         let mut follow = None;
         let mut used = BTreeSet::new();
+        let mut after_loops = BTreeMap::new();
         for (i, &event) in self.events.iter().enumerate().rev() {
             if i + 1 == self.end {
                 if !loops.is_empty() {
@@ -119,6 +120,12 @@ impl Switch {
                 Open(id) => {
                     if loops.pop()?.0 != id || next != Some(id) {
                         return None;
+                    }
+                    if loops.is_empty()
+                        && (self.first..self.end).contains(&i)
+                        && let Some(target) = follow
+                    {
+                        after_loops.insert(id, target);
                     }
                 }
                 Block(id) => {
@@ -173,6 +180,6 @@ impl Switch {
         (loops.is_empty()
             && used.len() == self.exits.len()
             && seen.len() + removed.len() == routes.len())
-        .then_some(())
+        .then_some(after_loops)
     }
 }

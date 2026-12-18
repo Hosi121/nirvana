@@ -192,6 +192,7 @@ fn repeat_preserves_cached_stream_and_requires_exact_signed_guards_and_dead_stor
         dead: all.clone(),
         exits: BTreeSet::from(["bb3".into()]),
         dynamic: true,
+        after_loops: BTreeMap::new(),
     };
     let result = render(&proof);
     assert_eq!(result.matches("!ensure_bits(").count(), 10);
@@ -201,6 +202,12 @@ fn repeat_preserves_cached_stream_and_requires_exact_signed_guards_and_dead_stor
         let call = format!("if (!ensure_bits(m, state_base, &buffered_bits, {arg})) goto bb3;");
         assert_eq!(result.matches(&call).count(), count);
     }
+    proof.after_loops.insert(b(0), "bb2".into());
+    assert_eq!(render(&proof), result);
+    proof.after_loops.insert(b(0), "bb3".into());
+    let breaks = render(&proof);
+    assert_eq!(breaks.matches(")) break;").count(), 10);
+    assert_eq!(breaks.matches(")) goto bb3;").count(), 6);
     proof.dynamic = false;
     let fixed = render(&proof);
     assert_eq!(fixed.matches("!ensure_bits(").count(), 9);

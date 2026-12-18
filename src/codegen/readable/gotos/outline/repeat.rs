@@ -18,22 +18,28 @@ pub(super) struct Proof {
     pub(super) dead: BTreeSet<BlockId>,
     pub(super) exits: BTreeSet<String>,
     pub(super) dynamic: bool,
+    pub(super) after_loops: BTreeMap<BlockId, String>,
 }
 
 impl Proof {
-    pub(super) fn collect(printer: &Printer<'_>, labels: &Labels) -> Option<Self> {
+    pub(super) fn collect(
+        printer: &Printer<'_>,
+        labels: &Labels,
+        switch: Option<&table::Switch>,
+    ) -> Option<Self> {
         let program = printer.source_program;
         // Moving the base into an argument reads it on zero-trip paths.
         // Its copy from the initial immutable state parameter must dominate
         // every loop. The header itself has no assignments.
         let entry = program.cfg().block(program.cfg().entry());
+        let name = |r: Reg| printer.names.get(&r.0).map(String::as_str);
         if !program.instructions()[entry.instructions.clone()]
             .iter()
             .flat_map(|i| &i.assignments)
             .any(|a| {
                 matches!((&a.destination, &a.value),
-                (Place::Register(d), Expr::Register(s)) if printer.register(*d) == "state_base"
-                    && printer.register(*s) == "bit_state")
+                (Place::Register(d), Expr::Register(s)) if name(*d) == Some("state_base")
+                    && name(*s) == Some("bit_state"))
             })
         {
             return None;
@@ -61,6 +67,11 @@ impl Proof {
             dead,
             exits,
             dynamic: width == Some(true),
+            after_loops: switch
+                .into_iter()
+                .flat_map(|s| &s.after_loops)
+                .map(|(&header, &dst)| (header, labels.name(dst)))
+                .collect(),
         })
     }
 
@@ -94,11 +105,17 @@ impl Proof {
             return None;
         }
         let start = span.text.start.checked_sub(header.len() + 1)?;
+        // A break is possible only now that the entire inner loop will
+        // disappear. A different successor or a nested loop keeps its goto.
+        let wait = if self.after_loops.get(&span.header) == Some(&site.exit) {
+            "break".to_owned()
+        } else {
+            format!("goto {}", site.exit)
+        };
         Some(Replacement {
             range: start..span.text.end + close.len(),
             text: format!(
-                "{indent}if (!ensure_bits(m, state_base, &buffered_bits, {required})) goto {};\n",
-                site.exit
+                "{indent}if (!ensure_bits(m, state_base, &buffered_bits, {required})) {wait};\n"
             ),
         })
     }
