@@ -41,10 +41,7 @@ fn path<'a>(
                     (f.transfer(*target)?, f.transfer(block.end)?),
                     (Transfer::Goto(_), Transfer::Fallthrough)
                         | (Transfer::Fallthrough, Transfer::Goto(_))
-                ) =>
-            {
-                ()
-            }
+                ) => {}
             _ => break,
         }
         previous = id;
