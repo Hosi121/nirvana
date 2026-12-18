@@ -19,13 +19,17 @@ use std::collections::BTreeMap;
 use std::fmt::Write;
 
 use crate::codegen::emit::{Expressions, integer, validate_program};
+use crate::codegen::goto_layout::loops::LoopLayout;
 use crate::codegen::loop_labels::LoopLabels;
 use crate::codegen::module_emit::{
     c_string, comment, image_initialization, posix_header, runtime_header,
 };
 use crate::codegen::module_outline::{FunctionPlan, Plan};
 use crate::control_flow::structure::Node;
-use crate::dataflow::module_local_plan::{self, Locals};
+use crate::dataflow::{
+    module_local_plan::{self, Locals},
+    module_values,
+};
 use crate::model::ir::{AccessKind, Control, Expr};
 use crate::model::module_ir::{Instruction, Module, REGISTER_COUNT, ROOT_RETURN, Target};
 
@@ -64,13 +68,17 @@ pub struct Report {
 /// Lower the original ordered guest effects; metadata and shape assignments
 /// never execute. The flat `module_emit` backend remains an independent oracle.
 pub fn emit_c(module: &Module) -> Result<COutput, String> {
-    render(module, None)
+    render(module, false)
 }
 
 /// Execute original module effects with local storage reconstructed from the
 /// authoritative guest registers at every function entry, reentry and call.
 pub fn emit_c_with_locals(module: &Module) -> Result<COutput, String> {
-    let locals = crate::dataflow::module_values::analyze_for_locals(&module.program)
+    render(module, true)
+}
+
+fn local_plan(module: &Module, names: &module_values::LocalNames) -> module_local_plan::Plan {
+    module_values::analyze_for_locals(&module.program, names)
         .and_then(|values| module_local_plan::recover_for_render(&module.program, &values))
         .unwrap_or_else(|reason| module_local_plan::Plan {
             functions: module
@@ -82,11 +90,10 @@ pub fn emit_c_with_locals(module: &Module) -> Result<COutput, String> {
                     result: Err(reason.clone()),
                 })
                 .collect(),
-        });
-    render(module, Some(&locals))
+        })
 }
 
-fn render(module: &Module, locals: Option<&module_local_plan::Plan>) -> Result<COutput, String> {
+fn render(module: &Module, with_locals: bool) -> Result<COutput, String> {
     if module.program.register_count() != REGISTER_COUNT || REGISTER_COUNT != 80 {
         return Err("module readable C requires exactly 80 guest registers".to_owned());
     }
@@ -101,7 +108,23 @@ fn render(module: &Module, locals: Option<&module_local_plan::Plan>) -> Result<C
         .map(|instruction| (instruction.address(), instruction))
         .collect();
     let notes = writeback::recover(module, &instructions, &plan);
+    let layouts = plan
+        .functions
+        .iter()
+        .filter(|function| function.structured.is_none())
+        .filter_map(|function| {
+            Some((
+                function.function.address,
+                LoopLayout::for_steps(&function.shape)?,
+            ))
+        })
+        .collect();
+    let roles = refill::recover(module, &instructions, &plan, &layouts);
+    let locals = with_locals.then(|| local_plan(module, &roles.definitions));
+    let locals = locals.as_ref();
     let mut renderer = Renderer {
+        layouts: &layouts,
+        roles: &roles,
         notes: &notes,
         module,
         plan: &plan,
@@ -326,6 +349,8 @@ static inline int nv_begin_step(struct nv_frame *f, uint64_t pc) {
 }
 
 struct Renderer<'a> {
+    layouts: &'a BTreeMap<u64, LoopLayout>,
+    roles: &'a refill::Roles,
     notes: &'a writeback::Notes,
     module: &'a Module,
     plan: &'a Plan,
@@ -411,7 +436,7 @@ impl Renderer<'_> {
         };
         if let Some(local) = local {
             for &index in &local.used_locals {
-                let name = local_name(index, local.local_count);
+                let name = &local.names[index];
                 writeln!(
                     declarations,
                     "    uint64_t {name} = UINT64_C(0); (void){name};"
@@ -486,7 +511,7 @@ impl Renderer<'_> {
         let defaults = local.map(resume_defaults).unwrap_or_default();
         if let Some(local) = local {
             for (&index, &register) in &defaults {
-                let name = local_name(index, local.local_count);
+                let name = &local.names[index];
                 writeln!(code, "    {name} = r[{register}];").unwrap();
             }
         }
@@ -509,8 +534,7 @@ impl Renderer<'_> {
                         2,
                         &format!(
                             "{} = r[{}];",
-                            local_name(binding.local, local.local_count),
-                            binding.register.0
+                            local.names[binding.local], binding.register.0
                         ),
                     );
                 }
@@ -683,7 +707,7 @@ impl Renderer<'_> {
         line(code, indent, "{");
         let inner = indent + 1;
         let named_expressions =
-            named.map(|local| Expressions::with_locals(REGISTER_COUNT, local.local_count));
+            named.map(|local| Expressions::with_locals(REGISTER_COUNT, &local.names));
         let body_expressions = named_expressions.as_ref().unwrap_or(expressions);
         if use_guards(local) {
             for (id, snapshot) in self.keys.at(address) {
@@ -1028,14 +1052,4 @@ fn step_header(
 
 fn line(code: &mut String, indent: usize, text: &str) {
     writeln!(code, "{}{text}", "    ".repeat(indent)).unwrap();
-}
-
-fn local_name(index: usize, count: usize) -> String {
-    if index < count {
-        format!("v_{index}")
-    } else if index == count {
-        "phi_tmp".into()
-    } else {
-        "phi_condition".into()
-    }
 }

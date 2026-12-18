@@ -14,7 +14,9 @@ use crate::dataflow::value_liveness::{self, Liveness};
 use crate::model::ir::{Assignment, Control, Expr, IrInstruction, Place, Program, Reg, Width};
 use crate::model::module_ir::{self, Instruction, Target};
 
+mod local_names;
 mod memory_verify;
+pub(crate) use local_names::LocalNames;
 pub use memory_verify::Evidence as MemoryProjectionEvidence;
 mod report;
 
@@ -93,6 +95,7 @@ pub struct FunctionValues {
     source_instructions: usize,
     guest_registers: usize,
     locals: Result<crate::dataflow::ssa_destroy::Recovery, String>,
+    pub(crate) local_names: BTreeMap<usize, &'static str>,
     memory: Option<Result<crate::dataflow::memory_ssa::Analysis, String>>,
     memory_projection: Option<MemoryProjectionEvidence>,
 }
@@ -161,16 +164,22 @@ impl Analysis {
 /// Analyze each lifted function without modifying the original module or code
 /// generators. Individual failures are explicit; aggregate limits fail atomically.
 pub fn analyze(program: &module_ir::Program) -> Result<Analysis, String> {
-    analyze_mode(program, true)
+    analyze_mode(program, None)
 }
 
 /// C local storage recovery consumes register identities, independently of the
 /// optional memory inspection pass and its separate resource budget.
-pub(crate) fn analyze_for_locals(program: &module_ir::Program) -> Result<Analysis, String> {
-    analyze_mode(program, false)
+pub(crate) fn analyze_for_locals(
+    program: &module_ir::Program,
+    names: &LocalNames,
+) -> Result<Analysis, String> {
+    analyze_mode(program, Some(names))
 }
 
-fn analyze_mode(program: &module_ir::Program, memory: bool) -> Result<Analysis, String> {
+fn analyze_mode(
+    program: &module_ir::Program,
+    names: Option<&LocalNames>,
+) -> Result<Analysis, String> {
     if program.functions().len() > MAX_FUNCTIONS || program.register_count() >= ssa::MAX_REGISTERS {
         return Err("module value analysis source limit".into());
     }
@@ -180,7 +189,7 @@ fn analyze_mode(program: &module_ir::Program, memory: bool) -> Result<Analysis, 
     let mut memory_members = 0usize;
     let (call_summaries, call_verification) = call_footprint::analyze_with_evidence(program)?;
     for function in program.functions() {
-        let mut result = analyze_function(program, function, &call_summaries, memory);
+        let mut result = analyze_function(program, function, &call_summaries, names);
         if let Ok(values) = &mut result
             && let Some(Ok(analysis)) = &values.memory
         {
@@ -224,6 +233,7 @@ fn members(values: &FunctionValues) -> usize {
                 .map(|e| e.parallel.len() + e.schedule.copies.len())
                 .sum::<usize>()
     }) + values.graph.values.len()
+        + values.local_names.len()
         + values.roles.len()
         + values
             .graph
@@ -670,7 +680,7 @@ fn analyze_function(
     program: &module_ir::Program,
     function: &module_ir::Function,
     summaries: &call_footprint::Analysis,
-    memory: bool,
+    names: Option<&LocalNames>,
 ) -> Result<FunctionValues, String> {
     let end = function
         .address
@@ -715,11 +725,13 @@ fn analyze_function(
             .ok_or("module value SSA unavailable: control or resource limit")?;
         match value_liveness::analyze(&event_program, &graph) {
             Ok(live) => break (projection, event_program, graph, live),
-            Err(value_liveness::MEMBERSHIP_LIMIT) if !memory && !mirrored => mirrored = true,
+            Err(value_liveness::MEMBERSHIP_LIMIT) if names.is_some() && !mirrored => {
+                mirrored = true
+            }
             Err(e) => return Err(e.to_string()),
         }
     };
-    let (memory, memory_projection) = if memory {
+    let (memory, memory_projection) = if names.is_none() {
         match memory_values(source, &event_program, &graph, &projection.roles, summaries) {
             Ok((analysis, evidence)) => (Some(Ok(analysis)), Some(evidence)),
             Err(reason) => (Some(Err(reason)), None),
@@ -729,6 +741,7 @@ fn analyze_function(
     };
     // This remains analysis metadata: opaque module outputs have no executable
     // numeric interpretation. Only real source copies introduce affinities.
+    let mut local_names = BTreeMap::new();
     let locals = if mirrored {
         crate::dataflow::ssa_locals::phi_groups(&event_program, &graph)
     } else {
@@ -749,6 +762,13 @@ fn analyze_function(
     .and_then(|groups| {
         let plan =
             crate::dataflow::ssa_storage::reuse(&event_program, &graph, &groups).unwrap_or(groups);
+        if let Some(names) = names
+            && let Some((recovery, labels)) =
+                local_names::lower(&event_program, &graph, &projection.roles, &plan, names)
+        {
+            local_names = labels;
+            return Ok(recovery);
+        }
         crate::dataflow::ssa_destroy::lower_with_plan(&event_program, &graph, plan)
             .map(|f| f.into_recovery())
     });
@@ -845,6 +865,7 @@ fn analyze_function(
         source_instructions: source.len(),
         guest_registers: program.register_count(),
         locals,
+        local_names,
         memory,
         memory_projection,
     })

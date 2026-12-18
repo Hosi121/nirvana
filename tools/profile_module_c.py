@@ -33,7 +33,10 @@ LEGACY_STEP = re.compile(r"nv_step_" + LABEL + r": ; /\* (0x[0-9a-f]+) \*/")
 RECHECK = re.compile(r"nv_pending = !{1,2}\([^;]+\);")
 CASE = re.compile(r"case UINT64_C\((\d+)\):(?: (" + RECHECK.pattern + r"))?(?: goto nv_step_" + LABEL + r";)?")
 JUMP = re.compile(r"goto nv_step_" + LABEL + r";")
-RELOAD = re.compile(r"(?:v_\d+|phi_tmp|phi_condition) = r\[\d+\];")
+REFILL = (r"(?:input_cursor|bit_buffer|input_byte|shifted_buffer|refilled_buffer|"
+          r"next_cursor|remaining_bytes|new_bit_count)(?:_\d+)?")
+RELOAD = re.compile(r"(?:v_\d+|phi_tmp|phi_condition|" + REFILL + r") = r\[\d+\];")
+DEFINITION = re.compile(r"(" + REFILL + r") = r\[(\d+)\] = .+;")
 ROLE = re.compile(
     r"const (?:u?int32_t) (?P<name>\w+) = (?P<value>[^;]+); /\* inferred: "
     r"(?P<field>r\[\d+\][+-]0x[0-9a-f]+), load (?P<load_pc>0x[0-9a-f]+), "
@@ -117,6 +120,7 @@ def profile_function(lines, start_line):
     loop_heads = []
     comparisons = []
     rechecks = set()
+    refill_definitions = []
     writeback_steps = []
     current_pc = pending = delayed_branch = None
     step_gotos = resume_gotos = exit_gotos = budget_returns = 0
@@ -181,6 +185,11 @@ def profile_function(lines, start_line):
         elif "/* inferred:" in line:
             if not ROLE.fullmatch(line) or not lines[i + 1].startswith("nv_pending = "):
                 raise ValueError("invalid inferred operand")
+        elif match := DEFINITION.fullmatch(line):
+            if current_pc is None:
+                raise ValueError("definition before a step")
+            refill_definitions.append(dict(pc=current_pc, line=start_line + i,
+                                           name=match[1], register=int(match[2])))
         elif line.startswith(("nv_step_", "/*")):
             raise ValueError(f"unsupported function marker {line!r}")
         else:
@@ -246,6 +255,7 @@ def profile_function(lines, start_line):
                 body_exit_gotos=exit_gotos, body_budget_returns=budget_returns,
                 partial_loop_heads=loop_heads,
                 direct_comparisons=len(comparisons), comparisons=comparisons,
+                refill_definitions=refill_definitions,
                 writebacks=writeback_report(writeback_steps, sites),
                 register_only_pcs=inline if register_only else [],
                 resume_start_line=start_line + resume, resume_lines=i + 2 - resume,

@@ -191,6 +191,30 @@ fn header_wait_and_instruction_suspension() {
     assert!(iteration.contains("nv_begin_step(f, 0x1bd50)"));
     assert_eq!(iteration.matches("nv_add_mem32(").count(), 2);
     assert_eq!(iteration.matches("if (nv_pending)").count(), 3);
+    for (pc, name) in [
+        ("0x1b16c", "input_cursor"),
+        ("0x1b16f", "bit_buffer"),
+        ("0x1b172", "new_bit_count"),
+        ("0x1b175", "remaining_bytes"),
+        ("0x1b178", "input_byte"),
+        ("0x1b17b", "shifted_buffer"),
+        ("0x1b181", "next_cursor"),
+        ("0x1b185", "refilled_buffer"),
+    ] {
+        let statement = iteration
+            .split_once(pc)
+            .unwrap()
+            .1
+            .lines()
+            .nth(1)
+            .unwrap()
+            .trim();
+        assert!(
+            statement.starts_with(&format!("{name} = r[")),
+            "{pc} {statement}"
+        );
+    }
+    assert!(iteration.contains("nv_or32(r, (uint32_t)input_byte, (uint32_t)shifted_buffer)"));
     for flag in 16..=20 {
         assert!(!iteration.contains(&format!("r[{flag}]")));
     }

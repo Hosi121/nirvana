@@ -331,6 +331,7 @@ python3 tools/dev.py run -- sh -ec '
 - `partial_loop_heads` は部分的に復元したループの先頭PCです。`body_step_gotos`、`body_resume_gotos`、`body_exit_gotos` は再開表より前の本文から、それぞれ命令ラベル、再開表、終了処理へ飛ぶ `goto` の数です。
 - `body_budget_returns` は各命令で予算が切れたときの早期リターンの数です。旧形式ではこの移転が `body_exit_gotos` に含まれます。ゲストの分岐と区別します。
 - `direct_comparisons` は通常経路で比較を直接書いた箇所の数です。`comparisons` で比較PC、分岐PC、生成Cの行番号、式を確認できます。分岐PCだけから再開するときに使うフラグ式は数えません。役割を推定した場合は `inferred_operand` に名前、元の値、フィールドの位置、読込み・書込みのPCも記録します。
+- `resume_predicates` は再開表でフラグから分岐条件を復元するPCの数です。`refill_definitions` は入力補充で推定した名前、計算結果を書いたレジスタ、PC、行番号です。再開表の読込みは含みません。
 - `writebacks` は保存先の範囲とRETのPCを示します。`fields` は実行順の書込みPC、変位、バイト数、`results` は確認できた値の設定PC、EAXのビット列と符号付き解釈です。条件分岐の成立時に合流する場合は `taken_at` が分岐PCです。
 - `steps` は複製を含む静的な命令位置、`resume_cases` は異なるPCの数です。`resume_reloads` は再開表と共通部分に出力した代入の数です。同じ代入の2回目以降を `repeated_resume_reloads` に数え、上位5組を `most_repeated_reloads` で示します。分岐先ごとに値が必要なので、重複件数をそのまま削除可能とはみなしません。
 - 対象は現行のC出力形式です。PCと再開ラベルの対応を確認できない場合は失敗します。実行時間や読者の理解度は測りません。

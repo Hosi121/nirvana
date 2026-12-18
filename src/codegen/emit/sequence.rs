@@ -4,12 +4,12 @@ use super::line;
 use crate::model::ir::{Assignment, BinaryOp, Expr, Place, Program, Reg};
 use crate::transform::sequence::{Evaluation, SequenceError, sequence};
 
-pub(crate) struct Expressions {
+pub(crate) struct Expressions<'a> {
     first_temporary: usize,
-    local_range: Option<(usize, usize)>,
+    local_range: Option<(usize, &'a [String])>,
 }
 
-impl Expressions {
+impl<'a> Expressions<'a> {
     pub(crate) fn new(program: &Program) -> Self {
         Self {
             first_temporary: program.register_count(),
@@ -18,23 +18,19 @@ impl Expressions {
     }
 
     /// Additional local storage remains separate from the canonical registers.
-    pub(crate) fn with_locals(first_local: usize, local_count: usize) -> Self {
+    pub(crate) fn with_locals(first_local: usize, names: &'a [String]) -> Self {
         Self {
-            first_temporary: first_local + local_count + 2,
-            local_range: Some((first_local, local_count)),
+            first_temporary: first_local + names.len(),
+            local_range: Some((first_local, names)),
         }
     }
 
     fn register(&self, reg: Reg) -> String {
         if reg.0 < self.first_temporary {
-            if let Some((first, count)) = self.local_range
+            if let Some((first, names)) = self.local_range
                 && reg.0 >= first
             {
-                return match reg.0 - first {
-                    index if index < count => format!("v_{index}"),
-                    index if index == count => "phi_tmp".into(),
-                    _ => "phi_condition".into(),
-                };
+                return names[reg.0 - first].clone();
             }
             format!("r[{}]", reg.0)
         } else {

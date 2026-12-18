@@ -19,7 +19,7 @@ pub(super) fn operation(module: &Module, insn: &Instruction) -> Option<Operation
 
 #[derive(Default)]
 pub(super) struct Bindings<'a> {
-    count: usize,
+    names: &'a [String],
     before: &'a [Binding],
     after: &'a [Binding],
 }
@@ -32,17 +32,17 @@ impl<'a> Bindings<'a> {
                 .map_or(&[][..], |s| s.resume.as_slice())
         };
         Self {
-            count: local.map_or(0, |p| p.local_count),
+            names: local.map_or(&[], |p| p.names.as_slice()),
             before: at(pc),
             after: at(next),
         }
     }
 
     pub fn input(&self, reg: Reg) -> String {
-        self.before.iter().find(|b| b.register == reg).map_or_else(
-            || format!("r[{}]", reg.0),
-            |b| local_name(b.local, self.count),
-        )
+        self.before
+            .iter()
+            .find(|b| b.register == reg)
+            .map_or_else(|| format!("r[{}]", reg.0), |b| self.names[b.local].clone())
     }
 
     pub fn value(&self, expr: &Expr) -> String {
@@ -98,7 +98,7 @@ impl<'a> Bindings<'a> {
     pub fn destination(&self, reg: Reg) -> String {
         let dst = format!("r[{}]", reg.0);
         match self.after.iter().find(|b| b.register == reg) {
-            Some(b) => format!("{} = {dst}", local_name(b.local, self.count)),
+            Some(b) => format!("{} = {dst}", self.names[b.local]),
             None => dst,
         }
     }
@@ -118,7 +118,7 @@ impl<'a> Bindings<'a> {
                     .iter()
                     .any(|a| a.destination == Place::Register(b.register));
             if !unchanged && Some(b) != mirrored {
-                let name = local_name(b.local, self.count);
+                let name = &self.names[b.local];
                 line(code, indent, &format!("{name} = r[{}];", b.register.0));
             }
         }

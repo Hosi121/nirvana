@@ -2,7 +2,7 @@
 //! The step labels remain addressable even inside a loop. The only implicit
 //! edges are a checked lexical successor or the next step of the same block.
 use super::*;
-use crate::codegen::goto_layout::loops::{Event, LoopLayout, Transfer};
+use crate::codegen::goto_layout::loops::{Event, Transfer};
 use crate::control_flow::cfg::BlockId;
 
 struct BlockFlow<'a> {
@@ -78,7 +78,7 @@ impl BlockFlow<'_> {
                     // checked bindings here, before the destination label.
                     // Direct reentry at that label still uses the footer.
                     for binding in &step.resume {
-                        let name = local_name(binding.local, local.local_count);
+                        let name = &local.names[binding.local];
                         line(
                             code,
                             indent,
@@ -141,9 +141,9 @@ impl Renderer<'_> {
             .flat_map(|t| t.cases.keys().copied())
             .filter(|pc| !needs_reload(local, *pc))
             .collect();
-        let layout = LoopLayout::for_steps(&function.shape);
+        let layout = self.layouts.get(&function.function.address);
         let flat;
-        let events = if let Some(layout) = &layout {
+        let events = if let Some(layout) = layout {
             layout.events()
         } else {
             flat = cfg
@@ -153,7 +153,7 @@ impl Renderer<'_> {
                 .collect::<Vec<_>>();
             &flat
         };
-        let roles = refill::recover(self, function, events);
+        let roles = &self.roles.comparisons;
         let mut indent = 1;
         for event in events {
             match *event {
@@ -170,7 +170,7 @@ impl Renderer<'_> {
                     let flow = BlockFlow {
                         notes: self.notes,
                         function,
-                        loops: layout.as_ref(),
+                        loops: layout,
                         from,
                         local,
                     };

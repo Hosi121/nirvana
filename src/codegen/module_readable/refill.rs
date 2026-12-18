@@ -43,41 +43,65 @@ impl Role {
     }
 }
 
-pub(super) type Roles = BTreeMap<u64, Role>;
+#[derive(Default)]
+pub(super) struct Roles {
+    pub comparisons: BTreeMap<u64, Role>,
+    pub definitions: crate::dataflow::module_values::LocalNames,
+}
 
-pub(super) fn recover(renderer: &Renderer<'_>, function: &FunctionPlan, events: &[Event]) -> Roles {
-    let mut roles = Roles::new();
-    let mut scope = None;
-    for (index, event) in events.iter().enumerate() {
-        match *event {
-            Event::Open(_) => scope = Some(index + 1),
-            Event::Close(header) => {
-                if let Some(start) = scope.take()
-                    && let Some(pair) =
-                        (Path { renderer, function }).analyze(header, &events[start..index])
-                {
-                    roles.extend(pair);
-                }
-            }
-            Event::Block(_) => {}
+pub(super) fn recover(
+    module: &Module,
+    instructions: &BTreeMap<u64, &Instruction>,
+    plan: &Plan,
+    layouts: &BTreeMap<u64, LoopLayout>,
+) -> Roles {
+    let mut roles = Roles::default();
+    for function in &plan.functions {
+        let Some(layout) = layouts.get(&function.function.address) else {
+            continue;
+        };
+        Path {
+            module,
+            instructions,
+            function,
         }
+        .collect(layout.events(), &mut roles);
     }
     roles
 }
 
-struct Path<'a, 'm> {
-    renderer: &'a Renderer<'m>,
+struct Path<'a> {
+    module: &'a Module,
+    instructions: &'a BTreeMap<u64, &'a Instruction>,
     function: &'a FunctionPlan,
 }
 
-impl Path<'_, '_> {
+impl Path<'_> {
+    fn collect(&self, events: &[Event], roles: &mut Roles) {
+        let mut scope = None;
+        for (index, event) in events.iter().enumerate() {
+            match *event {
+                Event::Open(_) => scope = Some(index + 1),
+                Event::Close(header) => {
+                    if let Some(start) = scope.take()
+                        && let Some(found) = self.analyze(header, &events[start..index])
+                    {
+                        roles.comparisons.extend(found.comparisons);
+                        roles.definitions.extend(found.definitions);
+                    }
+                }
+                Event::Block(_) => {}
+            }
+        }
+    }
+
     fn block(&self, id: BlockId) -> &[IrInstruction] {
         let shape = &self.function.shape;
         &shape.instructions()[shape.cfg().block(id).instructions.clone()]
     }
 
     fn operation(&self, i: &IrInstruction) -> Option<Op> {
-        operands::operation(self.renderer.module, self.renderer.instructions[&i.address])
+        operands::operation(self.module, self.instructions[&i.address])
     }
 
     // An entry load may be separated from the loop by a state store and
@@ -109,7 +133,7 @@ impl Path<'_, '_> {
                     {
                         return Some(i.address);
                     }
-                    if !matches!(self.renderer.instructions[&i.address], Instruction::Core(_))
+                    if !matches!(self.instructions[&i.address], Instruction::Core(_))
                         || writes(i, reg)
                         || writes(i, source.base)
                     {
@@ -132,7 +156,7 @@ impl Path<'_, '_> {
         None
     }
 
-    fn analyze(&self, header: BlockId, scope: &[Event]) -> Option<[(u64, Role); 2]> {
+    fn analyze(&self, header: BlockId, scope: &[Event]) -> Option<Roles> {
         let cfg = self.function.shape.cfg();
         let [cmp, branch] = self.block(header) else {
             return None;
@@ -211,7 +235,24 @@ impl Path<'_, '_> {
             return None;
         }
         let origin = self.entry_load(header, scope, bits, counter)?;
-        Some([
+        // Publish names only for definitions tied to the verified fields.
+        // Other loads in the same block may have an unrelated purpose.
+        let mut definitions = BTreeMap::new();
+        for (pc, register, value) in scan.definitions {
+            let name = match value {
+                Value::Pointer(f) if f == cursor => "input_cursor",
+                Value::Next(f) if f == cursor => "next_cursor",
+                Value::Word(f) if f == buffer => "bit_buffer",
+                Value::Shifted(f) if f == buffer => "shifted_buffer",
+                Value::Byte(f) if f == cursor => "input_byte",
+                Value::Packed(b, p) if (b, p) == (buffer, cursor) => "refilled_buffer",
+                Value::More if register == count.register => "new_bit_count",
+                Value::Less(f) if f == available => "remaining_bytes",
+                _ => continue,
+            };
+            definitions.insert((pc, register.0), name);
+        }
+        let comparisons = BTreeMap::from([
             (
                 cmp.address,
                 Role {
@@ -230,7 +271,11 @@ impl Path<'_, '_> {
                     store: scan.less?.1,
                 },
             ),
-        ])
+        ]);
+        Some(Roles {
+            comparisons,
+            definitions,
+        })
     }
 }
 
@@ -256,6 +301,7 @@ enum Value {
 #[derive(Default)]
 struct Scan {
     values: [Option<Value>; 16],
+    definitions: Vec<(u64, Reg, Value)>,
     stores: Vec<(Field, Width)>,
     counter: Option<(Field, u64)>,
     less: Option<(Field, u64)>,
@@ -388,6 +434,7 @@ impl Scan {
             return None;
         }
         self.values[dst.index as usize] = Some(value);
+        self.definitions.push((pc, Reg(dst.index as usize), value));
         Some(())
     }
 }

@@ -160,6 +160,16 @@ nv_resume: ;
             with self.assertRaises(ValueError):
                 profile(bad.encode())
 
+    def test_refill_definitions_differ_from_resume_copies(self):
+        source = SOURCE.replace("    v_1 = r[3];\n    nv_step_1:", """    input_cursor_2 = r[2] = r[21] = nirvana_load(&m, v_9, 8);
+    nv_step_1:""").replace("phi_tmp = r[0];", "input_cursor_2 = r[2];")
+        fn = profile(source.encode())["functions"][0]
+        entry, = fn["refill_definitions"]
+        self.assertEqual((entry["pc"], entry["register"], entry["name"]),
+                         ("0x10", 2, "input_cursor_2"))
+        self.assertEqual(fn["resume_reloads"], 4)
+        self.assertIn("nirvana_load", source.splitlines()[entry["line"] - 1])
+
     def test_inferred_operand_requires_both_field_accesses(self):
         source = SOURCE.replace("    nv_step_1: ; /* 0x11 */", """    nv_step_1: ; /* 0x11 */
     const int32_t buffered_bits = nirvana_signed32(v_3); /* inferred: r[5]+0xc, load 0x10, store 0x12 */

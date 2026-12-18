@@ -35,6 +35,8 @@ pub struct Locals {
     pub local_count: usize,
     /// Storage IDs relative to register 80. Includes the two optional temps.
     pub used_locals: Vec<usize>,
+    /// Display names for the dense storage IDs, followed by both phi temps.
+    pub(crate) names: Vec<String>,
     pub steps: BTreeMap<u64, StepLocals>,
     /// Only the resumable renderer can repair entry into the named subset.
     pub(crate) register_steps: BTreeSet<u64>,
@@ -783,27 +785,49 @@ fn function_plan(
     let mut locals = Locals {
         local_count: plan.local_count,
         used_locals: used.into_iter().collect(),
+        names: Vec::new(),
         steps,
         register_steps,
         canonical_resume_bindings,
     };
-    dense_names(&mut locals, budget)?;
+    dense_names(&mut locals, &values.local_names, budget)?;
     Ok(locals)
 }
 
 // Analysis-only slots and private initial values can leave gaps in the used
 // colors. Give displayed locals dense IDs while retaining the two special temps.
-fn dense_names(locals: &mut Locals, budget: &mut Budget) -> Result<(), String> {
+fn dense_names(
+    locals: &mut Locals,
+    labels: &BTreeMap<usize, &'static str>,
+    budget: &mut Budget,
+) -> Result<(), String> {
     let old_count = locals.local_count;
     budget.reserve(old_count + 2)?;
     let mut names = vec![usize::MAX; old_count + 2];
+    let mut occurrences = BTreeMap::<_, usize>::new();
     let mut count = 0;
     for &old in &locals.used_locals {
         if old < old_count {
             names[old] = count;
+            let name = match labels.get(&old) {
+                Some(&label) => {
+                    let n = occurrences.entry(label).or_default();
+                    *n += 1;
+                    if *n == 1 {
+                        label.to_owned()
+                    } else {
+                        format!("{label}_{n}")
+                    }
+                }
+                None => format!("v_{count}"),
+            };
+            locals.names.push(name);
             count += 1;
         }
     }
+    locals
+        .names
+        .extend(["phi_tmp".into(), "phi_condition".into()]);
     names[old_count] = count;
     names[old_count + 1] = count + 1;
     let rename = |register: &mut Reg| -> Result<(), String> {

@@ -77,6 +77,7 @@ mod tests {
             .collect();
         Locals {
             local_count: count,
+            names: vec![],
             used_locals: (0..count).collect(),
             steps,
             register_steps: Default::default(),

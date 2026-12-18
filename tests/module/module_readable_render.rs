@@ -450,8 +450,35 @@ check:
     let rendered = nirvana::module_readable::emit_c_with_locals(&m).unwrap();
     assert!(rendered.code.contains("nv_pending = buffered_bits"));
     assert!(rendered.code.contains("nv_pending = input_remaining"));
+    let roles = [
+        ("input_cursor", 0),
+        ("input_byte", 2),
+        ("next_cursor", 0),
+        ("remaining_bytes", 9),
+        ("bit_buffer", 1),
+        ("shifted_buffer", 1),
+        ("refilled_buffer", 1),
+        ("new_bit_count", 8),
+    ];
+    for (name, reg) in roles {
+        assert_eq!(
+            rendered
+                .code
+                .matches(&format!("    {name} = r[{reg}] = "))
+                .count(),
+            1,
+            "{name}"
+        );
+    }
+    assert!(rendered.code.contains("nv_add64(r, input_cursor, 1)"));
+    assert!(
+        rendered
+            .code
+            .contains("nv_or32(r, (uint32_t)shifted_buffer, (uint32_t)input_byte)")
+    );
+    assert!(rendered.code.contains("nirvana_load(&m, input_cursor, 1)"));
     let data = module_fixture::state_address(&m) + 24;
-    let cases: Vec<_> = [0, 1, 2]
+    let mut cases: Vec<_> = [0, 1, 2]
         .into_iter()
         .flat_map(|remaining| {
             [3, 6, 14, 17, 31, 128].map(|budget| Case {
@@ -462,11 +489,32 @@ check:
             })
         })
         .collect();
+    // Exercise direct reentry at every step of the update with register
+    // values that need not come from a preceding load or iteration.
+    for i in m
+        .program
+        .instructions()
+        .iter()
+        .filter(|i| i.address() >= m.program.entry())
+        .take(19)
+    {
+        for budget in [1, 3, 64] {
+            cases.push(Case {
+                pc: i.address(),
+                input: [data, 1, 0, 0x1234],
+                budget,
+                patch: None,
+            });
+        }
+    }
     let expected: Vec<_> = cases
         .iter()
         .map(|c| module_fixture::expected(&m, c).0)
         .collect();
-    module_fixture::check_generated(&m, &cases, &expected, &scratch.0, true);
+    assert_eq!(
+        module_fixture::check_generated(&m, &cases, &expected, &scratch.0, true),
+        75 * 6
+    );
 
     for broken in [
         source.replace("shl $8", "shl $4"),
@@ -481,6 +529,7 @@ check:
             .code;
         assert!(c.contains("nv_pending = ") && c.contains("for (;;) {"));
         assert!(!c.contains("buffered_bits") && !c.contains("input_remaining"));
+        assert!(roles.iter().all(|(name, _)| !c.contains(name)));
     }
 }
 
