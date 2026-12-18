@@ -474,6 +474,7 @@ impl Renderer<'_> {
                 &format!("/* locals fallback: {} */", comment(reason)),
             );
         }
+        let defaults = local.map(resume_defaults).unwrap_or_default();
         // Structured recovery may duplicate a tail. All occurrences need a
         // source label, even though the resume map intentionally picks one.
         let rechecks = if let Some(structured) = &function.structured {
@@ -507,10 +508,9 @@ impl Renderer<'_> {
                     &format!("/* goto fallback: {} */", comment(reason)),
                 );
             }
-            self.partial(function, &expressions, local, code)?
+            self.partial(function, &expressions, local, &defaults, code)?
         };
         code.push_str("    goto nv_exit;\n\nnv_resume: ;\n");
-        let defaults = local.map(resume_defaults).unwrap_or_default();
         if let Some(local) = local {
             for (&index, &register) in &defaults {
                 let name = &local.names[index];
@@ -689,7 +689,7 @@ impl Renderer<'_> {
         local: Option<&Locals>,
         indent: usize,
         code: &mut String,
-        cases: Option<&mut Vec<selectors::Case>>,
+        dispatch: Option<&mut selectors::Dispatch>,
     ) -> Result<(), String> {
         let (address, label) = (site.address, site.label);
         let instruction = self
@@ -830,7 +830,7 @@ impl Renderer<'_> {
                     None
                 };
                 let keyed = if use_guards(local) {
-                    self.selector_cases(address, guarded, local, inner, code, cases)?
+                    self.selector_cases(address, guarded, local, inner, code, dispatch)?
                 } else {
                     Default::default()
                 };

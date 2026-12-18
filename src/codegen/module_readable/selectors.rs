@@ -5,6 +5,14 @@ use super::*;
 use crate::codegen::{module_switch_keys::KeyUse, module_tail_dispatch::Transfer};
 use std::collections::BTreeSet;
 
+mod shared;
+pub(super) use shared::Shared;
+
+pub(super) struct Dispatch {
+    pub cases: Vec<Case>,
+    pub shared: Shared,
+}
+
 // The original guard and its final break. A failed match must still
 // leave this key switch and test the actual PC on the residual path.
 pub(super) struct Case {
@@ -46,7 +54,7 @@ impl Renderer<'_> {
         local: Option<&Locals>,
         indent: usize,
         code: &mut String,
-        mut cases: Option<&mut Vec<Case>>,
+        mut dispatch: Option<&mut Dispatch>,
     ) -> Result<BTreeSet<u64>, String> {
         let function = self
             .plan
@@ -54,6 +62,11 @@ impl Renderer<'_> {
             .iter()
             .find(|f| f.resumes.contains_key(&address))
             .ok_or("selector transfer owner missing")?;
+        if guarded.is_some()
+            && let (Some(state), Some(local)) = (dispatch.as_deref_mut(), local)
+        {
+            state.shared.emit(address, local, indent, code);
+        }
         let uses = guarded.and_then(|_| self.keys.branches.get(&address));
         for (id, _) in self
             .keys
@@ -100,10 +113,10 @@ impl Renderer<'_> {
                     );
                 }
                 line(code, indent + 3, "break;");
-                if let (Some(target), Some(cases)) = (direct, cases.as_deref_mut())
-                    && cases.len() < 256
+                if let (Some(target), Some(state)) = (direct, dispatch.as_deref_mut())
+                    && state.cases.len() < 256
                 {
-                    cases.push(Case {
+                    state.cases.push(Case {
                         target,
                         indent: indent + 3,
                         range: start..code.len(),

@@ -152,6 +152,59 @@ fn header_wait_and_instruction_suspension() {
         .unwrap()
         .0;
     assert_eq!(body.matches("if (!nv_begin_step(f, ").count(), 2686);
+    let shared = body
+        .split_once("nv_begin_step(f, 0x19cf1)")
+        .unwrap()
+        .1
+        .split_once("s->pc=nv_target;")
+        .unwrap()
+        .1
+        .split_once("unsigned nv_had_key_")
+        .unwrap()
+        .0;
+    let defaults = output
+        .code
+        .split_once("/* function BZ2_decompress at ")
+        .unwrap()
+        .1
+        .split_once("nv_resume: ;")
+        .unwrap()
+        .1
+        .split_once("switch(s->pc)")
+        .unwrap()
+        .0;
+    let reloads: Vec<_> = shared
+        .lines()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .collect();
+    assert_eq!(reloads.len(), 24);
+    for load in reloads {
+        assert!(defaults.lines().any(|s| s.trim() == load), "{load}");
+    }
+    // The first step replaces r[1]. That value cannot be supplied by
+    // either of the shared paths into the handler.
+    let first = body
+        .split_once("nv_begin_step(f, 0x1b150)")
+        .unwrap()
+        .1
+        .split_once("nv_step_")
+        .unwrap()
+        .0;
+    assert_eq!(
+        first
+            .lines()
+            .filter(|s| s.trim_start().starts_with("v_"))
+            .count(),
+        4
+    );
+    assert!(
+        first
+            .split_once("nirvana_load(")
+            .unwrap()
+            .1
+            .contains(" = r[1];")
+    );
     // A relocated arm begins at the exact checked step, after a guard
     // that can still reject a stale key. The label must remain unique
     // in the whole body for instruction-budget reentry.

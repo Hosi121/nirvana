@@ -54,6 +54,7 @@ impl BlockFlow<'_> {
 
     fn end(
         &self,
+        shared: &selectors::Shared,
         pending: bool,
         arm: Option<bool>,
         expr: &Expressions,
@@ -82,6 +83,9 @@ impl BlockFlow<'_> {
                     // checked bindings here, before the destination label.
                     // Direct reentry at that label still uses the footer.
                     for binding in &step.resume {
+                        if shared.supplies(address, binding) {
+                            continue;
+                        }
                         let name = &local.names[binding.local];
                         line(
                             code,
@@ -143,6 +147,7 @@ impl Renderer<'_> {
         function: &FunctionPlan,
         expr: &Expressions,
         local: Option<&Locals>,
+        defaults: &BTreeMap<usize, usize>,
         code: &mut String,
     ) -> Result<BTreeMap<u64, String>, String> {
         let cfg = function.shape.cfg();
@@ -181,7 +186,12 @@ impl Renderer<'_> {
         };
         let items = arms::plan(function, events, &flow)?;
         let mut offsets = Vec::with_capacity(items.len() + 1);
-        let mut cases = Vec::new();
+        let mut dispatch = selectors::Dispatch {
+            cases: Vec::new(),
+            shared: selectors::Shared::recover(self, function, local, defaults, |from, target| {
+                flow(from).transfer(target) == Ok(Transfer::Fallthrough)
+            }),
+        };
         for &item in &items {
             offsets.push(code.len());
             match item {
@@ -238,7 +248,7 @@ impl Renderer<'_> {
                                 producer = Some(index);
                             }
                         } else {
-                            self.step(site, expr, local, indent, code, Some(&mut cases))?;
+                            self.step(site, expr, local, indent, code, Some(&mut dispatch))?;
                         }
                     }
                     if let Some(index) = producer {
@@ -260,18 +270,27 @@ impl Renderer<'_> {
                             rechecks.insert(site.address, seed.trim().to_owned());
                         }
                     }
-                    flow.end(producer.is_some(), arm, expr, indent, code)?;
+                    flow.end(
+                        &dispatch.shared,
+                        producer.is_some(),
+                        arm,
+                        expr,
+                        indent,
+                        code,
+                    )?;
                     if arm.is_some() {
                         indent += 1;
                     }
                 }
             }
         }
+        dispatch.shared.check()?;
         if indent != 1 {
             return Err("unclosed module condition or loop".into());
         }
         offsets.push(code.len());
-        if let Some(placed) = arms::place(function, &flow, &items, &offsets, &cases, code) {
+        if let Some(placed) = arms::place(function, &flow, &items, &offsets, &dispatch.cases, code)
+        {
             code.truncate(offsets[0]);
             code.push_str(&placed);
         }
