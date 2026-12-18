@@ -8,6 +8,8 @@ use nirvana::{
 };
 use std::error::Error;
 
+mod module_dump;
+
 const HELP: &str = "usage: nirvana ELF [--symbol fixture] [--emit c|ssa-c|readable-c|middle-ir|middle-c|effects-c|effects-readable-c|effects-ir|module-c|module-readable-c|module-locals-c|module-region-c|module-result-c|module-ir|module-values|module-jumps|types|record-types|references|ir|cfg|structured-cfg|decoded]\n       nirvana FILE.o --emit readable-c --verify-reduction PATH_TO_Z3\n       nirvana FILE.o --run A,B,C,D [--steps N]\n       nirvana FILE.o --run-effects RESULT[,RESULT...] [--steps N]\n       nirvana FILE.bin --raw [--base 0x1000] [--entry 0x1000] [--emit ...]\n\nELF input: ELF64 little-endian x86-64 ET_REL/ET_EXEC/PIE, with a sized function symbol. Module modes also accept --entry LINK_TIME_ADDRESS with mapped unwind bounds.\n--version reports the package and build source identity.\n--run initializes the four-word fixture ABI (RDI points to guest state).\n--emit readable-c observes the return and guest memory, with value arguments and named memory views.\n--no-coalesce-locals keeps separate local value variables in readable-c/middle-c.\n--emit middle-ir reports scoped values, checked-load constants, saved snapshots, SSA storage versions and CFG.\n--emit middle-c compares checked Middle IR constants and saved values with the readable C baseline.\n--emit types reports SSA value constraints, candidate layouts and record shape compatibility as JSON.\n--emit record-types emits tentative x86-64 record declarations inferred from field and pointer flow.\n--emit references reports ELF symbolic addresses, file literals and opaque call sites as JSON.\n--emit effects-c/effects-readable-c/effects-ir uses the explicit puts output/outcome model.\n--emit effects-readable-c structures control while preserving checked calls and budgets.\n--emit module-c/module-ir lifts bounded linked functions with internal/indirect calls; default symbol main.\n--follow-callbacks also tries bounded function entries addressed by RIP-relative LEA in module modes.\n--entry ADDRESS selects an exact link-time region entry in module modes; PIE bias is added automatically.\nmodule-c emits a standalone Linux x86-64 C program with checked POSIX imports.\nmodule-readable-c recovers named calls and structured function bodies with checked PC resumption.\nmodule-region-c emits an entry-only RAM and exit-PC view, without register writeback or resumption.\nmodule-result-c also reports RAX on RET, with a separate returned flag.\n--region-slot N starts either region view at zero-based slot N of a single initial table.\nmodule-locals-c adds checked named locals, phi transfers and canonical state reconstruction.\n--emit module-values reports per-function SSA values, uses, live sets and opaque call boundaries as JSON.\n--run-effects supplies signed int return inputs, prints modeled output, and reports status on stderr.\n--emit structured-cfg reconstructs a graph from the checked structured AST.\n--recover-loops PATH_TO_Z3 tries source-bound loop recovery in readable-c/middle-c, retaining the baseline on incomplete proofs.\n--verify-reduction checks IR reduction only; an unaccepted candidate keeps original IR.\n--emit c preserves the full machine-register interface.\n--emit ssa-c adds checked SSA local groups and phi edge copies with canonical register mirrors.\nExecutable modes require supported instructions and fully resolved code references.\n";
 
 fn number(text: &str) -> Result<u64, Box<dyn Error>> {
@@ -269,18 +271,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         } else if format == "module-c" {
             print!("{}", nirvana::module_emit::emit_c(&module)?);
         } else {
-            for function in module.program.functions() {
-                println!(
-                    "function {} at {:#x}, {} bytes",
-                    function.name, function.address, function.size
-                );
-            }
-            for import in module.program.imports() {
-                println!("import {:?} at {:#x}", import.name, import.address);
-            }
-            for instruction in module.program.instructions() {
-                println!("{instruction:#?}");
-            }
+            module_dump::write(&module.program, std::io::stdout().lock())?;
         }
         return Ok(());
     }
