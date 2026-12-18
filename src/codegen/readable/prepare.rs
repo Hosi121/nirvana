@@ -78,11 +78,11 @@ fn checked_display<E>(
 
 pub(super) fn prepare(
     original: &Program,
+    selected: &webs::SelectedWebs,
     parameters: &[Reg],
     memory_recovery: MemoryRecovery,
     capture: CapturePolicy,
 ) -> Result<PreparedFunction, ReductionError> {
-    let selected = webs::select(original);
     let renamed = matches!(selected.recovery, WebRecovery::Applied { .. });
     match prepare_selected(original, parameters, selected, memory_recovery, capture) {
         Err(error) if renamed => prepare_original(
@@ -106,7 +106,7 @@ pub(super) fn prepare_original(
     prepare_selected(
         original,
         parameters,
-        webs::keep_original(original, recovery),
+        &webs::keep_original(original, recovery),
         memory_recovery,
         capture,
     )
@@ -115,7 +115,7 @@ pub(super) fn prepare_original(
 fn prepare_selected(
     original: &Program,
     parameters: &[Reg],
-    selected: webs::SelectedWebs,
+    selected: &webs::SelectedWebs,
     memory_recovery: MemoryRecovery,
     capture: CapturePolicy,
 ) -> Result<PreparedFunction, ReductionError> {
@@ -143,7 +143,7 @@ fn prepare_selected(
     let structure = if masked.is_some() {
         super::structure_recovery::recover(input)
     } else {
-        selected.structure
+        selected.structure.clone()
     };
     // SSA facts cross predecessor edges and loop phis. Check the actual
     // constant rewrite and subsequent DCE before rebuilding structure/widths.
@@ -288,7 +288,7 @@ fn prepare_selected(
         shared_nodes,
         source_evidence: selected.source_evidence,
         source_stats: selected.source_stats,
-        web_recovery: selected.recovery,
+        web_recovery: selected.recovery.clone(),
         load_mask_evidence: masked.map(|(_, evidence)| evidence),
         load_consumer_lowering,
         expression_evidence,

@@ -234,7 +234,25 @@ fn emit_reduced_c(
     context: EmissionContext<'_>,
 ) -> Result<ReadableC, ReadableError> {
     use prepare::MemoryRecovery;
-    let mut best = emit_reduced_choice(&reduced, context, MemoryRecovery::Disabled);
+    // All memory strategies start from the same verified definition webs.
+    let selected = webs::select(reduced.program());
+    let prepare = |recovery| {
+        prepare::prepare(
+            reduced.program(),
+            &selected,
+            reduced.parameters(),
+            recovery,
+            context.capture,
+        )
+    };
+    let mut best = prepare(MemoryRecovery::Disabled)
+        .map_err(ReadableError::Reduction)
+        .and_then(|prepared| {
+            emit_reduced_choice(&reduced, context, MemoryRecovery::Disabled, prepared)
+        });
+    let have_baseline = best
+        .as_ref()
+        .is_ok_and(|output| !matches!(output.web_recovery, WebRecovery::RenderingFallback(_)));
     // Stored-value recovery requires checked memory expressions.
     if !reduced.program().uses_memory() {
         return best;
@@ -248,7 +266,22 @@ fn emit_reduced_c(
         MemoryRecovery::InvariantExpressions(2),
         MemoryRecovery::InvariantExpressions(3),
     ] {
-        if let Ok(candidate) = emit_reduced_choice(&reduced, context, recovery) {
+        let Ok(prepared) = prepare(recovery) else {
+            continue;
+        };
+        // Without an accepted memory rewrite the display program, evidence
+        // and layout inputs are exactly those of the first render. A web
+        // fallback must still try the alternative against original storage.
+        if have_baseline
+            && prepared.memory_value_rounds.is_empty()
+            && !matches!(prepared.web_recovery, WebRecovery::RenderingFallback(_))
+        {
+            if matches!(recovery, MemoryRecovery::InvariantExpressions(_)) {
+                break;
+            }
+            continue;
+        }
+        if let Ok(candidate) = emit_reduced_choice(&reduced, context, recovery, prepared) {
             let exhausted = matches!(recovery, MemoryRecovery::InvariantExpressions(_))
                 && candidate.memory_value_rounds.len() < recovery.rounds()
                 && !matches!(candidate.web_recovery, WebRecovery::RenderingFallback(_));
@@ -288,13 +321,8 @@ fn emit_reduced_choice(
     reduced: &ReducedFunction,
     context: EmissionContext<'_>,
     memory_recovery: prepare::MemoryRecovery,
+    prepared: PreparedFunction,
 ) -> Result<ReadableC, ReadableError> {
-    let prepared = prepare::prepare(
-        reduced.program(),
-        reduced.parameters(),
-        memory_recovery,
-        context.capture,
-    )?;
     let renamed = matches!(prepared.web_recovery, WebRecovery::Applied { .. });
     match emit_prepared_c(reduced, context, prepared) {
         Ok(output) => Ok(output),
