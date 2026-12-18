@@ -4,7 +4,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from profile_module_c import profile
+from profile_module_c import profile, span
 
 
 PREFIX = """#define _POSIX_C_SOURCE 200809L
@@ -183,6 +183,15 @@ nv_resume: ;
         self.assertEqual([r["i32"] for r in block["results"]], [-5, 0])
         self.assertEqual(block["results"][0]["taken_at"], "0x1")
         self.assertNotIn("taken_at", block["results"][1])
+        inline = "".join(f"    nv_step_{label}: if (!nv_begin_step(f, {pc:#x})) return; {note}\n"
+                         for pc, (label, note) in enumerate(steps, 1))
+        modern = source.replace(body, inline)
+        current = profile(modern.encode())
+        self.assertEqual(current["functions"][0]["writebacks"], [block])
+        self.assertEqual(current["totals"]["body_budget_returns"], len(steps))
+        self.assertEqual(current["totals"]["body_exit_gotos"], 0)
+        with self.assertRaises(ValueError):
+            profile(modern.replace("nv_begin_step(f, 0x1)", "nv_begin_step(f, 0x6)").encode())
         for bad in (source.replace("if taken at 0x1", "if taken at 0x9"),
                     source.replace("goto nv_step_2_writeback;", "goto nv_step_2;"),
                     source.replace("0xfffffffb", "0xfffffffa"),
@@ -190,6 +199,25 @@ nv_resume: ;
                     source.replace("RET 0x5", "RET 0x6")):
             with self.assertRaises(ValueError):
                 profile(bad.encode())
+
+    def test_span_uses_emitted_order_and_complete_lines(self):
+        # The second label has a lower address, as in a recovered loop.
+        source = SOURCE.replace("    nv_step_1: ; /* 0x11 */", """    nv_step_1: if (!nv_begin_step(f, 0x11)) return;
+    r[17] = r[16] == 0;
+    goto nv_step_0;""").replace("0x11)", "0x8)").replace("UINT64_C(17)", "UINT64_C(8)")
+        row, text = span(source.encode(), 0x10, 0x12)
+        self.assertEqual(row["pcs"], ["0x10", "0x8"])
+        self.assertEqual((row["steps"], row["lines"], row["bytes"]), (2, 5, len(text)))
+        self.assertEqual((row["flag_assignments"], row["body_budget_returns"], row["body_step_gotos"]),
+                         (1, 1, 1))
+        self.assertEqual(text, "".join(source.splitlines(keepends=True)[row["start_line"]-1:row["end_line"]]))
+        self.assertTrue(text.endswith("goto nv_step_0;\n"))
+        for boundaries in [(0x1, 0x12), (0x12, 0x10), (0x10, 0x10), (0x9, 0x12)]:
+            with self.assertRaises(ValueError):
+                span(source.encode(), *boundaries)
+        duplicate = source.replace("    v_1 = r[3];", "    nv_step_3: ; /* 0x10 */", 1)
+        with self.assertRaises(ValueError):
+            span(duplicate.encode(), 0x10, 0x12)
 
     def test_invalid_or_truncated(self):
         for source in ("int main(void) {}", PREFIX + MAIN, SOURCE[:-3],

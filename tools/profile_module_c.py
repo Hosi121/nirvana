@@ -8,6 +8,8 @@ Resume lines span nv_resume through the switch close. Reloads count emitted
 assignments there (including defaults), with repetitions counted after the
 first identical assignment in each function. These static counts measure
 the size of emitted code. Body gotos exclude the resume switch itself.
+body_budget_returns counts the explicit early returns at step labels.
+Legacy budget checks using goto remain in body_exit_gotos.
 partial_loop_heads lists the first guest PC of each local loop recovered
 in a fallback body. comparisons links each sequential comparison to its
 source and branch PCs. For a stored result, intervening_pcs lists the steps
@@ -25,7 +27,9 @@ import re
 
 HEADER = re.compile(r"/\* function (.*) at (0x[0-9a-f]+), size \d+ \*/")
 LABEL = r"(\d+(?:_writeback|_result_i32_(?:neg)?\d+)?)"
-STEP = re.compile(r"nv_step_" + LABEL + r": ; /\* (0x[0-9a-f]+) \*/")
+STEP = re.compile(r"nv_step_" + LABEL
+                  + r": if \(!nv_begin_step\(f, (0x[0-9a-f]+)\)\) return;((?: /\* .*? \*/)*)")
+LEGACY_STEP = re.compile(r"nv_step_" + LABEL + r": ; /\* (0x[0-9a-f]+) \*/")
 CASE = re.compile(r"case UINT64_C\((\d+)\):(?: goto nv_step_" + LABEL + r";)?")
 JUMP = re.compile(r"goto nv_step_" + LABEL + r";")
 RELOAD = re.compile(r"(?:v_\d+|phi_tmp|phi_condition) = r\[\d+\];")
@@ -113,11 +117,16 @@ def profile_function(lines, start_line):
     comparisons = []
     writeback_steps = []
     current_pc = pending = delayed_branch = None
-    step_gotos = resume_gotos = exit_gotos = 0
+    step_gotos = resume_gotos = exit_gotos = budget_returns = 0
     for i in range(2, resume):
         line = lines[i]
-        if match := STEP.fullmatch(line):
+        if match := STEP.fullmatch(line) or LEGACY_STEP.fullmatch(line):
             current_pc = match[2]
+            if match.re is STEP:
+                budget_returns += 1
+                notes = match[3]
+            else:
+                notes = lines[i + 1]
             if pending is not None:
                 if "branch_pc" in pending:
                     raise ValueError("comparison passed its branch")
@@ -127,8 +136,8 @@ def profile_function(lines, start_line):
                     pending["intervening_pcs"].append(current_pc)
                 else:
                     pending["branch_pc"] = current_pc
-            if "_" in match[1] or "/* field " in lines[i + 1]:
-                writeback_steps.append((current_pc, match[1], lines[i + 1]))
+            if "_" in match[1] or "/* field " in notes:
+                writeback_steps.append((current_pc, match[1], notes))
             sites.setdefault(int(current_pc, 16), match[1])
             steps += 1
             if lines[i - 1] == "for (;;) {":
@@ -218,7 +227,8 @@ def profile_function(lines, start_line):
                 lines=len(lines), steps=steps, duplicate_steps=steps - len(cases),
                 register_only_steps=register_only, resume_cases=len(cases),
                 body_step_gotos=step_gotos, body_resume_gotos=resume_gotos,
-                body_exit_gotos=exit_gotos, partial_loop_heads=loop_heads,
+                body_exit_gotos=exit_gotos, body_budget_returns=budget_returns,
+                partial_loop_heads=loop_heads,
                 direct_comparisons=len(comparisons), comparisons=comparisons,
                 writebacks=writeback_report(writeback_steps, sites),
                 register_only_pcs=inline if register_only else [],
@@ -246,7 +256,7 @@ def profile(source):
     functions.sort(key=lambda row: -row["lines"])
     totals = {key: sum(row[key] for row in functions)
               for key in ("direct_comparisons", "body_step_gotos", "body_resume_gotos", "body_exit_gotos",
-                          "lines", "steps", "duplicate_steps", "register_only_steps",
+                          "body_budget_returns", "lines", "steps", "duplicate_steps", "register_only_steps",
                           "resume_cases", "resume_lines", "resume_defaults",
                           "resume_reloads", "repeated_resume_reloads")}
     return dict(schema="nirvana-module-c-profile-v1", sha256=hashlib.sha256(source).hexdigest(),
@@ -254,12 +264,56 @@ def profile(source):
                 totals=totals, functions=functions)
 
 
+def span(source, first, stop):
+    """Select complete lines in emitted order, from first up to but excluding stop."""
+    report = profile(source)
+    lines = source.decode("utf-8").splitlines(keepends=True)
+    boundaries = {first: [], stop: []}
+    for fn in report["functions"]:
+        for index in range(fn["start_line"] - 1, fn["resume_start_line"] - 1):
+            line = lines[index].strip()
+            if match := STEP.fullmatch(line) or LEGACY_STEP.fullmatch(line):
+                pc = int(match[2], 16)
+                if pc in boundaries:
+                    boundaries[pc].append((index, fn))
+    if any(len(matches) != 1 for matches in boundaries.values()):
+        raise ValueError("span requires unique step labels at both PCs")
+    (start, fn), = boundaries[first]
+    (end, other), = boundaries[stop]
+    if fn is not other or start >= end:
+        raise ValueError("expected two labels in order in the same function")
+    text = "".join(lines[start:end])
+    pcs = [m[2] for line in lines[start:end]
+           if (m := STEP.fullmatch(line.strip()) or LEGACY_STEP.fullmatch(line.strip()))]
+    result = dict(schema="nirvana-module-c-span-v1", sha256=report["sha256"],
+                  function=fn["name"], first=hex(first), stop=hex(stop),
+                  start_line=start + 1, end_line=end, lines=end - start,
+                  bytes=len(text.encode()), steps=len(pcs), pcs=pcs,
+                  body_step_gotos=text.count("goto nv_step_"),
+                  body_resume_gotos=text.count("goto nv_resume;"),
+                  body_exit_gotos=text.count("goto nv_exit;"),
+                  body_budget_returns=text.count("if (!nv_begin_step("),
+                  flag_assignments=len(re.findall(r"\br\[(?:1[6-9]|20)\]\s*=(?!=)", text)))
+    return result, text
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
+    region = parser.add_mutually_exclusive_group()
+    for option, description in [("--span", "measure"), ("--excerpt", "print")]:
+        region.add_argument(option, type=lambda pc: int(pc, 0), nargs=2, metavar=("FIRST", "STOP"),
+                            help=f"{description} unedited lines in output order, excluding STOP")
     args = parser.parse_args()
     try:
-        result = profile(args.source.read_bytes())
+        source = args.source.read_bytes()
+        if args.span or args.excerpt:
+            result, text = span(source, *(args.span or args.excerpt))
+            if args.excerpt:
+                print(text, end="")
+                return
+        else:
+            result = profile(source)
     except (OSError, ValueError) as error:
         parser.error(str(error))
     print(json.dumps(result, indent=2))

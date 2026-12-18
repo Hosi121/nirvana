@@ -342,10 +342,18 @@ save:
 "#;
     let m = with_irreducible_tail(&scratch, source);
     let output = nirvana::module_readable::emit_c_with_locals(&m).unwrap();
-    assert!(output.code.contains("_result_i32_neg7: ;"));
+    assert!(
+        output
+            .code
+            .contains("_result_i32_neg7: if (!nv_begin_step(f, ")
+    );
     assert!(output.code.contains(" if taken at 0x"));
-    assert!(output.code.contains("_result_i32_0: ;"));
-    assert!(output.code.contains("_writeback: ;"));
+    assert!(
+        output
+            .code
+            .contains("_result_i32_0: if (!nv_begin_step(f, ")
+    );
+    assert!(output.code.contains("_writeback: if (!nv_begin_step(f, "));
     assert!(
         output
             .code
@@ -405,7 +413,7 @@ save:
         let m = with_irreducible_tail(&scratch, &broken);
         let output = nirvana::module_readable::emit_c_with_locals(&m).unwrap();
         assert!(output.report.goto_functions > 0);
-        assert!(!output.code.contains("_writeback: ;"));
+        assert!(!output.code.contains("_writeback:"));
         assert!(!output.code.contains("_result_i32_"));
     }
 }
@@ -599,6 +607,13 @@ fn depth_yield_has_no_guest_effects_and_new_runs_clear_stale_status() {
         .find(|f| f.function.address == module.program.entry())
         .unwrap()
         .c_name;
+    let second_pc = module
+        .program
+        .instructions()
+        .iter()
+        .find(|i| i.address() > module.program.entry())
+        .unwrap()
+        .address();
     for (output, limit) in [
         (&plain, "NV_HOST_DEPTH_LIMIT"),
         (&locals, "NV_EFFECTIVE_HOST_DEPTH"),
@@ -619,7 +634,19 @@ fn depth_yield_has_no_guest_effects_and_new_runs_clear_stale_status() {
     assert(s->started==0 && s->status==0);
     assert(memcmp(before_registers,s->r,sizeof(before_registers))==0);
     assert(memcmp(before_memory,s->memory,(size_t)s->size)==0);
-    s->status=4; assert(nv_run(s)==0 && s->r[0]==19 && s->started==602);
+    frame.depth={limit}-1; frame.yielded=0; s->instructions_left=0;
+    {name}(&frame);
+    assert(frame.depth=={limit}-1 && !frame.yielded);
+    assert(s->pc==before_pc && s->status==4 && s->started==0);
+    assert(memcmp(before_registers,s->r,sizeof(before_registers))==0);
+    assert(memcmp(before_memory,s->memory,(size_t)s->size)==0);
+    s->status=0; s->instructions_left=1;
+    {name}(&frame);
+    assert(frame.depth=={limit}-1 && !frame.yielded);
+    assert(s->pc=={second_pc} && s->status==4 && s->started==1 && s->r[0]==7);
+    assert(s->instructions_left==0 && s->imports_left==before_imports);
+    s->instructions_left=before_instructions-1;
+    assert(nv_run(s)==0 && s->r[0]==19 && s->started==602);
     free(before_memory); free(s->memory); free(s);
 "#
             ),

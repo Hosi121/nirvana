@@ -226,6 +226,18 @@ fn render(module: &Module, locals: Option<&module_local_plan::Plan>) -> Result<C
          struct nv_frame { struct nv_module *state; unsigned depth,yielded; };\n\
          static void nv_dispatch(struct nv_frame *f);\n",
     );
+    // A failed step always returns from the current guest frame. Keep its
+    // depth accounting identical to the common exit at the bottom.
+    code.push_str(
+        r#"
+static inline int nv_begin_step(struct nv_frame *f, uint64_t pc) {
+    f->state->pc = pc;
+    if (nv_step(f->state)) return 1;
+    --f->depth;
+    return 0;
+}
+"#,
+    );
     for function in &plan.functions {
         writeln!(code, "static void {}(struct nv_frame *f);", function.c_name).unwrap();
     }
@@ -997,16 +1009,11 @@ fn step_header(
         code,
         indent,
         &format!(
-            "nv_step_{label}{}: ; /* {address:#x} */",
-            notes.suffix(address)
+            "nv_step_{label}{}: if (!nv_begin_step(f, {address:#x})) return;{}",
+            notes.suffix(address),
+            notes.comment(address)
         ),
     );
-    line(
-        code,
-        indent,
-        &format!("s->pc=UINT64_C({address});{}", notes.comment(address)),
-    );
-    line(code, indent, "if(!nv_step(s)) goto nv_exit;");
 }
 
 fn line(code: &mut String, indent: usize, text: &str) {

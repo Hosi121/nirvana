@@ -324,9 +324,12 @@ python3 tools/dev.py run -- sh -ec '
 ' sh '{out}' "$INPUTS"
 ```
 
+状態11の入力補充だけを調べるには、上の計測コマンドに `--span 0x1b19c 0x1b1a1` を追加します。`--excerpt 0x1b19c 0x1b1a1` なら同じ範囲のCをそのまま出力します。開始ラベルの行を含め、終了ラベルの直前までを**生成順**に数えます。PCの大小は問いません。同じ関数内に各境界が一つずつ、この順にある場合だけ受け付けます。`flag_assignments` はその範囲内で直接フラグレジスタに書き込む式の数です。支援関数に含まれる代入は含みません。
+
 - `sha256` で生成物を特定します。`start_line` は関数コメントの行、`resume_start_line` は再開表の開始行で、どちらも1始まりです。
 - `locals_fallback` と `goto_fallback` は、局所変数の復元と制御の構造化をそれぞれ断念した理由です。`register_only_pcs` は部分復元時にレジスタのまま残したPCです。関数全体で局所変数を断念した場合は空の配列になります。
 - `partial_loop_heads` は部分的に復元したループの先頭PCです。`body_step_gotos`、`body_resume_gotos`、`body_exit_gotos` は再開表より前の本文から、それぞれ命令ラベル、再開表、終了処理へ飛ぶ `goto` の数です。
+- `body_budget_returns` は各命令で予算が切れたときの早期リターンの数です。旧形式ではこの移転が `body_exit_gotos` に含まれます。ゲストの分岐と区別します。
 - `direct_comparisons` は通常経路で比較を直接書いた箇所の数です。`comparisons` で比較PC、分岐PC、生成Cの行番号、式を確認できます。分岐PCだけから再開するときに使うフラグ式は数えません。役割を推定した場合は `inferred_operand` に名前、元の値、フィールドの位置、読込み・書込みのPCも記録します。
 - `writebacks` は保存先の範囲とRETのPCを示します。`fields` は実行順の書込みPC、変位、バイト数、`results` は確認できた値の設定PC、EAXのビット列と符号付き解釈です。条件分岐の成立時に合流する場合は `taken_at` が分岐PCです。
 - `steps` は複製を含む静的な命令位置、`resume_cases` は異なるPCの数です。`resume_reloads` は再開表と共通部分に出力した代入の数です。同じ代入の2回目以降を `repeated_resume_reloads` に数え、上位5組を `most_repeated_reloads` で示します。分岐先ごとに値が必要なので、重複件数をそのまま削除可能とはみなしません。

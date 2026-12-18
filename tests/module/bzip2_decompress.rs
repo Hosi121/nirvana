@@ -148,13 +148,14 @@ fn header_wait_and_instruction_suspension() {
         .split_once("nv_resume: ;")
         .unwrap()
         .0;
-    let start = body.split_once("/* 0x1b150 */").unwrap().1;
-    let (prefix, rest) = start.split_once("/* 0x1b19c */").unwrap();
-    assert!(prefix.contains("/* 0x1b153 */"));
+    assert_eq!(body.matches("if (!nv_begin_step(f, ").count(), 2686);
+    let start = body.split_once("nv_begin_step(f, 0x1b150)").unwrap().1;
+    let (prefix, rest) = start.split_once("nv_begin_step(f, 0x1b19c)").unwrap();
+    assert!(prefix.contains("nv_begin_step(f, 0x1b153)"));
     assert!(!prefix.contains("goto nv_resume;"));
     assert!(!prefix.contains("goto nv_step_"));
     assert!(prefix.contains("for (;;) {"));
-    let (iteration, _) = rest.split_once("/* 0x1b1a1 */").unwrap();
+    let (iteration, _) = rest.split_once("nv_begin_step(f, 0x1b1a1)").unwrap();
     // Follow the normal path from the source operand. The saved flags
     // remain authoritative when execution starts at the jump itself.
     let predicate = |pc: &str| {
@@ -168,23 +169,26 @@ fn header_wait_and_instruction_suspension() {
             .find_map(|line| line.trim().strip_prefix("nv_pending = "))
             .unwrap()
     };
-    assert_eq!(predicate("/* 0x1b19c */"), "buffered_bits > 7;");
-    assert_eq!(predicate("/* 0x1b164 */"), "input_remaining == 0;");
-    assert_eq!(predicate("/* 0x1b18a */"), "updated_word != 0;");
+    assert_eq!(predicate("nv_begin_step(f, 0x1b19c)"), "buffered_bits > 7;");
+    assert_eq!(
+        predicate("nv_begin_step(f, 0x1b164)"),
+        "input_remaining == 0;"
+    );
+    assert_eq!(predicate("nv_begin_step(f, 0x1b18a)"), "updated_word != 0;");
     assert!(iteration.contains("const uint32_t updated_word = nv_add_mem32("));
     assert!(iteration.contains("/* zero test at 0x1b196 */"));
     assert!(iteration.contains("const int32_t buffered_bits = nirvana_signed32(v_"));
     assert!(iteration.contains("r[3]+0x24, load 0x1b150, store 0x1b17e"));
     assert!(iteration.contains("const uint32_t input_remaining = (uint32_t)v_"));
     assert!(iteration.contains("r[10]+0x8, load 0x1b160, store 0x1b192"));
-    let byte = predicate("/* 0x1b1ac */");
+    let byte = predicate("nv_begin_step(f, 0x1b1ac)");
     assert!(
         byte.starts_with("(uint8_t)v_") && byte.ends_with(" == 'Z';"),
         "{byte}"
     );
     assert!(iteration.contains("break;"));
-    assert!(iteration.contains("/* 0x1b166 */"));
-    assert!(iteration.contains("/* 0x1bd50 */"));
+    assert!(iteration.contains("nv_begin_step(f, 0x1b166)"));
+    assert!(iteration.contains("nv_begin_step(f, 0x1bd50)"));
     assert_eq!(iteration.matches("nv_add_mem32(").count(), 2);
     for flag in 16..=20 {
         assert!(!iteration.contains(&format!("r[{flag}] = ")));
@@ -192,18 +196,18 @@ fn header_wait_and_instruction_suspension() {
     // The shared writeback is reached with different EAX values. Keep
     // the order of the vector and scalar stores, including interior reentry.
     assert!(iteration.contains("_result_i32_0;"));
-    assert!(body.contains("_result_i32_0: ; /* 0x1bab8 */"));
-    assert!(body.contains("_result_i32_neg5: ; /* 0x1b144 */"));
+    assert!(body.contains("_result_i32_0: if (!nv_begin_step(f, 0x1bab8)) return;"));
+    assert!(body.contains("_result_i32_neg5: if (!nv_begin_step(f, 0x1b144)) return;"));
     assert!(body.contains("eax = 0xfffffffb (i32 -5), writeback 0x1b260"));
     assert!(body.contains("eax = 0x0 (i32 0), writeback 0x1b260"));
     assert!(body.contains("writeback 0x1b260 if taken at 0x1b0cf"));
-    assert!(body.contains("_result_i32_0: ; /* 0x1bdde */"));
+    assert!(body.contains("_result_i32_0: if (!nv_begin_step(f, 0x1bdde)) return;"));
     assert_eq!(body.matches("), writeback 0x1b260").count(), 20);
     let save = body
-        .split_once("_writeback: ; /* 0x1b260 */")
+        .split_once("_writeback: if (!nv_begin_step(f, 0x1b260)) return;")
         .unwrap()
         .1
-        .split_once("/* 0x1b313 */")
+        .split_once("nv_begin_step(f, 0x1b313)")
         .unwrap()
         .0;
     assert!(
