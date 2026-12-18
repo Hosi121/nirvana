@@ -33,6 +33,19 @@ pub(super) struct LoopHeader<'a> {
 }
 
 impl Printer<'_> {
+    fn short_guard(&self, condition: &Expr, invert: bool) -> Option<String> {
+        if !self.region {
+            return None;
+        }
+        byte_guard::render(self, condition, invert)
+            .or_else(|| signed_guard::render(self, condition, invert))
+    }
+
+    fn loop_guard(&self, condition: &Expr) -> String {
+        self.short_guard(condition, false)
+            .unwrap_or_else(|| self.expression(condition).text)
+    }
+
     pub(super) fn branch_guard(
         &self,
         code: &mut String,
@@ -42,9 +55,7 @@ impl Printer<'_> {
     ) -> Result<String, SequenceError> {
         let mut temporary = self.first_temporary;
         if self.region {
-            if let Some(text) = byte_guard::render(self, condition, invert)
-                .or_else(|| signed_guard::render(self, condition, invert))
-            {
+            if let Some(text) = self.short_guard(condition, invert) {
                 return Ok(text);
             }
             if invert && matches!(condition, Expr::Binary(BinaryOp::Eq | BinaryOp::Ne, ..)) {
@@ -1059,7 +1070,7 @@ impl Printer<'_> {
                 let condition = if has_setup {
                     String::new()
                 } else {
-                    self.expression(&header.condition).text
+                    self.loop_guard(&header.condition)
                 };
                 return Some(LoopHeader {
                     text: format!("for (; {condition}; {update}) {{"),
@@ -1077,9 +1088,9 @@ impl Printer<'_> {
             } else if has_setup {
                 "while (1) {".into()
             } else if for_shape {
-                format!("for (; {}; ) {{", self.expression(&header.condition).text)
+                format!("for (; {}; ) {{", self.loop_guard(&header.condition))
             } else {
-                format!("while ({}) {{", self.expression(&header.condition).text)
+                format!("while ({}) {{", self.loop_guard(&header.condition))
             },
             setup: if has_setup { header.setup } else { &[] },
             test: has_setup.then_some(header.condition),
@@ -1119,6 +1130,11 @@ impl Printer<'_> {
     ) -> Result<(), ReadableError> {
         let labels = LoopLabels::analyze(nodes).ok_or(ReadableError::LoopLabelsUnavailable)?;
         let facts = crate::transform::guarded_loop::Facts::new(&self.initial_slots);
+        let nonlocal = if self.region {
+            labels.has_transfers()
+        } else {
+            nonlocal
+        };
         self.nodes_with_facts(code, nodes, indent, nonlocal, &facts, &labels)
     }
 
@@ -1272,7 +1288,7 @@ impl Printer<'_> {
                             &loop_facts,
                             labels,
                         )?;
-                        let condition = self.expression(view.condition).text;
+                        let condition = self.loop_guard(view.condition);
                         let condition = if view.continue_when {
                             condition
                         } else {
@@ -1298,7 +1314,7 @@ impl Printer<'_> {
                     } else if !nonlocal
                         && let Some(view) = crate::control_flow::loop_shape::post_test(body)
                     {
-                        let condition = self.expression(view.condition).text;
+                        let condition = self.loop_guard(view.condition);
                         let condition = if view.continue_when {
                             condition
                         } else {

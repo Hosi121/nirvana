@@ -34,6 +34,7 @@ mod idioms;
 mod late_declarations;
 mod late_names;
 mod locals;
+mod loop_exits;
 pub mod loop_recovery;
 mod loops;
 mod pipeline;

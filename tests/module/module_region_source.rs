@@ -629,3 +629,89 @@ int main(void) {{
     std::fs::write(&source, c.code + &harness).unwrap();
     compile_region(&source, &scratch.0.join("check-vector"), None, &[]);
 }
+
+#[test]
+fn nested_refill_tests_a_signed_count_and_rejoins_the_outer_iteration() {
+    let scratch = native::Scratch::new();
+    let asm = scratch.0.join("nested.S");
+    let binary = scratch.0.join("nested");
+    std::fs::write(
+        &asm,
+        r#"
+.text
+.globl fixture
+.type fixture,@function
+fixture:
+    mov (%rdi),%ecx
+    mov 4(%rdi),%eax
+.Louter:
+    mov %ecx,8(%rdi)
+.Linner:
+    cmp $7,%eax
+    jg .Lready
+    add $8,%eax
+    mov %eax,4(%rdi)
+    jmp .Linner
+.Lready:
+    sub $8,%eax
+    mov %eax,4(%rdi)
+    add $1,%ecx
+    cmp $3,%ecx
+    jl .Louter
+    mov %eax,12(%rdi)
+    ret
+.size fixture,.-fixture
+.section .note.GNU-stack,"",@progbits
+"#,
+    )
+    .unwrap();
+    fixture::build("cc", &asm, &binary, "-O2", false);
+    let m = module_ir::lift_elf(
+        &std::fs::read(&binary).unwrap(),
+        "fixture",
+        LinkedOptions {
+            load_bias: 0,
+            stack_size: 4096,
+        },
+    )
+    .unwrap();
+    let region = nirvana::codegen::module_region::recover(&m).unwrap();
+    let (&ret, &kind) = region.boundaries().first_key_value().unwrap();
+    assert_eq!(kind, "RET");
+    let c = region.emit().unwrap();
+    assert_eq!(c.parameters, [nirvana::ir::Reg(7)]);
+    let body = c.code.split_once("uint64_t nirvana_readable(").unwrap().1;
+    assert!(
+        !body.contains("goto ") && body.contains("while (nirvana_signed32("),
+        "{body}"
+    );
+    let harness = format!(
+        r#"
+#include <assert.h>
+#include <string.h>
+int main(void) {{
+    for (uint32_t start=0;start<4;++start) {{
+        for (int n=-9;n<256;++n) {{
+            uint32_t words[4]={{start,(uint32_t)n,99,77}};
+            uint8_t memory[sizeof(words)];
+            memcpy(memory,words,sizeof(words));
+            int bits=n;
+            uint32_t i=start;
+            do {{
+                words[2]=i;
+                while(bits<=7) bits+=8;
+                bits-=8;
+                ++i;
+            }} while (i<3);
+            words[1]=words[3]=(uint32_t)bits;
+            assert(nirvana_readable(32,memory,32,sizeof(memory))=={ret});
+            assert(!memcmp(memory,words,sizeof(words)));
+        }}
+    }}
+}}
+"#
+    );
+    let source = scratch.0.join("nested.c");
+    std::fs::write(&source, c.code + &harness).unwrap();
+    compile_region(&source, &scratch.0.join("check-nested"), None, &[]);
+}

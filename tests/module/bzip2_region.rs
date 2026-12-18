@@ -103,7 +103,7 @@ fn header_slots_stop_at_the_exact_shared_pc_and_preserve_ram() {
             .unwrap()
             .1;
         assert!(
-            body.contains("if (nirvana_signed32(") && body.contains(") > 7)"),
+            body.contains("while (nirvana_signed32(") && body.contains(") <= 7)"),
             "{body}"
         );
         if slot == 2 {
@@ -329,6 +329,15 @@ fn vector_index_slots_unpack_bitmaps_and_selector_runs() {
         assert!(
             output.code.contains("for (;;)") || output.code.contains("while ("),
             "slot {slot}"
+        );
+        assert!(
+            !output.code.contains("goto "),
+            "slot {slot}: {}",
+            output
+                .code
+                .split_once("uint64_t nirvana_readable(")
+                .unwrap()
+                .1
         );
         let mut probe = Probe::<32768>::new(&m, &region, &output);
         let mut exits = std::collections::BTreeSet::new();

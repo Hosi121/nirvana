@@ -327,6 +327,17 @@ fn emit_prepared_c(
         }
         prepared.nodes = None;
         prepared.shared_nodes = None;
+    } else if matches!(context.view, View::ExitPc) {
+        // Shape the tree before liveness-driven naming and declaration
+        // placement. Rebuild the plans against the new lexical scopes.
+        for nodes in [&mut prepared.nodes, &mut prepared.shared_nodes]
+            .into_iter()
+            .flatten()
+        {
+            if let Some(recovered) = super::loop_exits::recover(nodes) {
+                *nodes = recovered;
+            }
+        }
     }
     let options = context.options;
     let try_continuations = prepared
