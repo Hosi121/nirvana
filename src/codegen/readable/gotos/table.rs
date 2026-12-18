@@ -3,6 +3,7 @@
 //! edge crosses. Explicit branches into shared tails retain their labels.
 use super::*;
 
+mod check;
 mod follow;
 
 type Routes = BTreeMap<BlockId, Vec<(BlockId, Transfer)>>;
@@ -240,6 +241,7 @@ pub(super) fn recover(
         exits: BTreeMap::new(),
     };
     plan.share_follow(&routes, entry);
+    plan.check(program, events, default, &routes, &protected)?;
     Some(plan)
 }
 

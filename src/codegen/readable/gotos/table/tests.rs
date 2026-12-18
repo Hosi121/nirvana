@@ -267,3 +267,49 @@ fn a_common_result_assignment_and_its_writeback_can_both_follow_the_switch() {
     assert_eq!(fallback.end, 8);
     assert_eq!(fallback.events[8], Block(b(1)));
 }
+
+#[test]
+fn validate_final_cases_incoming_labels_and_actual_lexical_transfers() {
+    use Event::Block;
+    let p = Program::new(0, 2, sample()).unwrap();
+    let b = |pc| p.cfg().block_at(pc).unwrap();
+    let original = (0..8).map(|pc| Block(b(pc))).collect::<Vec<_>>();
+    let edges = |i: u64, j: u64| (b(j), if j == i + 1 { Fallthrough } else { Goto(b(j)) });
+    let routes = BTreeMap::from([
+        (b(0), vec![edges(0, 1)]),
+        (b(1), vec![edges(1, 5), edges(1, 2)]),
+        (b(2), vec![edges(2, 6), edges(2, 3)]),
+        (b(3), vec![edges(3, 7), edges(3, 4)]),
+        (b(4), vec![]),
+        (b(5), vec![edges(5, 6), edges(5, 6)]),
+        (b(6), vec![]),
+        (b(7), vec![edges(7, 5)]),
+    ]);
+    let labels = BTreeSet::from([b(0), b(5), b(6), b(7)]);
+    let checked = |plan: &Switch| plan.check(&p, &original, 4, &routes, &labels).is_some();
+    assert!(checked(&recognize(sample()).unwrap()));
+    for i in 0..8 {
+        let mut bad = recognize(sample()).unwrap();
+        match i {
+            0 => bad.selector = Reg(1),
+            1 => bad.jumps[0].1 = b(7),
+            2 => {
+                bad.omit_labels.insert(b(5));
+            }
+            3 => {
+                bad.cases.get_mut(&1).unwrap()[0] = 13;
+            }
+            4 => {
+                bad.exits.insert((b(7), b(5)), Break);
+            }
+            5 => {
+                bad.exits.insert((b(7), b(5)), Fallthrough);
+            }
+            6 => {
+                bad.exits.insert((b(1), b(5)), Goto(b(5)));
+            }
+            _ => bad.events[2] = Block(b(7)),
+        }
+        assert!(!checked(&bad), "mutation {i}");
+    }
+}
