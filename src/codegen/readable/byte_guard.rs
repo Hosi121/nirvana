@@ -45,53 +45,40 @@ fn character(printer: &Printer<'_>, condition: &Expr, invert: bool) -> Option<St
     };
     let Expr::Const(n) = **right else { return None };
     let ch = u8::try_from(n).ok()?;
-    if !ch.is_ascii_alphanumeric() {
-        return None;
-    }
-    let Expr::Unary(
-        UnaryOp::Extract {
-            start: 0,
-            width: Width::U8,
-        },
-        value,
-    ) = &**left
-    else {
-        return None;
+    let literal = if ch.is_ascii_alphanumeric() {
+        format!("'{}'", ch as char)
+    } else if ch < 10 {
+        ch.to_string()
+    } else {
+        format!("{ch:#04x}")
     };
-    let unsigned = |reg: Reg| {
-        !printer.signed_widths.contains_key(&reg.0) && !printer.address_types.contains_key(&reg.0)
-    };
-    let byte = match &**value {
-        Expr::Register(reg) if unsigned(*reg) => format!("(uint8_t){}", printer.register(*reg)),
-        Expr::Binary(BinaryOp::Shr, word, count) => {
-            let Expr::Binary(BinaryOp::And, shift, mask) = &**count else {
-                return None;
-            };
-            let (Expr::Register(x), Expr::Register(y), Expr::Const(31)) =
-                (&**word, &**shift, &**mask)
-            else {
-                return None;
-            };
-            if !unsigned(*x)
-                || !unsigned(*y)
-                || !matches!(printer.widths.get(&x.0), Some(Width::U32 | Width::U64))
-            {
+    let byte = match &**left {
+        Expr::Unary(
+            UnaryOp::Extract {
+                start: 0,
+                width: Width::U8,
+            },
+            value,
+        ) if let Expr::Register(r) = **value
+            && !printer.signed_widths.contains_key(&r.0)
+            && !printer.address_types.contains_key(&r.0) =>
+        {
+            format!("(uint8_t){}", printer.register(r))
+        }
+        expr => {
+            let slice = bit_slice::Slice::recognize(expr)?;
+            if slice.mask != bit_slice::Mask::Low(255) {
                 return None;
             }
-            format!(
-                "(uint8_t)({} >> ({} & 31))",
-                printer.register(*x),
-                printer.register(*y)
-            )
+            slice.render(printer)?.text
         }
-        _ => return None,
     };
     let symbol = if (*op == BinaryOp::Eq) ^ invert {
         "=="
     } else {
         "!="
     };
-    Some(format!("{byte} {symbol} '{}'", ch as char))
+    Some(format!("{byte} {symbol} {literal}"))
 }
 
 fn recover(

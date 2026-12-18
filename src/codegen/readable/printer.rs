@@ -128,6 +128,12 @@ impl Printer<'_> {
             unsigned,
             precedence: 13,
         };
+        if self.region
+            && let Some(slice) = bit_slice::Slice::recognize(expr)
+            && let Some(value) = slice.render(self)
+        {
+            return value;
+        }
         if let Some(view) = self.context_remainder(expr, point) {
             return Render {
                 text: format!(

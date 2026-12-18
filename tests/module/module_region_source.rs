@@ -1013,3 +1013,76 @@ int main(void) {{
         "region source instruction limit"
     );
 }
+
+#[test]
+fn word_slices_mask_both_counts_even_for_zero_and_word_width() {
+    let scratch = native::Scratch::new();
+    let asm = scratch.0.join("slices.S");
+    let binary = scratch.0.join("slices");
+    std::fs::write(
+        &asm,
+        r#"
+.text
+.globl fixture
+.type fixture,@function
+fixture:
+    movl (%rdi),%eax
+    movl 4(%rdi),%ecx
+    movl 8(%rdi),%edx
+    movl %eax,16(%rdi)
+    movl %ecx,20(%rdi)
+    movl %edx,24(%rdi)
+    shrl %cl,%eax
+    movl %edx,%ecx
+    movl $1,%esi
+    shll %cl,%esi
+    subl $1,%esi
+    andl %esi,%eax
+    movl %eax,12(%rdi)
+    ret
+.size fixture,.-fixture
+.section .note.GNU-stack,"",@progbits
+"#,
+    )
+    .unwrap();
+    fixture::build("cc", &asm, &binary, "-O2", false);
+    let module = module_ir::lift_elf(
+        &std::fs::read(&binary).unwrap(),
+        "fixture",
+        LinkedOptions {
+            load_bias: 0,
+            stack_size: 4096,
+        },
+    )
+    .unwrap();
+    let region = nirvana::codegen::module_region::recover(&module).unwrap();
+    let c = region.emit().unwrap();
+    let body = c.code.split_once("uint64_t nirvana_readable(").unwrap().1;
+    assert_eq!(c.parameters, [nirvana::ir::Reg(7)]);
+    assert!(
+        body.contains("UINT32_C(1) <<") && body.matches(" & 31)").count() >= 2,
+        "{body}"
+    );
+    let harness = r#"
+#include <assert.h>
+#include <string.h>
+int main(void) {
+    uint32_t data[] = {0, 1, UINT32_MAX, UINT32_C(0x80000000), UINT32_C(0xa5bd8731)};
+    for (unsigned i=0; i<sizeof(data)/sizeof(*data); ++i) {
+        for (unsigned off=0; off<64; ++off) {
+            for (unsigned width=0; width<64; ++width) {
+                uint32_t m[7]={data[i],UINT32_C(0xab000000)|off,UINT32_C(0xcd000000)|width,0,0,0,0};
+                (void)nirvana_readable(32,(uint8_t*)m,32,sizeof m);
+                uint32_t mask=(UINT64_C(1)<<(width%32))-1;
+                assert(m[3]==((data[i]>>(off%32)) & mask));
+                assert(memcmp(m,m+4,3*sizeof(*m))==0);
+            }
+        }
+    }
+    return 0;
+}
+"#;
+    let src = scratch.0.join("slices.c");
+    std::fs::write(&src, c.code + harness).unwrap();
+    compile_region(&src, &scratch.0.join("check-slices"), None, &[]);
+}
