@@ -385,7 +385,8 @@ impl Model {
             return Some(incoming);
         }
         self.work.spend(self.indices.len())?;
-        let mut full = vec![Rc::new(BTreeSet::new()); self.indices.len()];
+        let empty = Rc::new(BTreeSet::new());
+        let mut full = vec![empty; self.indices.len()];
         for (&index, defs) in self.carried.iter().zip(incoming) {
             full[index] = defs;
         }
