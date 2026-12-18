@@ -1,0 +1,234 @@
+{
+  "schema": "nirvana-bzip2-slot-comparison-v1",
+  "split": "development",
+  "symbol": "BZ2_decompress",
+  "scope": "Each slot starts after dispatch with its live inputs. Observe the exit PC and all RAM on successful execution.",
+  "elf_sha256": "cf106e9c77e81ef294197a34a2a1c5df5e4212fa712b0bdad4358fd5bafd64f4",
+  "jump_table_sha256": "c0922367af6138b200f859ea872e61e49aed66dca6f94f46665df4b9653547fb",
+  "branch": "0x19cf1",
+  "table": "0x25418",
+  "width_bytes": 4,
+  "stack_bytes": 65536,
+  "compiler": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+  "compile_flags": "-x c -std=c11 -Wall -Wextra -Werror -pedantic -c",
+  "limits": {
+    "stage_seconds": 30,
+    "address_space_bytes": 1073741824,
+    "output_file_bytes": 16777216,
+    "saved_c_bytes": 33554432
+  },
+  "audit_sha256": "da62f423dd3859f390d6abe67d67f70da8dada40150f5db40db57c44389cd7ce",
+  "whole_region_rejection": "region source instruction limit",
+  "method": {
+    "slot_order": "table address, including repeated targets",
+    "body": "Signature through closing brace with LF separators, no trailing LF. Exclude helpers.",
+    "ordered_c_digests_sha256": "SHA-256 over the 40 raw 32-byte C digests in slot order.",
+    "reads_and_writes": "Textual read8/16/32/64 and write8/16/32/64 calls in the body.",
+    "references": "Occurrences of identifiers matching value[0-9]+ in the body.",
+    "sign_shifts": "Occurrences of >> 31 in the body.",
+    "sign_masks": "Occurrences of 0x80000000 in the body.",
+    "conditional": "Count of while tests, including do-while.",
+    "forever": "Count of for (;;) loops.",
+    "named": "Slots with distinct names for the bases, byte, remaining input, cursor, bit count, bit buffer and two counter halves.",
+    "carry": "Slots with if (consumed_low == 0)."
+  },
+  "coverage_change_from_first_to_second": [
+    16,
+    17,
+    18,
+    20,
+    21,
+    22,
+    23,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30
+  ],
+  "matched_from_second": [
+    "entry",
+    "parameters",
+    "boundaries",
+    "reads",
+    "writes"
+  ],
+  "versions": [
+    {
+      "revision": "3ae4cb1f32fb449616dea0de880b6975f7b15061",
+      "generator_sha256": "e8324e6428d58e79ea5aaee904a270b471549f04a215051304db926c326d6cc4",
+      "ordered_c_digests_sha256": "797ee5b3c1f79cfcdd262346be3a2889b9ec3abc8b9f057e173a8f56f44fdb56",
+      "slot0_c_sha256": "3fd527245325319ad368daa3663940c0e307e77007c8514c0bd2218e538c849d",
+      "slot0_body_lines": 43,
+      "slot0_body_bytes": 1634,
+      "slots": 40,
+      "stages": {
+        "generate": {
+          "passed": 40
+        },
+        "O0": {
+          "passed": 40
+        },
+        "O2": {
+          "passed": 40
+        }
+      },
+      "measured": 40,
+      "listed_exits": 97,
+      "max_line": 333,
+      "lines": 1621,
+      "bytes": 61227,
+      "goto": 0,
+      "reads": 351,
+      "writes": 312,
+      "forever": 37,
+      "conditional": 0,
+      "has_loop": 37,
+      "sign_shifts": 40,
+      "sign_masks": 33,
+      "named": 0,
+      "carry": 0,
+      "references": 1151,
+      "continues": 37,
+      "widest_slots": [
+        16
+      ]
+    },
+    {
+      "revision": "e8e5a77e03f032f3bb03a2c5a9c9a23f16f7f2b0",
+      "generator_sha256": "6370fcb27856e417fa611c0f02d9377d4b28ed64118784576829b07a76866633",
+      "ordered_c_digests_sha256": "bec45d7396fe73dbdcdc39baa7bbadc1f89338eb74c527948ce8e98361058012",
+      "slot0_c_sha256": "54fd3902bf82c2a9e50d3b0c8fc2a8f59ba775592fef410313e33b3e6fea627e",
+      "slot0_body_lines": 43,
+      "slot0_body_bytes": 1426,
+      "slots": 40,
+      "stages": {
+        "generate": {
+          "passed": 40
+        },
+        "O0": {
+          "passed": 40
+        },
+        "O2": {
+          "passed": 40
+        }
+      },
+      "measured": 40,
+      "listed_exits": 101,
+      "max_line": 333,
+      "lines": 1805,
+      "bytes": 64086,
+      "goto": 4,
+      "reads": 381,
+      "writes": 355,
+      "forever": 44,
+      "conditional": 1,
+      "has_loop": 40,
+      "sign_shifts": 21,
+      "sign_masks": 9,
+      "named": 0,
+      "carry": 0,
+      "references": 1271,
+      "continues": 45,
+      "widest_slots": [
+        16
+      ]
+    },
+    {
+      "revision": "da2d7635d11b505ba1911727e3589e5ddcf080ac",
+      "generator_sha256": "ebe95b97db43388125dac62c59fcda5f2237aeb78b6b6d8ab6afc2b27727fef6",
+      "ordered_c_digests_sha256": "7a2a6c7c09870556d9ff3a64d99514f566f1cc6325406ae21b69b7ae18d9f4c4",
+      "slot0_c_sha256": "adc95de5f437d1dfb26580d8fd3418a9cb55a36a3a6d72220fe1ddf0fb81e02f",
+      "slot0_body_lines": 41,
+      "slot0_body_bytes": 1345,
+      "slots": 40,
+      "stages": {
+        "generate": {
+          "passed": 40
+        },
+        "O0": {
+          "passed": 40
+        },
+        "O2": {
+          "passed": 40
+        }
+      },
+      "measured": 40,
+      "listed_exits": 101,
+      "max_line": 325,
+      "lines": 1716,
+      "bytes": 58138,
+      "goto": 0,
+      "reads": 381,
+      "writes": 355,
+      "forever": 2,
+      "conditional": 43,
+      "has_loop": 40,
+      "sign_shifts": 1,
+      "sign_masks": 1,
+      "named": 0,
+      "carry": 0,
+      "references": 1259,
+      "continues": 42,
+      "widest_slots": [
+        16
+      ]
+    },
+    {
+      "revision": "43e3b53d3bcfc517759aa441524fd3795ca08bb8",
+      "generator_sha256": "5d9fed4d59f1197822726dd21178bbc53c066e8c43759e301206f008766b8761",
+      "ordered_c_digests_sha256": "56802bc5efa604317ba407dc64d9bd23c1c5417582dfa3bd74fff7c30ca5d986",
+      "slot0_c_sha256": "e40b7adb8bba16091112a4f4680945aa5793a2af8012b416327aea391761d1c8",
+      "slot0_body_lines": 35,
+      "slot0_body_bytes": 1594,
+      "slots": 40,
+      "stages": {
+        "generate": {
+          "passed": 40
+        },
+        "O0": {
+          "passed": 40
+        },
+        "O2": {
+          "passed": 40
+        }
+      },
+      "measured": 40,
+      "listed_exits": 101,
+      "max_line": 214,
+      "lines": 1471,
+      "bytes": 68506,
+      "goto": 0,
+      "reads": 381,
+      "writes": 355,
+      "forever": 2,
+      "conditional": 43,
+      "has_loop": 40,
+      "sign_shifts": 0,
+      "sign_masks": 0,
+      "named": 40,
+      "carry": 40,
+      "references": 61,
+      "continues": 2,
+      "widest_slots": [
+        21
+      ]
+    }
+  ],
+  "checks": {
+    "per_slot_inputs": 8,
+    "slots": 40,
+    "slot_exit_pairs": 101,
+    "bytes_per_memory": 65536,
+    "slot_cases": 640,
+    "header_cases": 1752,
+    "bitmap_cases": 216,
+    "position_cases": 144,
+    "optimizations": [
+      "O0",
+      "O2"
+    ],
+    "ubsan": true
+  }
+}

@@ -45,6 +45,8 @@ python3 tools/dev.py cargo run --release -- ./program --symbol main --emit modul
 
 大きな状態機械の一部を読むには、`module-region-c` または `module-result-c` に `--region-slot 0` を付けます。初期画像の分岐表で0番目の枠が指すPCから、ほかの経路と合流する位置までを取り出します。入力はそのPCに到達した時点のレジスタとRAMです。
 
+例えばbzip2の `BZ2_decompress` では、[状態11の生成C](docs/research/bzip2-refill-region.c#L61)で入力切れ、文字の不一致、次の状態への移行を追えます。[40枠の比較と検証方法](docs/evaluation.md#40枠の入力補充を読む)も掲載しています。
+
 対応する命令・入力形式と全オプションは[CLIリファレンス](docs/machine-frontend.md)にあります。
 複数関数とsocket I/Oの実行例には[HTTPサーバfixture](tests/fixtures/http-server/README.md)を使えます。
 
