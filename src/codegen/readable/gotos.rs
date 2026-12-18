@@ -57,7 +57,13 @@ impl Printer<'_> {
             .sum();
         let loops = layout
             .as_ref()
-            .and_then(|flat| LoopLayout::compute(program, flat))
+            .and_then(|flat| {
+                LoopLayout::compute(program, flat).or_else(|| {
+                    self.region
+                        .then(|| LoopLayout::for_region(program, flat))
+                        .flatten()
+                })
+            })
             .filter(|plan| plan.goto_count() < flat_gotos);
         let events = loops
             .as_ref()

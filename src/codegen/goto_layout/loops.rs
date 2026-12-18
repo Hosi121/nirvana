@@ -15,6 +15,7 @@ mod tests;
 
 const MAX_BLOCKS: usize = 128;
 const MAX_INSTRUCTIONS: usize = 1024;
+const MAX_DISJOINT_BLOCKS: usize = 1024;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Event {
@@ -96,21 +97,47 @@ impl LoopLayout {
     /// Keep all of them: even a bare jump consumes a step. Pick small disjoint
     /// loops first so an irreducible region cannot veto an unrelated loop.
     pub(crate) fn for_steps(program: &Program) -> Option<Self> {
-        const MAX_STEP_BLOCKS: usize = 1024;
-        const MAX_SCOPES: usize = 64;
-        let cfg = program.cfg();
-        if cfg.blocks().len() > MAX_STEP_BLOCKS {
+        if program.cfg().blocks().len() > MAX_DISJOINT_BLOCKS {
             return None;
         }
+        Self::disjoint(program, &all_steps(program), |layout| {
+            check::validate_steps(program, layout)
+        })
+    }
+
+    /// Entry-only display keeps the same routing projection as the flat
+    /// printer. Bound depth to one loop on large graphs. A projected header
+    /// can differ from the original one when it was only a jump.
+    pub(crate) fn for_region(program: &Program, flat: &GotoLayout) -> Option<Self> {
+        if program.cfg().blocks().len() > MAX_DISJOINT_BLOCKS || program.instructions().len() > 2048
+        {
+            return None;
+        }
+        Self::disjoint(program, flat, |layout| {
+            check::validate(program, flat, layout)
+        })
+    }
+
+    fn disjoint(
+        program: &Program,
+        flat: &GotoLayout,
+        valid: impl Fn(&Self) -> bool,
+    ) -> Option<Self> {
+        const MAX_SCOPES: usize = 64;
+        let cfg = program.cfg();
         let analysis = ControlFlowAnalysis::compute(cfg).ok()?;
         let mut candidates: Vec<_> = analysis.natural_loops().iter().collect();
         candidates.sort_by_key(|l| (l.body.len(), l.header));
+        let kept: BTreeSet<_> = flat.blocks().iter().copied().collect();
         let mut used = BTreeSet::new();
         let mut regions = Vec::new();
         for candidate in candidates {
             // Dominance ignores unreachable predecessors. A resumed path
             // through one of those must not enter the middle of a scope.
-            if !candidate.body.is_disjoint(&used)
+            let header = flat.resolve(candidate.header);
+            let members: BTreeSet<_> = candidate.body.iter().map(|&id| flat.resolve(id)).collect();
+            if !members.is_subset(&kept)
+                || !members.is_disjoint(&used)
                 || candidate.body.iter().any(|&id| {
                     id != candidate.header
                         && cfg
@@ -122,11 +149,8 @@ impl LoopLayout {
             {
                 continue;
             }
-            used.extend(candidate.body.iter().copied());
-            regions.push(Region {
-                header: candidate.header,
-                members: candidate.body.clone(),
-            });
+            used.extend(members.iter().copied());
+            regions.push(Region { header, members });
             if regions.len() == MAX_SCOPES {
                 break;
             }
@@ -134,16 +158,14 @@ impl LoopLayout {
         if regions.is_empty() {
             return None;
         }
-        let flat = all_steps(program);
-        let kept = flat.blocks.iter().copied().collect();
-        let layout = Self::arrange(program, &flat, &kept, &regions)?;
-        if !check::validate_steps(program, &layout) {
+        let layout = Self::arrange(program, flat, &kept, &regions)?;
+        if !valid(&layout) {
             return None;
         }
         if let Some(events) = chains::propose(program, &layout)
-            && let Some(joined) = Self::classify(program, &flat, events)
+            && let Some(joined) = Self::classify(program, flat, events)
             && joined.goto_count() < layout.goto_count()
-            && check::validate_steps(program, &joined)
+            && valid(&joined)
         {
             return Some(joined);
         }

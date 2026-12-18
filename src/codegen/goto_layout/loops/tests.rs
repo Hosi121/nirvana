@@ -324,3 +324,54 @@ fn step_layout_keeps_empty_jumps_and_reentry_only_blocks() {
     layout.edges.insert((at(2), at(3)), Transfer::Fallthrough);
     assert!(!check::validate_steps(&program, &layout));
 }
+
+#[test]
+fn large_region_schedules_only_projected_loops_and_checks_their_actual_exits() {
+    let mut code = Vec::new();
+    for i in 0..64u64 {
+        let head = i * 3;
+        code.push(IrInstruction {
+            address: head,
+            size: 1,
+            assignments: vec![],
+            control: Control::Branch {
+                condition: Expr::Register(Reg(0)),
+                target: head + 3,
+            },
+        });
+        code.push(IrInstruction {
+            address: head + 1,
+            size: 1,
+            assignments: vec![Assignment {
+                destination: Reg(0).into(),
+                value: Expr::Const(1),
+            }],
+            control: Control::Jump(head + 2),
+        });
+        code.push(IrInstruction {
+            address: head + 2,
+            size: 1,
+            assignments: vec![],
+            control: Control::Jump(head),
+        });
+    }
+    code.push(IrInstruction {
+        address: 192,
+        size: 1,
+        assignments: vec![],
+        control: Control::Return(Expr::Register(Reg(0))),
+    });
+    let p = Program::new(0, 1, code).unwrap();
+    let flat = GotoLayout::compute(&p).unwrap();
+    assert!(LoopLayout::compute(&p, &flat).is_none());
+    assert_eq!(flat.blocks().len(), 129);
+    let layout = LoopLayout::for_region(&p, &flat).unwrap();
+    assert!(check::validate(&p, &flat, &layout));
+    assert_eq!(layout.loop_count(), 64);
+    assert_eq!(layout.goto_count(), 0);
+    let mut bad = layout.clone();
+    let first = flat.entry();
+    bad.edges
+        .insert((first, p.cfg().block_at(3).unwrap()), Transfer::Continue);
+    assert!(!check::validate(&p, &flat, &bad));
+}

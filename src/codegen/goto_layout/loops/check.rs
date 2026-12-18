@@ -141,7 +141,11 @@ fn continuations(
 }
 
 pub(super) fn validate(program: &Program, flat: &GotoLayout, layout: &LoopLayout) -> bool {
-    if layout.events.len() > 3 * MAX_BLOCKS || layout.entry != flat.entry() {
+    if layout.events.len() > 3 * flat.blocks().len()
+        || layout.entry != flat.entry()
+        || (flat.blocks().len() > MAX_BLOCKS
+            && (flat.blocks().len() > MAX_DISJOINT_BLOCKS || !disjoint(layout)))
+    {
         return false;
     }
     // Bind the assignment-free routing projection to this exact source, rather
@@ -158,9 +162,8 @@ pub(super) fn validate(program: &Program, flat: &GotoLayout, layout: &LoopLayout
     validate_events(program, flat, layout)
 }
 
-pub(super) fn validate_steps(program: &Program, layout: &LoopLayout) -> bool {
-    let flat = all_steps(program);
-    // The module planner emits disjoint scopes. Check depth before recursion.
+// Check depth before parsing large or resumable event lists recursively.
+fn disjoint(layout: &LoopLayout) -> bool {
     let mut inside = false;
     for event in &layout.events {
         match event {
@@ -170,7 +173,13 @@ pub(super) fn validate_steps(program: &Program, layout: &LoopLayout) -> bool {
             Event::Block(_) => (),
         }
     }
-    layout.entry == flat.entry()
+    !inside
+}
+
+pub(super) fn validate_steps(program: &Program, layout: &LoopLayout) -> bool {
+    let flat = all_steps(program);
+    disjoint(layout)
+        && layout.entry == flat.entry()
         && layout.events.len() <= 3 * flat.blocks.len()
         && validate_events(program, &flat, layout)
 }
