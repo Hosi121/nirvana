@@ -62,10 +62,28 @@ fn skip_only_the_exact_single_entry_body_and_keep_both_polarities() {
     let check =
         |layout: &Layout<'_>, p: &Program| layout.guards(p, &targets, &transfer).start.is_empty();
     let guard = layout.guards(&p, &targets, &transfer);
-    assert_eq!(guard.start, BTreeMap::from([(a, true)]));
-    assert_eq!(guard.end, BTreeSet::from([2]));
+    assert_eq!(
+        guard.start,
+        BTreeMap::from([(
+            a,
+            Predicate {
+                tests: vec![(a, true)],
+                jump: None
+            }
+        )])
+    );
+    assert_eq!(guard.end, BTreeMap::from([(2, 1)]));
     let opposite = layout.guards(&p, &|_| vec![body, join], &transfer);
-    assert_eq!(opposite.start, BTreeMap::from([(a, false)]));
+    assert_eq!(
+        opposite.start,
+        BTreeMap::from([(
+            a,
+            Predicate {
+                tests: vec![(a, false)],
+                jump: None
+            }
+        )])
+    );
     assert!(check(&layout, &sample(Expr::Register(Reg(0)), 24)));
     let load = Expr::load(Expr::Register(Reg(0)), Width::U8);
     assert!(check(
@@ -86,7 +104,10 @@ fn skip_only_the_exact_single_entry_body_and_keep_both_polarities() {
     layout.entry = a;
     let shared = BTreeMap::from([(join, 2)]);
     layout.incoming = &shared;
-    assert!(check(&layout, &p));
+    let retained = layout.guards(&p, &targets, &transfer);
+    assert_eq!(retained.start, guard.start);
+    assert!(retained.unreferenced.is_empty());
+    assert_eq!(guard.unreferenced, BTreeSet::from([join]));
     layout.incoming = &unique;
     let labels = BTreeSet::from([body, join]);
     layout.labels = &labels;
@@ -175,4 +196,112 @@ fn move_a_private_return_but_preserve_shared_or_implicitly_entered_code() {
         events[3],
     ];
     assert!(plan(&nested, 1, false, false).hidden.is_empty());
+}
+
+#[test]
+fn combine_only_uninterrupted_tests_with_the_same_destination() {
+    let sample = |with_store: bool| {
+        Program::new(
+            0,
+            2,
+            (0..5)
+                .map(|address| {
+                    let control = match address {
+                        0..=2 => Control::Branch {
+                            condition: Expr::Register(Reg(address as usize % 2)),
+                            target: 4,
+                        },
+                        3 => Control::Jump(4),
+                        _ => Control::Return(Expr::Register(Reg(0))),
+                    };
+                    IrInstruction {
+                        address,
+                        size: 1,
+                        control,
+                        assignments: if address == 1 && with_store {
+                            vec![Assignment {
+                                destination: Reg(1).into(),
+                                value: Expr::Const(1),
+                            }]
+                        } else {
+                            vec![]
+                        },
+                    }
+                })
+                .collect(),
+        )
+        .unwrap()
+    };
+    let p = sample(false);
+    let b = |pc| p.cfg().block_at(pc).unwrap();
+    let join = b(4);
+    let events = (0..5).map(|i| Event::Block(b(i))).collect::<Vec<_>>();
+    let count = BTreeMap::from([(join, 3)]);
+    let mut layout = Layout {
+        entry: b(0),
+        events: &events,
+        switch: None,
+        labels: &BTreeSet::from([join]),
+        incoming: &count,
+    };
+    let targets = |id| match id {
+        x if x == b(0) => vec![join, b(1)],
+        x if x == b(1) => vec![b(2), join],
+        x if x == b(2) => vec![join, b(3)],
+        x if x == b(3) => vec![join],
+        _ => vec![],
+    };
+    let transfer = |from, to| {
+        if to == join && from != b(3) {
+            Transfer::Goto(join)
+        } else {
+            Transfer::Fallthrough
+        }
+    };
+    let folded = layout.guards(&p, &targets, &transfer);
+    let tests = vec![(b(0), true), (b(1), false), (b(2), true)];
+    assert_eq!(
+        folded.start[&b(0)],
+        Predicate {
+            tests: tests.clone(),
+            jump: None
+        }
+    );
+    assert_eq!(folded.hidden, BTreeSet::from([b(1), b(2)]));
+    assert_eq!(folded.unreferenced, BTreeSet::from([join]));
+    assert_eq!(folded.end, BTreeMap::from([(4, 1)]));
+
+    let with_store = layout.guards(&sample(true), &targets, &transfer);
+    assert!(!with_store.hidden.contains(&b(1)));
+    assert_eq!(with_store.end, BTreeMap::from([(4, 2)]));
+    assert_eq!(with_store.start[&b(0)].tests, vec![(b(0), true)]);
+    assert_eq!(
+        with_store.start[&b(1)].tests,
+        vec![(b(1), false), (b(2), true)]
+    );
+    assert_eq!(with_store.unreferenced, BTreeSet::from([join]));
+    let labels = BTreeSet::from([b(1), join]);
+    layout.labels = &labels;
+    let shared = layout.guards(&p, &targets, &transfer);
+    assert!(!shared.hidden.contains(&b(1)));
+    assert!(shared.unreferenced.is_empty());
+
+    // An explicit edge entering the body prevents placing braces around it.
+    // The combined jump must still target the original label.
+    let labels = BTreeSet::from([b(3), join]);
+    layout.labels = &labels;
+    let jump = layout.guards(&p, &targets, &transfer);
+    assert_eq!(
+        jump.start[&b(0)],
+        Predicate {
+            tests,
+            jump: Some(join)
+        }
+    );
+    assert!(jump.unreferenced.is_empty());
+    assert!(jump.end.is_empty());
+    let assigned = layout.guards(&sample(true), &targets, &transfer);
+    assert!(!assigned.hidden.contains(&b(1)));
+    assert!(!assigned.start.contains_key(&b(0)));
+    assert_eq!(assigned.start[&b(1)].jump, Some(join));
 }

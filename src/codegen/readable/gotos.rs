@@ -229,23 +229,22 @@ impl Printer<'_> {
         } else {
             guards::Guards::default()
         };
-        for &i in &guards.end {
-            let Event::Block(label) = events[i] else {
-                unreachable!()
-            };
-            labels.remove(&label);
-        }
-        let mut inside_guard = false;
+        // Other branches can still enter a shared join. The guard
+        // accounts for its own jumps only.
+        labels.retain(|id| !guards.unreferenced.contains(id));
+        let mut guard_depth = 0usize;
         let mut indent = 1;
         let mut bodies = outline::Bodies::default();
         let mut consumed = None;
         let mut guarded_tail = false;
         for (index, &event) in events.iter().enumerate() {
-            if guards.end.contains(&index) {
-                debug_assert!(inside_guard);
-                inside_guard = false;
-                indent -= 1;
-                line(code, indent, "}");
+            if let Some(&depth) = guards.end.get(&index) {
+                debug_assert_eq!(guard_depth, depth);
+                for _ in 0..depth {
+                    indent -= 1;
+                    line(code, indent, "}");
+                }
+                guard_depth = 0;
             }
             if let Some(plan) = switch {
                 plan.boundary(self, names, code, &mut indent, index);
@@ -344,17 +343,25 @@ impl Printer<'_> {
                         line(code, indent, "}");
                         continue;
                     }
-                    if let Some(&invert) = guards.start.get(&id) {
-                        let guard = self.branch_guard(code, indent, condition, invert)?;
-                        line(code, indent, &format!("if ({guard}) {{"));
-                        indent += 1;
-                        inside_guard = true;
+                    if let Some(test) = guards.start.get(&id) {
+                        let guard = test.render(self, program, code, indent)?;
+                        if let Some(dst) = test.jump {
+                            line(
+                                code,
+                                indent,
+                                &format!("if ({guard}) goto {};", names.name(dst)),
+                            );
+                        } else {
+                            line(code, indent, &format!("if ({guard}) {{"));
+                            indent += 1;
+                            guard_depth += 1;
+                        }
                         continue;
                     }
                     let scoped = needs_sequence(condition);
                     let taken_transfer = transfer(id, taken);
                     if self.region
-                        && !inside_guard
+                        && guard_depth == 0
                         && !scoped
                         && let Some(invert) = tail_guard(
                             &events[index + 1..],
@@ -394,6 +401,7 @@ impl Printer<'_> {
                 }
             }
         }
+        debug_assert_eq!(guard_depth, 0);
         if let Some(plan) = switch {
             plan.boundary(self, names, code, &mut indent, events.len());
         }

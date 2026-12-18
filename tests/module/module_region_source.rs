@@ -1306,3 +1306,98 @@ int main(void) {
     std::fs::write(&src, c.code + harness).unwrap();
     compile_region(&src, &scratch.0.join("check-words"), None, &[]);
 }
+
+#[test]
+fn entry_guards_keep_reads_conditional_and_fold_only_pure_tests() {
+    for (nested, second, third) in [
+        (true, "cmpb $2,1(%rdi)", "cmpb $3,2(%rdi)"),
+        (false, "cmpq $2,%rsi", "cmpq $3,%rdx"),
+    ] {
+        let scratch = native::Scratch::new();
+        let asm = scratch.0.join("tests.S");
+        let binary = scratch.0.join("tests");
+        std::fs::write(
+            &asm,
+            format!(
+                r#"
+.text
+.globl fixture
+.type fixture,@function
+fixture:
+    cmpb $1,(%rdi)
+    jne .Ldone
+    {second}
+    jne .Ldone
+    {third}
+    je .Ldone
+    movb $123,(%rdi)
+.Ldone:
+    movzbl (%rdi),%eax
+    ret
+.size fixture,.-fixture
+.section .note.GNU-stack,"",@progbits
+"#
+            ),
+        )
+        .unwrap();
+        fixture::build("cc", &asm, &binary, "-O2", false);
+        let m = module_ir::lift_elf(
+            &std::fs::read(&binary).unwrap(),
+            "fixture",
+            LinkedOptions {
+                load_bias: 0,
+                stack_size: 4096,
+            },
+        )
+        .unwrap();
+        let region = nirvana::codegen::module_region::recover(&m).unwrap();
+        let (&ret, &kind) = region.boundaries().first_key_value().unwrap();
+        assert_eq!(kind, "RET");
+        let c = region.emit_result().unwrap();
+        let mut arguments = String::new();
+        for &nirvana::ir::Reg(r) in &c.parameters {
+            arguments.push_str(match r {
+                7 => "32, ",
+                6 if !nested => "b, ",
+                2 if !nested => "c, ",
+                _ => panic!("unexpected input register {r}"),
+            });
+        }
+        let body = c
+            .code
+            .split_once("struct nirvana_result nirvana_readable(")
+            .unwrap()
+            .1;
+        assert!(!body.contains("goto "), "{body}");
+        assert_eq!(
+            body.matches("if (").count(),
+            if nested { 3 } else { 1 },
+            "{body}"
+        );
+        assert_eq!(
+            body.matches(" && ").count(),
+            if nested { 0 } else { 2 },
+            "{body}"
+        );
+        let harness = format!(
+            r#"
+#include <assert.h>
+int main(void) {{
+    for (unsigned a = 0; a < 5; ++a)
+    for (unsigned b = 0; b < 5; ++b)
+    for (unsigned c = 0; c < 5; ++c) {{
+        uint8_t memory[] = {{a, b, c}};
+        unsigned bytes = a != 1 ? 1 : b != 2 ? 2 : 3;
+        unsigned value = (a == 1 && b == 2 && c != 3) ? 123 : a;
+        struct nirvana_result r = nirvana_readable({arguments}memory, 32, bytes);
+        assert(r.returned == 1 && r.pc == {ret} && r.rax == value);
+        assert(memory[0] == value && memory[1] == b && memory[2] == c);
+    }}
+}}
+"#
+        );
+        let source = scratch.0.join("tests.c");
+        std::fs::write(&source, c.code + &harness).unwrap();
+        compile_region(&source, &scratch.0.join("check-tests"), None, &[]);
+    }
+}
