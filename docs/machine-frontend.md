@@ -24,6 +24,8 @@ FDEは関数の一部の場合もあるため、合成名`sub_ADDRESS`を持つ�
 
 `module-*`は選択した入口から直接CALL/JMP/Jccでたどれるコード領域を先に読み込みます。関数catalogは最大4,096領域、実体化する領域は最大512、命令は合計65,536を上限とします。catalogが512領域、または領域サイズの合計が32KiBを超える入力では、出力範囲を入口から直接移転でたどれる領域に絞り、実体化した件数を標準エラーへ表示します。範囲外の関数は`Module::rejected_functions`に理由を保存し、そのPCへの動的移転は`UnknownTarget`で停止します。小さいcatalogでは追加の関数も保持し、間接CALLと途中PCからの再開へ使います。
 
+`--follow-callbacks`を付けると、大きいcatalogでも直接移転で到達した命令のうち、RIP相対LEAで64 bitレジスタに入るアドレスが既知の関数先頭と一致した場合に、その本体を追加で試します。追加候補は一段だけで、16関数・合計32KiBおよび残り関数枠のいずれかを超えれば、候補全体を保留します。各関数の命令検査と全体予算も適用します。候補からのさらに先の呼出しは未対応のまま残り得ます。間接呼出し先は毎回レジスタやRAMから読み、追加候補のどれかだと仮定しません。外部関数の対応範囲は変わりません。
+
 再配置可能ELFの`references`は、文字列と外部関数のアドレスをCFG上で追跡します。レジスタの書換え先は共通の実行IRから取得し、コピー・LEA・呼出し規約の規則と組み合わせます。[固定比較](../tools/corpora/reference-write-effects-v1.m5.json)では、同じ10個のELFで古い引数に基づく文字列ヒント8件を解消し、読取り専用・無関係な書込みを持つ2例のヒントを維持しました。
 
 デコーダは入口から直接辺と継続先をたどり、命令先頭・範囲・必要byteを検査します。
@@ -104,6 +106,7 @@ cargo run -- STRIPPED_ELF --entry 0x401200 --emit module-readable-c
 | `--emit effects-c` / `effects-ir` | `puts`モデル付きの実行可能C／明示的なCALLを持つIR |
 | `--emit effects-readable-c` | 命令ごとの予算・fault・CALLを保った構造化C |
 | `--emit module-c` / `module-ir` | 複数関数の実行用C／CALL・動的RETを持つIR。既定の入口は`main` |
+| `--follow-callbacks` | 大きいELFで直接参照される関数アドレスを追加候補にする（`module-*`のみ） |
 | `--emit module-jumps` | 初期画像のジャンプテーブル候補、範囲のヒント、残る未知の分岐先をJSONで出力 |
 | `--emit module-readable-c` | 名前付きC関数・構造化した制御・検査付きの途中再開を持つ複数関数C |
 | `--emit module-locals-c` | 生存範囲を共有する局所変数・φコピー・途中再開用の値復元を加えた複数関数C |

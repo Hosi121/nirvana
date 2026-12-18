@@ -822,21 +822,15 @@ pub fn load_at(object: &[u8], entry: u64, options: LinkedOptions) -> Result<Bina
 
 pub(crate) fn load_module(
     object: &[u8],
-    symbol: &str,
+    selection: Selection<'_>,
     options: LinkedOptions,
 ) -> Result<BinaryImage> {
-    load_selected(object, Selection::Name(symbol), options, true)
-}
-pub(crate) fn load_module_at(
-    object: &[u8],
-    entry: u64,
-    options: LinkedOptions,
-) -> Result<BinaryImage> {
-    load_selected(object, Selection::Address(entry), options, true)
+    load_selected(object, selection, options, true)
 }
 
-#[derive(Clone, Copy)]
-enum Selection<'a> {
+/// Select a bounded ELF entry before applying the load bias.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Selection<'a> {
     Name(&'a str),
     Address(u64),
 }

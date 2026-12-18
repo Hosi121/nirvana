@@ -7,7 +7,7 @@ use std::fmt;
 
 mod lift;
 mod run;
-pub use lift::{lift_elf, lift_elf_at};
+pub use lift::{Coverage, lift_elf, lift_elf_at, lift_selected};
 pub use run::{Environment, ExternalContext, RejectImports};
 
 pub const REGISTER_COUNT: usize = crate::binary::x86::VECTOR_REGISTER_COUNT;

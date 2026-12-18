@@ -1,11 +1,21 @@
 //! Large symbol catalogs retain required calls and explicit dynamic frontiers.
 use crate::support::{module_fixture, native};
 use module_fixture::{Case, check_generated, expected};
-use nirvana::linked_elf::{self, LinkedOptions};
-use nirvana::module_ir::{self, Status};
+use nirvana::linked_elf::{self, LinkedOptions, Selection};
+use nirvana::module_ir::{self, Coverage, Status};
 use std::fmt::Write as _;
 
 fn build(scratch: &native::Scratch, count: usize, filler: &str, late: &str) -> Vec<u8> {
+    build_linked(scratch, count, filler, late, false)
+}
+
+fn build_linked(
+    scratch: &native::Scratch,
+    count: usize,
+    filler: &str,
+    late: &str,
+    pie: bool,
+) -> Vec<u8> {
     let mut source = String::from(
         ".text\n.globl fixture\n.type fixture,@function\nfixture:\n\
          mov (%rdi),%rax\ntest %rax,%rax\njnz indirect\ncall late\njmp finish\n\
@@ -19,7 +29,7 @@ fn build(scratch: &native::Scratch, count: usize, filler: &str, late: &str) -> V
     let assembly = scratch.0.join("catalog.S");
     let binary = scratch.0.join("original");
     std::fs::write(&assembly, source).unwrap();
-    module_fixture::build("cc", &assembly, &binary, "-O2", false);
+    module_fixture::build("cc", &assembly, &binary, "-O2", pie);
     std::fs::read(binary).unwrap()
 }
 
@@ -159,4 +169,144 @@ fn required_call_closure_retains_its_materialization_bound() {
     )
     .unwrap_err();
     assert!(error.0.contains("required function limit"), "{error}");
+}
+
+#[test]
+fn optional_callback_coverage_respects_live_pointers_and_exact_entries() {
+    let scratch = native::Scratch::new();
+    let bytes = build_linked(
+        &scratch,
+        600,
+        "lea noise_3(%rip),%rcx\nmov $41,%eax\nret",
+        "lea noise_1+1(%rip),%rcx\nlea noise_2(%rip),%ecx\nlea noise_0(%rip),%rax\n\
+         mov %rax,8(%rdi)\ncall *8(%rdi)\nret",
+        true,
+    );
+    let options = LinkedOptions {
+        load_bias: 0x10000,
+        ..Default::default()
+    };
+    let baseline = module_ir::lift_elf(&bytes, "fixture", options).unwrap();
+    let entry = baseline.program.entry();
+    let module = module_ir::lift_selected(
+        &bytes,
+        Selection::Address(entry - options.load_bias),
+        options,
+        Coverage::FollowCallbacks,
+    )
+    .unwrap();
+    assert_eq!(module.program.functions().len(), 3);
+    let address = |name| {
+        linked_elf::load(&bytes, name, options)
+            .unwrap()
+            .image
+            .function
+            .address
+    };
+    let callback = address("noise_0");
+    let other = address("noise_3");
+    let direct = Case {
+        input: [0; 4],
+        pc: entry,
+        budget: 32,
+        patch: None,
+    };
+    assert_eq!(
+        expected(&baseline, &direct).1,
+        Status::UnknownTarget(callback)
+    );
+    assert_eq!(expected(&module, &direct).1, Status::Returned(42));
+
+    let mut cases = Vec::new();
+    let mut rows = Vec::new();
+    for (input, stop) in [
+        ([0; 4], Status::Returned(42)),
+        ([1, callback, 0, 0], Status::Returned(42)),
+        ([1, other, 0, 0], Status::UnknownTarget(other)),
+        ([1, callback + 1, 0, 0], Status::UnknownTarget(callback + 1)),
+    ] {
+        for budget in [0, 4, 8, 9, 10, 12, 32] {
+            let case = Case {
+                input,
+                budget,
+                pc: entry,
+                patch: None,
+            };
+            let (row, status) = expected(&module, &case);
+            if budget == 32 {
+                assert_eq!(status, stop);
+            }
+            cases.push(case);
+            rows.push(row);
+        }
+    }
+    check_generated(&module, &cases, &rows, &scratch.0, true);
+    let cli = |args: &[&str]| {
+        std::process::Command::new(env!("CARGO_BIN_EXE_nirvana"))
+            .arg(scratch.0.join("original"))
+            .arg("--follow-callbacks")
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let named = cli(&["--symbol", "fixture", "--emit", "module-ir"]);
+    assert!(named.status.success());
+    assert!(String::from_utf8_lossy(&named.stdout).contains("noise_0"));
+    let at = cli(&[
+        "--entry",
+        &format!("{:#x}", entry - options.load_bias),
+        "--emit",
+        "module-ir",
+    ]);
+    assert!(at.status.success());
+    assert_eq!(named.stdout, at.stdout);
+    let wrong = cli(&["--symbol", "fixture", "--emit", "ir"]);
+    assert!(!wrong.status.success());
+    assert!(String::from_utf8_lossy(&wrong.stderr).contains("--follow-callbacks requires"));
+}
+
+#[test]
+fn unsupported_or_over_budget_callback_sets_leave_required_code_available() {
+    let scratch = native::Scratch::new();
+    let options = LinkedOptions {
+        load_bias: 0,
+        ..Default::default()
+    };
+    let lift = |bytes: &[u8]| {
+        module_ir::lift_selected(
+            bytes,
+            Selection::Name("fixture"),
+            options,
+            Coverage::FollowCallbacks,
+        )
+        .unwrap()
+    };
+    for (count, filler, n, reason) in [
+        (600, "hlt", 1, "opcode f4"),
+        (600, "ret", 17, "candidate set exceeds"),
+        (2, ".space 17000\nret", 2, "candidate set exceeds"),
+    ] {
+        let mut late = String::new();
+        for i in 0..n {
+            writeln!(late, "lea noise_{i}(%rip),%rax").unwrap();
+        }
+        late.push_str("mov $41,%eax\nret");
+        let module = lift(&build(&scratch, count, filler, &late));
+        assert_eq!(module.program.functions().len(), 2);
+        assert_eq!(
+            module
+                .rejected_functions
+                .iter()
+                .filter(|(name, why)| name.starts_with("noise_") && why.contains(reason))
+                .count(),
+            n
+        );
+        let case = Case {
+            input: [0; 4],
+            pc: module.program.entry(),
+            budget: 64,
+            patch: None,
+        };
+        assert_eq!(expected(&module, &case).1, Status::Returned(42));
+    }
 }

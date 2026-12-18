@@ -2,7 +2,7 @@ use super::{
     Function, Import, Instruction, Module, ModuleError, Program, REGISTER_COUNT, ROOT_RETURN,
     Target,
 };
-use crate::binary::linked_elf::{self, BinaryImage, FunctionSymbol, LinkedOptions};
+use crate::binary::linked_elf::{self, BinaryImage, FunctionSymbol, LinkedOptions, Selection};
 use crate::binary::x86::{self, Addressing, DecodedInstruction, Operand, Operation};
 use crate::control_flow::cfg::{Cfg, Flow, Instruction as Location};
 use crate::model::ir::{Assignment, BinaryOp, Control, Expr, IrInstruction, Place, Reg};
@@ -12,6 +12,7 @@ const MAX_FUNCTIONS: usize = 512;
 // Bound eager optional bodies by code volume as well as function count. A
 // compact symbol table can still describe tens of thousands of instructions.
 const MAX_OPTIONAL_CODE_BYTES: u64 = 32 * 1024;
+const MAX_CALLBACKS: usize = 16;
 const MAX_INSTRUCTIONS: usize = 65_536;
 const MAX_NODES: usize = 1_048_576;
 const MAX_TABLE_CONTEXT_SEARCHES: usize = 64;
@@ -24,12 +25,7 @@ pub fn lift_elf(
     symbol: &str,
     options: LinkedOptions,
 ) -> Result<Module, ModuleError> {
-    if options.stack_size < 32 {
-        return Err(error("module stack requires at least 32 bytes"));
-    }
-    let binary =
-        linked_elf::load_module(object, symbol, options).map_err(|e| error(e.to_string()))?;
-    lift_binary(binary)
+    lift_selected(object, Selection::Name(symbol), options, Coverage::Default)
 }
 
 /// Lift an exact link-time region entry, using sized symbols and unwind bounds.
@@ -38,15 +34,39 @@ pub fn lift_elf_at(
     entry: u64,
     options: LinkedOptions,
 ) -> Result<Module, ModuleError> {
+    lift_selected(
+        object,
+        Selection::Address(entry),
+        options,
+        Coverage::Default,
+    )
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum Coverage {
+    /// Keep the required closure, plus optional bodies in small catalogs.
+    #[default]
+    Default,
+    /// Also try exact function addresses formed by RIP-relative LEA in
+    /// required code. This does not assert any particular indirect target.
+    FollowCallbacks,
+}
+
+pub fn lift_selected(
+    object: &[u8],
+    selection: Selection<'_>,
+    options: LinkedOptions,
+    coverage: Coverage,
+) -> Result<Module, ModuleError> {
     if options.stack_size < 32 {
         return Err(error("module stack requires at least 32 bytes"));
     }
     let binary =
-        linked_elf::load_module_at(object, entry, options).map_err(|e| error(e.to_string()))?;
-    lift_binary(binary)
+        linked_elf::load_module(object, selection, options).map_err(|e| error(e.to_string()))?;
+    lift_binary(binary, coverage)
 }
 
-fn lift_binary(mut binary: BinaryImage) -> Result<Module, ModuleError> {
+fn lift_binary(mut binary: BinaryImage, coverage: Coverage) -> Result<Module, ModuleError> {
     if binary.image.puts_address == ROOT_RETURN {
         return Err(error("image conflicts with root return marker"));
     }
@@ -87,6 +107,22 @@ fn lift_binary(mut binary: BinaryImage) -> Result<Module, ModuleError> {
         pending.extend(body.direct.iter().copied());
         built.insert(address, body);
     }
+    // Only look one hop beyond required code. Never use the catalog order
+    // to select a prefix when there are too many plausible callbacks.
+    let mut callbacks = BTreeSet::new();
+    if closure_only && coverage == Coverage::FollowCallbacks {
+        for address in built.values().flat_map(|body| &body.references) {
+            if catalog.contains_key(address) && !built.contains_key(address) {
+                callbacks.insert(*address);
+            }
+        }
+    }
+    let over_budget = callbacks.len() > MAX_CALLBACKS
+        || built.len() + callbacks.len() > MAX_FUNCTIONS
+        || callbacks
+            .iter()
+            .fold(0_u64, |size, addr| size.saturating_add(catalog[addr].size))
+            > MAX_OPTIONAL_CODE_BYTES;
     // Small catalogs retain additional bodies for dynamic dispatch/resumption.
     // A catalog beyond the body/count byte bounds selects the direct closure;
     // a layout-dependent prefix would add arbitrary code and inflate output.
@@ -96,9 +132,13 @@ fn lift_binary(mut binary: BinaryImage) -> Result<Module, ModuleError> {
         if built.contains_key(&function.address) {
             continue;
         }
-        let candidate = if closure_only {
+        let candidate = if closure_only && !callbacks.contains(&function.address) {
             Err(error(
                 "module body deferred outside selected direct call closure",
+            ))
+        } else if over_budget {
+            Err(error(
+                "module callback candidate set exceeds materialization budget",
             ))
         } else if built.len() == MAX_FUNCTIONS {
             Err(error(
@@ -360,6 +400,7 @@ fn shape(instruction: &Instruction) -> IrInstruction {
 struct Body {
     instructions: Vec<Instruction>,
     direct: BTreeSet<u64>,
+    references: Vec<u64>,
     jump_tables: Vec<crate::binary::jump_tables::Candidate>,
     discovery_declined: Option<String>,
     context_limits: BTreeSet<u64>,
@@ -698,7 +739,20 @@ fn lift_function_inner(
     let mut locations = Vec::new();
     let mut originals = Vec::new();
     let mut instructions = Vec::new();
+    let mut references = Vec::new();
     for (instruction, original) in decoded.into_values() {
+        if let Operation::Lea {
+            destination,
+            address,
+        } = original.operation
+            && destination.width == crate::model::ir::Width::U64
+            && address.rip_relative
+            && address.base.is_none()
+            && address.index.is_none()
+        {
+            let next = original.address + u64::from(original.size);
+            references.push(next.wrapping_add_signed(address.displacement));
+        }
         let flow = match &instruction {
             Instruction::Core(i) => match i.control {
                 Control::Next => Flow::Next,
@@ -738,6 +792,7 @@ fn lift_function_inner(
     Ok(Body {
         instructions,
         direct,
+        references,
         jump_tables,
         discovery_declined: None,
         context_limits,

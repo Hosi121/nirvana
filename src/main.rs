@@ -8,7 +8,7 @@ use nirvana::{
 };
 use std::error::Error;
 
-const HELP: &str = "usage: nirvana ELF [--symbol fixture] [--emit c|ssa-c|readable-c|middle-ir|middle-c|effects-c|effects-readable-c|effects-ir|module-c|module-readable-c|module-locals-c|module-region-c|module-result-c|module-ir|module-values|module-jumps|types|record-types|references|ir|cfg|structured-cfg|decoded]\n       nirvana FILE.o --emit readable-c --verify-reduction PATH_TO_Z3\n       nirvana FILE.o --run A,B,C,D [--steps N]\n       nirvana FILE.o --run-effects RESULT[,RESULT...] [--steps N]\n       nirvana FILE.bin --raw [--base 0x1000] [--entry 0x1000] [--emit ...]\n\nELF input: ELF64 little-endian x86-64 ET_REL/ET_EXEC/PIE, with a sized function symbol. Module modes also accept --entry LINK_TIME_ADDRESS with mapped unwind bounds.\n--version reports the package and build source identity.\n--run initializes the four-word fixture ABI (RDI points to guest state).\n--emit readable-c observes the return and guest memory, with value arguments and named memory views.\n--no-coalesce-locals keeps separate local value variables in readable-c/middle-c.\n--emit middle-ir reports scoped values, checked-load constants, saved snapshots, SSA storage versions and CFG.\n--emit middle-c compares checked Middle IR constants and saved values with the readable C baseline.\n--emit types reports SSA value constraints, candidate layouts and record shape compatibility as JSON.\n--emit record-types emits tentative x86-64 record declarations inferred from field and pointer flow.\n--emit references reports ELF symbolic addresses, file literals and opaque call sites as JSON.\n--emit effects-c/effects-readable-c/effects-ir uses the explicit puts output/outcome model.\n--emit effects-readable-c structures control while preserving checked calls and budgets.\n--emit module-c/module-ir lifts bounded linked functions with internal/indirect calls; default symbol main.\n--entry ADDRESS selects an exact link-time region entry in module modes; PIE bias is added automatically.\nmodule-c emits a standalone Linux x86-64 C program with checked POSIX imports.\nmodule-readable-c recovers named calls and structured function bodies with checked PC resumption.\nmodule-region-c emits an entry-only RAM and exit-PC view, without register writeback or resumption.\nmodule-result-c also reports RAX on RET, with a separate returned flag.\n--region-slot N starts either region view at zero-based slot N of a single initial table.\nmodule-locals-c adds checked named locals, phi transfers and canonical state reconstruction.\n--emit module-values reports per-function SSA values, uses, live sets and opaque call boundaries as JSON.\n--run-effects supplies signed int return inputs, prints modeled output, and reports status on stderr.\n--emit structured-cfg reconstructs a graph from the checked structured AST.\n--recover-loops PATH_TO_Z3 tries source-bound loop recovery in readable-c/middle-c, retaining the baseline on incomplete proofs.\n--verify-reduction checks IR reduction only; an unaccepted candidate keeps original IR.\n--emit c preserves the full machine-register interface.\n--emit ssa-c adds checked SSA local groups and phi edge copies with canonical register mirrors.\nExecutable modes require supported instructions and fully resolved code references.\n";
+const HELP: &str = "usage: nirvana ELF [--symbol fixture] [--emit c|ssa-c|readable-c|middle-ir|middle-c|effects-c|effects-readable-c|effects-ir|module-c|module-readable-c|module-locals-c|module-region-c|module-result-c|module-ir|module-values|module-jumps|types|record-types|references|ir|cfg|structured-cfg|decoded]\n       nirvana FILE.o --emit readable-c --verify-reduction PATH_TO_Z3\n       nirvana FILE.o --run A,B,C,D [--steps N]\n       nirvana FILE.o --run-effects RESULT[,RESULT...] [--steps N]\n       nirvana FILE.bin --raw [--base 0x1000] [--entry 0x1000] [--emit ...]\n\nELF input: ELF64 little-endian x86-64 ET_REL/ET_EXEC/PIE, with a sized function symbol. Module modes also accept --entry LINK_TIME_ADDRESS with mapped unwind bounds.\n--version reports the package and build source identity.\n--run initializes the four-word fixture ABI (RDI points to guest state).\n--emit readable-c observes the return and guest memory, with value arguments and named memory views.\n--no-coalesce-locals keeps separate local value variables in readable-c/middle-c.\n--emit middle-ir reports scoped values, checked-load constants, saved snapshots, SSA storage versions and CFG.\n--emit middle-c compares checked Middle IR constants and saved values with the readable C baseline.\n--emit types reports SSA value constraints, candidate layouts and record shape compatibility as JSON.\n--emit record-types emits tentative x86-64 record declarations inferred from field and pointer flow.\n--emit references reports ELF symbolic addresses, file literals and opaque call sites as JSON.\n--emit effects-c/effects-readable-c/effects-ir uses the explicit puts output/outcome model.\n--emit effects-readable-c structures control while preserving checked calls and budgets.\n--emit module-c/module-ir lifts bounded linked functions with internal/indirect calls; default symbol main.\n--follow-callbacks also tries bounded function entries addressed by RIP-relative LEA in module modes.\n--entry ADDRESS selects an exact link-time region entry in module modes; PIE bias is added automatically.\nmodule-c emits a standalone Linux x86-64 C program with checked POSIX imports.\nmodule-readable-c recovers named calls and structured function bodies with checked PC resumption.\nmodule-region-c emits an entry-only RAM and exit-PC view, without register writeback or resumption.\nmodule-result-c also reports RAX on RET, with a separate returned flag.\n--region-slot N starts either region view at zero-based slot N of a single initial table.\nmodule-locals-c adds checked named locals, phi transfers and canonical state reconstruction.\n--emit module-values reports per-function SSA values, uses, live sets and opaque call boundaries as JSON.\n--run-effects supplies signed int return inputs, prints modeled output, and reports status on stderr.\n--emit structured-cfg reconstructs a graph from the checked structured AST.\n--recover-loops PATH_TO_Z3 tries source-bound loop recovery in readable-c/middle-c, retaining the baseline on incomplete proofs.\n--verify-reduction checks IR reduction only; an unaccepted candidate keeps original IR.\n--emit c preserves the full machine-register interface.\n--emit ssa-c adds checked SSA local groups and phi edge copies with canonical register mirrors.\nExecutable modes require supported instructions and fully resolved code references.\n";
 
 fn number(text: &str) -> Result<u64, Box<dyn Error>> {
     Ok(if let Some(hex) = text.strip_prefix("0x") {
@@ -46,6 +46,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     let mut base = None;
     let mut entry = None;
     let mut region_slot = None;
+    let mut follow_callbacks = false;
     let mut input = None;
     let mut effect_results = None;
     let mut limit = 100_000;
@@ -60,6 +61,7 @@ fn run() -> Result<(), Box<dyn Error>> {
             }
             "--emit" => format = args.next().ok_or("--emit requires a format")?,
             "--raw" => raw = true,
+            "--follow-callbacks" => follow_callbacks = true,
             "--run-effects" => {
                 let text = args
                     .next()
@@ -169,14 +171,19 @@ fn run() -> Result<(), Box<dyn Error>> {
             },
             ..Default::default()
         };
-        let module = if let Some(entry) = entry {
-            nirvana::module_ir::lift_elf_at(&bytes, entry, options)?
-        } else {
-            nirvana::module_ir::lift_elf(&bytes, &symbol, options)?
+        let selection = match entry {
+            Some(address) => nirvana::linked_elf::Selection::Address(address),
+            None => nirvana::linked_elf::Selection::Name(&symbol),
         };
+        let coverage = if follow_callbacks {
+            nirvana::module_ir::Coverage::FollowCallbacks
+        } else {
+            nirvana::module_ir::Coverage::Default
+        };
+        let module = nirvana::module_ir::lift_selected(&bytes, selection, options, coverage)?;
         let materialized = module.program.functions().len();
         let unavailable = module.rejected_functions.len();
-        if materialized + unavailable > 512 {
+        if materialized + unavailable > 512 || (follow_callbacks && unavailable != 0) {
             eprintln!(
                 "module coverage: {materialized}/{} code regions materialized; {unavailable} unavailable; dynamic targets remain checked",
                 materialized + unavailable
@@ -276,6 +283,9 @@ fn run() -> Result<(), Box<dyn Error>> {
             }
         }
         return Ok(());
+    }
+    if follow_callbacks {
+        return Err("--follow-callbacks requires a module emission mode".into());
     }
     let effect_mode = matches!(
         format.as_str(),
