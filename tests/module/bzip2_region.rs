@@ -339,6 +339,19 @@ fn vector_index_slots_unpack_bitmaps_and_selector_runs() {
                 .unwrap()
                 .1
         );
+        let body = output
+            .code
+            .split_once("uint64_t nirvana_readable(")
+            .unwrap()
+            .1;
+        assert!(
+            body.contains("while (nirvana_signed32(") && body.contains(" <= 0)"),
+            "slot {slot}: {body}"
+        );
+        assert!(
+            !body.contains(" >> 31") && !body.contains("0x80000000"),
+            "slot {slot}: {body}"
+        );
         let mut probe = Probe::<32768>::new(&m, &region, &output);
         let mut exits = std::collections::BTreeSet::new();
         for index in [0_u32, 1, 7, 15] {

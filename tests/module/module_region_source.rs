@@ -715,3 +715,75 @@ int main(void) {{
     std::fs::write(&source, c.code + &harness).unwrap();
     compile_region(&source, &scratch.0.join("check-nested"), None, &[]);
 }
+
+#[test]
+fn region_c_compares_only_the_low_signed_words_of_live_inputs() {
+    let scratch = native::Scratch::new();
+    let asm = scratch.0.join("signed.S");
+    let binary = scratch.0.join("signed");
+    std::fs::write(
+        &asm,
+        r#"
+.text
+.globl fixture
+.type fixture,@function
+fixture:
+    cmp %esi,%edx
+    jle .Lskip
+    movb $42,(%rdi)
+.Lskip:
+    test %esi,%esi
+    jg .Ldone
+    movb $123,1(%rdi)
+.Ldone:
+    ret
+.size fixture,.-fixture
+.section .note.GNU-stack,"",@progbits
+"#,
+    )
+    .unwrap();
+    fixture::build("cc", &asm, &binary, "-O2", false);
+    let m = module_ir::lift_elf(
+        &std::fs::read(&binary).unwrap(),
+        "fixture",
+        LinkedOptions {
+            load_bias: 0,
+            stack_size: 4096,
+        },
+    )
+    .unwrap();
+    let region = nirvana::codegen::module_region::recover(&m).unwrap();
+    let c = region.emit().unwrap();
+    let body = c.code.split_once("uint64_t nirvana_readable(").unwrap().1;
+    assert_eq!(
+        c.parameters,
+        [
+            nirvana::ir::Reg(2),
+            nirvana::ir::Reg(6),
+            nirvana::ir::Reg(7)
+        ]
+    );
+    assert!(
+        body.matches("nirvana_signed32(").count() >= 3 && !body.contains(" >> 31"),
+        "{body}"
+    );
+    let harness = r#"
+#include <assert.h>
+int main(void) {
+    int32_t values[]={INT32_MIN,INT32_MIN+1,-7,-1,0,1,7,INT32_MAX-1,INT32_MAX};
+    for (size_t i=0;i<sizeof(values)/sizeof(values[0]);i++) {
+        for (size_t j=0;j<sizeof(values)/sizeof(values[0]);j++) {
+            uint64_t x=UINT64_C(0xaaaa000000000000)|(uint32_t)values[i];
+            uint64_t y=UINT64_C(0x5555000000000000)|(uint32_t)values[j];
+            uint8_t memory[2]={0};
+            (void)nirvana_readable(x,y,32,memory,32,sizeof(memory));
+            assert(memory[0]==(values[i]>values[j]?42:0));
+            assert(memory[1]==(values[j]<=0?123:0));
+        }
+    }
+}
+"#;
+    let source = scratch.0.join("signed.c");
+    std::fs::write(&source, c.code + harness).unwrap();
+    compile_region(&source, &scratch.0.join("check-signed"), None, &[]);
+}
