@@ -186,9 +186,10 @@ impl Refill {
                 && s.field.base == cursor.base
                 && let Some(old) = operation(word(v), Sub, 1)
             {
-                if defs.load(old, U32)? != s.field || available.replace(s.field).is_some() {
+                if available.is_some() || defs.load(old, U32)? != s.field {
                     return None;
                 }
+                available = Some(s.field);
             }
         }
         let (count, count_reg) = count?;
