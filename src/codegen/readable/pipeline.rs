@@ -465,7 +465,7 @@ fn emit_prepared_layout(
     if refill.is_some() {
         code.push_str("/* Input roles inferred from the byte refill and cursor updates. */\n");
     }
-    let refill = refill.unwrap_or_default();
+    let mut refill = refill.unwrap_or_default();
     for (index, reg) in reduced.parameters().iter().enumerate() {
         let name = if let Some(role) = refill.get(*reg) {
             role.into()
@@ -498,7 +498,7 @@ fn emit_prepared_layout(
         arguments.extend(["uint8_t *memory", "uint64_t base", "uint64_t size"].map(String::from));
     }
     let LocalPlan {
-        names,
+        mut names,
         widths,
         slots: printer_slots,
         initial_slots,
@@ -520,6 +520,15 @@ fn emit_prepared_layout(
             refill: &refill,
         },
     );
+    if let View::Result { returns, .. } = context.view {
+        let _ = super::return_codes::annotate(
+            program,
+            returns,
+            &mut locals,
+            &mut names,
+            &mut refill.labels,
+        );
+    }
     let hints = if options.recover_objects && program.uses_memory() {
         crate::codegen::address_types::register_hints(program)
     } else {

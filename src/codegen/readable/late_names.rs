@@ -71,7 +71,7 @@ pub(super) fn annotate(
     }
 }
 
-fn anonymous(name: &str) -> bool {
+pub(super) fn anonymous(name: &str) -> bool {
     numbered(name, "value")
 }
 

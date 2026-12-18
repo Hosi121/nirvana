@@ -787,6 +787,12 @@ impl Printer<'_> {
                         };
                         if let Some(value) = self.address_value(*reg, point, &assignment.value) {
                             line(code, indent, &format!("{prefix}{value};"));
+                        } else if self.region
+                            && !self.signed_widths.contains_key(&reg.0)
+                            && let Some(code_value) =
+                                return_codes::negative_word(&name, width, &assignment.value)
+                        {
+                            line(code, indent, &format!("{prefix}(uint32_t){code_value};"));
                         } else if let Some(&signed) = self.signed_widths.get(&reg.0) {
                             self.signed_statement(
                                 code,

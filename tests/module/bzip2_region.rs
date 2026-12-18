@@ -1099,6 +1099,22 @@ fn entry_projection_reaches_all_states_and_observes_actual_targets_and_ram() {
         let residual = output.code.find("    default: {").unwrap();
         let join = output.code.find("\nwrite_state:;").unwrap();
         assert!(join > residual, "shared writeback inside a case");
+        if with_result {
+            for fragment in [
+                "return_code = (uint32_t)-4;",
+                "return_code = (uint32_t)-5;",
+                "return_code = 4;",
+                "set_result_0:;",
+                "goto set_result_neg5;",
+                ".returned = 1, .rax = return_code",
+                ".pc = target_pc",
+            ] {
+                assert!(output.code.contains(fragment), "missing {fragment}");
+            }
+        } else {
+            assert!(!output.code.contains("return_code"));
+            assert!(output.code.contains("return target_pc;"));
+        }
         assert_eq!(
             output
                 .code
