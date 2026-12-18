@@ -230,10 +230,13 @@ pub fn emit_readable_c_with_checked_reduction_and_options(
 }
 
 fn emit_reduced_c(
-    reduced: ReducedFunction,
+    mut reduced: ReducedFunction,
     context: EmissionContext<'_>,
 ) -> Result<ReadableC, ReadableError> {
     use prepare::MemoryRecovery;
+    if !matches!(context.view, View::Ordinary) {
+        reduced.compact_temporaries();
+    }
     // All memory strategies start from the same verified definition webs.
     let selected = webs::select(reduced.program());
     let prepare = |recovery| {

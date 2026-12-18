@@ -127,10 +127,17 @@ impl Budget {
 }
 /// Bound the original syntax before cloning or recursive walkers are allowed.
 pub(crate) fn preflight(source: &Program, budget: &mut Budget) -> Result<(), SsaError> {
-    if source.register_count() > MAX_REGISTERS
-        || source.instructions().len() > MAX_INSTRUCTIONS
-        || source.cfg().blocks().len() > MAX_BLOCKS
-    {
+    if source.register_count() > MAX_REGISTERS {
+        return Err(SsaError::Unavailable("source size"));
+    }
+    preflight_syntax(source, budget)
+}
+
+/// Check the syntax before an optional sparse-to-dense relabeling. No SSA
+/// state can be allocated until the full preflight has also checked the
+/// register count of the relabeled program.
+pub(crate) fn preflight_syntax(source: &Program, budget: &mut Budget) -> Result<(), SsaError> {
+    if source.instructions().len() > MAX_INSTRUCTIONS || source.cfg().blocks().len() > MAX_BLOCKS {
         return Err(SsaError::Unavailable("source size"));
     }
     let mut assignments = 0usize;

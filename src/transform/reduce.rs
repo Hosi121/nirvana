@@ -101,6 +101,46 @@ impl fmt::Display for ReductionError {
 impl std::error::Error for ReductionError {}
 
 impl ReducedFunction {
+    /// Reclaim holes left by local value elimination for the display passes.
+    /// Keep the full input namespace fixed, including unobserved registers.
+    /// Every temporary used by a reduced function must have a definition.
+    pub(crate) fn compact_temporaries(&mut self) {
+        use crate::dataflow::ssa;
+        use crate::model::ir::renaming::{self, Unmapped};
+        let base = self.original_register_count;
+        if self.program.register_count() <= ssa::MAX_REGISTERS
+            || base >= ssa::MAX_REGISTERS
+            || self.parameters.iter().any(|r| r.0 >= base)
+            || ssa::preflight_syntax(&self.program, &mut ssa::Budget::new()).is_err()
+        {
+            return;
+        }
+        let mut names: BTreeMap<_, _> = (0..base).map(|id| (id, Reg(id))).collect();
+        for a in self
+            .program
+            .instructions()
+            .iter()
+            .flat_map(|i| &i.assignments)
+        {
+            if let Place::Register(reg) = a.destination {
+                let next = names.len();
+                names.entry(reg.0).or_insert(Reg(next));
+                if names.len() > ssa::MAX_REGISTERS {
+                    return;
+                }
+            }
+        }
+        let count = names.len();
+        // Register n is allocated only when exactly n distinct keys are
+        // already mapped. Reject any read outside this injective map.
+        if let Some(program) = renaming::relabel(&self.program, count, &names, Unmapped::Reject)
+            && renaming::validate(&self.program, &program, count, &names, Unmapped::Reject)
+        {
+            self.program = program;
+            self.stats.fresh_values = count - base;
+        }
+    }
+
     pub fn program(&self) -> &Program {
         &self.program
     }
@@ -484,3 +524,6 @@ pub fn reduce(program: &Program) -> Result<ReducedFunction, ReductionError> {
         stats,
     })
 }
+
+#[cfg(test)]
+mod compact_tests;
