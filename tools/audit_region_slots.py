@@ -30,11 +30,16 @@ def table_from(data):
     return table
 
 
-def measure(data, entry, branch):
+def measure(data, entry=None, branch=None, *, result=False):
     """Count function text only. Ignore helper declarations, macros and comments."""
     code = data.decode()
-    header, separator, rest = code.partition("uint64_t nirvana_readable(")
-    if not separator or f"Start at {entry:#x} with live inputs after dispatch at {branch:#x}." not in header:
+    ty = "struct nirvana_result" if result else "uint64_t"
+    header, separator, rest = code.partition(f"{ty} nirvana_readable(")
+    if entry is None:
+        valid = header.startswith("/* Entry-only region.") and "after dispatch at" not in header
+    else:
+        valid = branch is not None and f"Start at {entry:#x} with live inputs after dispatch at {branch:#x}." in header
+    if not separator or not valid:
         raise ValueError("missing or incorrect region entry")
     body, end, _ = rest.partition("\n}\n")
     if not end:
@@ -47,6 +52,11 @@ def measure(data, entry, branch):
         raise ValueError("inconsistent exit metadata")
     return dict(lines=len(lines), bytes=len(body.encode()), max_line=max(map(len, lines)),
                 goto=len(re.findall(r"\bgoto\s+", text)),
+                switches=len(re.findall(r"\bswitch\s*\(", text)),
+                cases=len(re.findall(r"\bcase\s+", text)),
+                continues=len(re.findall(r"\bcontinue\s*;", text)),
+                anonymous=len(re.findall(r"\bvalue\d+\b", text)),
+                bare_declarations=len(re.findall(r"^\s*(?:u?int(?:8|16|32|64)_t)\s+\w+;", text, re.M)),
                 reads=len(re.findall(r"\bread(?:8|16|32|64)\(", text)),
                 writes=len(re.findall(r"\bwrite(?:8|16|32|64)\(", text)),
                 forever=text.count("for (;;)"), conditional=len(re.findall(r"\bwhile\s*\(", text)),
@@ -65,7 +75,7 @@ def summary(rows):
                 **{key: sum(row.get(key, 0) for row in rows) for key in metrics})
 
 
-def audit(binary, symbol, expected, cli, output):
+def audit(binary, symbol, expected, cli, output, *, check_entry=False):
     if sha256(binary.read_bytes()) != expected:
         raise ValueError(f"input ELF identity mismatch: {binary}")
     output.mkdir(parents=True, exist_ok=True)
@@ -97,6 +107,31 @@ def audit(binary, symbol, expected, cli, output):
 
     with TemporaryDirectory(dir=output) as temporary:
         tmp = Path(temporary)
+        saved = 0
+
+        def retain(row, stem, name, **view):
+            nonlocal saved
+            if row["generate"]["status"] != "passed":
+                return
+            source = (tmp / f"{stem}.stdout").read_bytes()
+            saved += len(source)
+            if saved > MAX_SAVED_C:
+                report["invalidated"] = "generated C storage limit exceeded"
+                record()
+                raise ValueError(report["invalidated"])
+            src = output / f"{name}.c"
+            src.write_bytes(source)
+            row["sha256"] = sha256(source)
+            try:
+                row.update(measure(source, **view))
+            except ValueError as error:
+                row["measurement_error"] = str(error)
+            for opt in ("O0", "O2"):
+                row[opt] = command(["gcc", "-x", "c", "-std=c11", "-Wall", "-Wextra", "-Werror",
+                                    "-pedantic", "-" + opt, "-c", src, "-o", tmp / "region.o"],
+                                   tmp / opt, SECONDS)
+            check()
+
         report["table_result"] = emit("module-jumps", tmp / "jumps")
         record()
         if report["table_result"]["status"] != "passed":
@@ -107,28 +142,17 @@ def audit(binary, symbol, expected, cli, output):
         report["full"] = emit("module-region-c", tmp / "full")
         report["rows"] = [dict(slot=i, entry=e["target"]) for i, e in enumerate(table["entries"])]
         record()
-        saved = 0
+        if check_entry:
+            entry = report["entry"] = {"pc": dict(generate=report["full"])}
+            retain(entry["pc"], "full", "entry")
+            record()
+            entry["result"] = dict(generate=emit("module-result-c", tmp / "result"))
+            retain(entry["result"], "result", "result", result=True)
+            record()
         for row in report["rows"]:
             i = row["slot"]
             row["generate"] = emit("module-region-c", tmp / "region", "--region-slot", str(i))
-            if row["generate"]["status"] == "passed":
-                source = (tmp / "region.stdout").read_bytes()
-                saved += len(source)
-                if saved > MAX_SAVED_C:
-                    report["invalidated"] = "generated C storage limit exceeded"
-                    record()
-                    raise ValueError(report["invalidated"])
-                src = output / f"s{i}.c"
-                src.write_bytes(source)
-                try:
-                    row.update(measure(source, row["entry"], table["branch"]))
-                except ValueError as error:
-                    row["measurement_error"] = str(error)
-                for opt in ("O0", "O2"):
-                    row[opt] = command(["gcc", "-x", "c", "-std=c11", "-Wall", "-Wextra", "-Werror",
-                                        "-pedantic", "-" + opt, "-c", src, "-o", tmp / "region.o"],
-                                       tmp / opt, SECONDS)
-            check()
+            retain(row, "region", f"s{i}", entry=row["entry"], branch=table["branch"])
             record()
             print(i, hex(row["entry"]), row["generate"]["status"], row.get("lines"), row.get("goto"),
                   *(row.get(o, {}).get("status") for o in ("O0", "O2")), flush=True)
@@ -143,15 +167,21 @@ def main():
     parser.add_argument("--nirvana", type=Path, default=ROOT / "target/debug/nirvana")
     parser.add_argument("--project", default="bzip2")
     parser.add_argument("--symbol", default="BZ2_decompress")
+    parser.add_argument("--check-entry", action="store_true",
+                        help="also retain, measure and require compilation of both entry views")
     args = parser.parse_args()
     projects = {p["id"]: p for p in json.loads(MANIFEST.read_text())["projects"]}
     project = projects.get(args.project)
     if not project or args.symbol not in project["entries"]:
         parser.error("expected a project and entry from large-module-entries-v2.json")
     binary = args.inputs.resolve() / project["id"] / project["binary"]
-    report = audit(binary, args.symbol, project["sha256"], args.nirvana.resolve(), args.out.resolve())
+    report = audit(binary, args.symbol, project["sha256"], args.nirvana.resolve(), args.out.resolve(),
+                   check_entry=args.check_entry)
     stats = report["summary"]
-    if stats["measured"] != stats["slots"] or any(s != {"passed": stats["slots"]} for s in stats["stages"].values()):
+    if (stats["measured"] != stats["slots"]
+            or any(s != {"passed": stats["slots"]} for s in stats["stages"].values())
+            or any("lines" not in row or any(row[o]["status"] != "passed" for o in ("O0", "O2"))
+                   for row in report.get("entry", {}).values())):
         raise SystemExit(1)
 
 

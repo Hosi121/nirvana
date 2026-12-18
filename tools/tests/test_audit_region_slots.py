@@ -36,6 +36,39 @@ done:
 
 
 class RegionSlots(unittest.TestCase):
+    def test_entry_views_are_separate_from_slot_counts_and_require_own_signature(self):
+        pc = SOURCE.replace(b"Start at 0x10 with live inputs after dispatch at 0xa.", b"Entry-only region.")
+        pc = pc.replace(b"    while", b"    uint32_t value3;\n    while")
+        result = pc.replace(b"uint64_t nirvana_readable(", b"struct nirvana_result nirvana_readable(")
+        for data, full in [(SOURCE, False), (result, False), (pc, True)]:
+            with self.assertRaises(ValueError):
+                audit.measure(data, result=full)
+
+        def command(argv, stem, seconds):
+            self.assertEqual(seconds, 30)
+            if "--emit" in argv:
+                data = {"module-jumps": json.dumps(table()).encode(), "module-region-c": pc,
+                        "module-result-c": result}[argv[argv.index("--emit") + 1]]
+                stem.with_suffix(".stdout").write_bytes(SOURCE if "--region-slot" in argv else data)
+            elif "-O2" in argv and out / "result.c" in argv:
+                return dict(status="timeout")
+            return dict(status="passed")
+
+        with TemporaryDirectory() as tmp, patch.object(audit, "command", command), \
+                patch.object(audit.subprocess, "check_output", return_value="test"), \
+                contextlib.redirect_stdout(io.StringIO()):
+            source = Path(tmp) / "fake"
+            source.write_bytes(b"unit")
+            out = Path(tmp) / "result"
+            report = audit.audit(source, "test", audit.sha256(b"unit"), source, out, check_entry=True)
+            self.assertEqual(report["summary"]["lines"], 18)
+            self.assertEqual(report["summary"]["stages"]["O2"], {"passed": 2})
+            self.assertEqual(report["entry"]["pc"]["bare_declarations"], 1)
+            self.assertEqual(report["entry"]["result"]["O2"]["status"], "timeout")
+            self.assertEqual((out / "entry.c").read_bytes(), pc)
+            self.assertEqual((out / "result.c").read_bytes(), result)
+            self.assertEqual(report["entry"]["result"]["sha256"], audit.sha256(result))
+
     def test_entry_and_function_counts(self):
         result = audit.measure(SOURCE, 16, 10)
         self.assertEqual(result["parameters"], [11])
