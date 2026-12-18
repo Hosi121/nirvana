@@ -2,7 +2,8 @@
 //! final C text. Every earlier lexical use blocks the move, including nested
 //! control. Types, expressions, evaluation sites and candidate scores stay fixed.
 //! Run after loop rewrites, which can remove or relocate earlier AST sites.
-//! Goto layouts retain their existing function-scope declaration plan.
+//! For an entry region, keep a declaration in place if a label could
+//! enter between its proposed initializer and any later use.
 use super::c_tokens::{Token, function_body, name_operations, tokens};
 use super::*;
 
@@ -60,6 +61,9 @@ fn relocate_scoped(code: &str, candidates: &[(&str, String)], mut nested: bool) 
         return None;
     }
     let root = body.start.checked_sub(1)?;
+    let allow_goto = nested;
+    let mut has_goto = false;
+    let mut labels = BTreeSet::new();
     let mut scopes = vec![root];
     let mut ends = BTreeMap::new();
     let (mut parens, mut brackets) = (0usize, 0usize);
@@ -67,6 +71,12 @@ fn relocate_scoped(code: &str, candidates: &[(&str, String)], mut nested: bool) 
         let text = token.text(code);
         if body.contains(&index) {
             match text {
+                "goto" if allow_goto => has_goto = true,
+                // Treat every colon as a potential target. This also
+                // declines some harmless ternary expressions.
+                ":" if allow_goto => {
+                    labels.insert(index);
+                }
                 "#" | "goto" | "asm" | "__asm__" | "__asm" | "offsetof" | "__builtin_offsetof" => {
                     return None;
                 }
@@ -150,6 +160,9 @@ fn relocate_scoped(code: &str, candidates: &[(&str, String)], mut nested: bool) 
             continue;
         }
         let assign = next.index;
+        if has_goto && (seen.addressed || labels.range(assign..=seen.last).next().is_some()) {
+            continue;
+        }
         if !matches!(
             tokens.get(assign.wrapping_sub(1))?.text(code),
             "{" | "}" | ";"

@@ -147,3 +147,29 @@ fn macros_globals_shadowing_and_nonbare_declarations_decline() {
             .is_none()
     );
 }
+
+#[test]
+fn region_gotos_must_not_bypass_a_local_initializer() {
+    let region = |body: &str| {
+        let input = code(&format!("    uint64_t value0;\n{body}"));
+        let output = relocate_scoped(&input, &[("value0", "uint64_t".into())], true).unwrap();
+        (input, output)
+    };
+    for body in [
+        "    goto shared;\n    value0 = input;\nshared:; return value0;",
+        "    goto shared;\n    for (;;) { value0 = input; shared:; use(value0); }",
+        "    goto start;\nstart:; value0 = input; save(&value0);",
+        "    goto start;\nstart:; if (input) { value0 = input; } return value0;",
+    ] {
+        let (input, output) = region(body);
+        assert_eq!(input, output);
+    }
+    for body in [
+        "    goto start;\nstart:; value0 = input; return value0;",
+        "    for (;;) { value0 = input; use(value0); goto end; } end:; return 0;",
+        "    value0 = input; if(value0) goto end; use(value0); end:; return 0;",
+    ] {
+        let (_, output) = region(body);
+        assert!(output.contains("uint64_t value0 = input;"), "{output}");
+    }
+}
