@@ -48,6 +48,18 @@ pub(super) fn recover(
     notes
 }
 
+struct ResultSite {
+    pc: u64,
+    value: u32,
+    taken_at: Option<u64>,
+}
+
+fn writes_result(i: &IrInstruction) -> bool {
+    i.assignments
+        .iter()
+        .any(|a| a.destination == Place::Register(Reg(x86::RAX)))
+}
+
 struct Store {
     pc: u64,
     base: Reg,
@@ -152,10 +164,7 @@ impl Path<'_> {
                     Instruction::Core(_) | Instruction::Vector(_) => {}
                     _ => return None,
                 }
-                if i.assignments
-                    .iter()
-                    .any(|a| a.destination == Place::Register(Reg(x86::RAX)))
-                {
+                if writes_result(i) {
                     return None;
                 }
             }
@@ -170,13 +179,23 @@ impl Path<'_> {
         None
     }
 
-    fn result(&self, block: &BasicBlock, join: u64) -> Option<(u64, u32)> {
+    fn result(&self, block: &BasicBlock, join: u64) -> Option<ResultSite> {
         let body = self.body(block);
-        let producer = match body {
-            [.., i, j] if j.control == Control::Jump(join) && j.assignments.is_empty() => i,
-            [.., i] if i.control == Control::Next && block.end == join => i,
+        let last = body.last()?;
+        let taken_at = match last.control {
+            Control::Jump(target) if target == join => None,
+            Control::Next if block.end == join => None,
+            Control::Branch { target, .. } if target == join => Some(last.address),
             _ => return None,
         };
+        // Find the last actual definition on this edge. Opaque effects,
+        // including calls, must stop the search even with an empty shape.
+        let producer = body.iter().rev().take(32).find(|i| {
+            !matches!(
+                self.instructions[&i.address],
+                Instruction::Core(_) | Instruction::Vector(_)
+            ) || writes_result(i)
+        })?;
         let decoded = x86::decode_at(self.bytes(producer)?, producer.address).ok()?;
         let Instruction::Core(core) = self.instructions[&producer.address] else {
             return None;
@@ -201,7 +220,11 @@ impl Path<'_> {
             } if destination == eax && source == eax => 0,
             _ => return None,
         };
-        Some((producer.address, value))
+        Some(ResultSite {
+            pc: producer.address,
+            value,
+            taken_at,
+        })
     }
 
     fn record(&self, block: &BasicBlock, notes: &mut Notes) -> Option<()> {
@@ -212,8 +235,8 @@ impl Path<'_> {
             .iter()
             .filter_map(|&p| self.result(self.function.shape.cfg().block(p), block.start))
             .collect();
-        let first = results.first()?.1;
-        if !results.iter().any(|&(_, value)| value != first) {
+        let first = results.first()?.value;
+        if !results.iter().any(|r| r.value != first) {
             return None;
         }
         let base = stores[0].base.0;
@@ -233,14 +256,22 @@ impl Path<'_> {
             )
             .unwrap();
         }
-        for (pc, value) in results {
+        for ResultSite {
+            pc,
+            value,
+            taken_at,
+        } in results
+        {
+            let guard = taken_at
+                .map(|branch| format!(" if taken at {branch:#x}"))
+                .unwrap_or_default();
             let signed = value as i32;
             let name = signed.to_string().replace('-', "neg");
             notes.suffixes.insert(pc, format!("_result_i32_{name}"));
             notes.comments.insert(
                 pc,
                 format!(
-                    " /* eax = {value:#x} (i32 {signed}), writeback {:#x} */",
+                    " /* eax = {value:#x} (i32 {signed}), writeback {:#x}{guard} */",
                     block.start
                 ),
             );

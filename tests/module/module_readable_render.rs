@@ -323,7 +323,9 @@ fn shared_writeback_names_preserve_step_entry_and_require_a_contiguous_result_pa
     cmpl $0,(%rdi)
     je empty
     mov $-7,%eax
-    jmp save
+    mov %ecx,%edx
+    jne save
+    jmp rest
 empty:
     xor %eax,%eax
 save:
@@ -335,6 +337,7 @@ save:
     let m = with_irreducible_tail(&scratch, source);
     let output = nirvana::module_readable::emit_c_with_locals(&m).unwrap();
     assert!(output.code.contains("_result_i32_neg7: ;"));
+    assert!(output.code.contains(" if taken at 0x"));
     assert!(output.code.contains("_result_i32_0: ;"));
     assert!(output.code.contains("_writeback: ;"));
     assert!(
@@ -348,7 +351,13 @@ save:
     let mut states = m.initial_registers();
     states[0] = 0x1234_5678_9abc_def0;
     let mut cases = Vec::new();
-    for i in m.program.instructions() {
+    // Other ELF functions can contain a RET before main.
+    for i in m
+        .program
+        .instructions()
+        .iter()
+        .filter(|i| i.address() >= m.program.entry())
+    {
         for flag in [0, 1] {
             for budget in [1, 4, 32] {
                 cases.push(Case {
@@ -363,11 +372,13 @@ save:
             break;
         }
     }
+    assert_eq!(cases.len(), 13 * 2 * 3);
+    assert_eq!(cases[0].pc, m.program.entry());
     let expected: Vec<_> = cases
         .iter()
         .map(|c| module_fixture::expected_with_state(&m, c, Some(&states)).0)
         .collect();
-    module_fixture::check_generated_with_state(
+    let comparisons = module_fixture::check_generated_with_state(
         &m,
         &cases,
         &expected,
@@ -376,12 +387,14 @@ save:
         &[64],
         Some(&states),
     );
+    assert_eq!(comparisons, 468);
     for broken in [
         source.replace("20(%rdi)", "24(%rdi)"),
         source.replace("20(%rdi)", "16(%rdi)"),
         source.replace("    ret", "    mov $9,%eax\n    ret"),
         source.replace("    movups", "    add $4,%rdi\n    movups"),
         source.replace("mov $-7,%eax", "mov $0,%eax"),
+        source.replace("mov %ecx,%edx", "mov %ecx,%eax"),
     ] {
         let m = with_irreducible_tail(&scratch, &broken);
         let output = nirvana::module_readable::emit_c_with_locals(&m).unwrap();

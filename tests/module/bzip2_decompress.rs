@@ -188,6 +188,9 @@ fn header_wait_and_instruction_suspension() {
     assert!(body.contains("_result_i32_neg5: ; /* 0x1b144 */"));
     assert!(body.contains("eax = 0xfffffffb (i32 -5), writeback 0x1b260"));
     assert!(body.contains("eax = 0x0 (i32 0), writeback 0x1b260"));
+    assert!(body.contains("writeback 0x1b260 if taken at 0x1b0cf"));
+    assert!(body.contains("_result_i32_0: ; /* 0x1bdde */"));
+    assert_eq!(body.matches("), writeback 0x1b260").count(), 20);
     let save = body
         .split_once("_writeback: ; /* 0x1b260 */")
         .unwrap()

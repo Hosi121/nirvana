@@ -36,7 +36,7 @@ WRITEBACK = re.compile(
     r"/\* writeback r\[(\d+)\]\+(0x[0-9a-f]+)\.\.(0x[0-9a-f]+) "
     r"\((\d+) bytes, (\d+) stores\), r\[0\] to RET (0x[0-9a-f]+) on fallthrough \*/")
 FIELD = re.compile(r"/\* field r\[(\d+)\]\+(0x[0-9a-f]+) \((\d+) bytes\) \*/")
-RESULT = re.compile(r"/\* eax = (0x[0-9a-f]+) \(i32 (-?\d+)\), writeback (0x[0-9a-f]+) \*/")
+RESULT = re.compile(r"/\* eax = (0x[0-9a-f]+) \(i32 (-?\d+)\), writeback (0x[0-9a-f]+)(?: if taken at (0x[0-9a-f]+))? \*/")
 EXIT = ["default: s->status=2; goto nv_exit;", "}", "", "nv_exit: ;", "--f->depth;", "}"]
 
 
@@ -65,7 +65,12 @@ def writeback_report(steps, sites):
                 raise ValueError("invalid result label")
             if int(note[1], 16) != int(note[2]) % (1 << 32):
                 raise ValueError("inconsistent signed result")
-            results.append((note[3], dict(pc=pc, eax=note[1], i32=int(note[2]))))
+            result = dict(pc=pc, eax=note[1], i32=int(note[2]))
+            if note[4]:
+                if int(note[4], 16) not in sites:
+                    raise ValueError("missing conditional writeback edge")
+                result["taken_at"] = note[4]
+            results.append((note[3], result))
         for field in FIELD.finditer(line):
             if current is None or int(field[1]) != current["base_register"]:
                 raise ValueError("unexpected writeback field")

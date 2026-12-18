@@ -147,7 +147,7 @@ nv_resume: ;
 
     def test_writeback_joins_results_and_retains_execution_order(self):
         steps = [
-            ("0_result_i32_neg5", "/* eax = 0xfffffffb (i32 -5), writeback 0x3 */"),
+            ("0_result_i32_neg5", "/* eax = 0xfffffffb (i32 -5), writeback 0x3 if taken at 0x1 */"),
             ("1_result_i32_0", "/* eax = 0x0 (i32 0), writeback 0x3 */"),
             ("2_writeback", "/* writeback r[3]+0x0..0x13 (20 bytes, 2 stores), "
                             "r[0] to RET 0x5 on fallthrough */ /* field r[3]+0x10 (4 bytes) */"),
@@ -163,7 +163,10 @@ nv_resume: ;
         block, = profile(source.encode())["functions"][0]["writebacks"]
         self.assertEqual([s["offset"] for s in block["fields"]], ["0x10", "0x0"])
         self.assertEqual([r["i32"] for r in block["results"]], [-5, 0])
-        for bad in (source.replace("goto nv_step_2_writeback;", "goto nv_step_2;"),
+        self.assertEqual(block["results"][0]["taken_at"], "0x1")
+        self.assertNotIn("taken_at", block["results"][1])
+        for bad in (source.replace("if taken at 0x1", "if taken at 0x9"),
+                    source.replace("goto nv_step_2_writeback;", "goto nv_step_2;"),
                     source.replace("0xfffffffb", "0xfffffffa"),
                     source.replace("r[3]+0x10", "r[3]+0xf"),
                     source.replace("RET 0x5", "RET 0x6")):
