@@ -1,5 +1,46 @@
 use super::*;
 
+fn relocate(code: &str, candidates: &[(&str, String)]) -> Option<String> {
+    relocate_scoped(code, candidates, false)
+}
+
+#[test]
+fn move_to_the_block_that_owns_all_uses_on_every_visit() {
+    let candidates = [("value0", "uint64_t".into())];
+    let old = code(
+        "    uint64_t value0;\n    while (input) {\n        value0 = read8(input);\n        if (value0) { consume(value0); }\n    }\n    return input;",
+    );
+    let new = relocate_scoped(&old, &candidates, true).unwrap();
+    assert_eq!(
+        new,
+        old.replace("    uint64_t value0;\n", "")
+            .replace("value0 =", "uint64_t value0 =")
+    );
+    assert_eq!(relocate_scoped(&new, &candidates, true).unwrap(), new);
+    assert_eq!(relocate(&old, &candidates).unwrap(), old);
+}
+
+#[test]
+fn reject_cross_scope_lifetimes_skipped_definitions_and_escaping_addresses() {
+    for body in [
+        "while (input) { value0 = input; } return value0;",
+        "if (input) { value0 = input; } else { return value0; }",
+        "if (input) { value0 = input; } if (!input) { value0 = 3; }",
+        "while (input) { value0 = value0 + input; }",
+        "while (input) { if (input) value0 = input; }",
+        "while (input) { value0 = input; save(&(value0)); }",
+        "switch (input) { case 1: ; value0 = input; default: consume(value0); }",
+        "for (; value0 = input;) { consume(value0); }",
+    ] {
+        let old = code(&format!("    uint64_t value0;\n    {body}"));
+        assert_eq!(
+            relocate_scoped(&old, &[("value0", "uint64_t".into())], true).unwrap(),
+            old,
+            "{body}"
+        );
+    }
+}
+
 fn code(body: &str) -> String {
     format!("uint64_t nirvana_readable(uint64_t input) {{\n{body}\n}}\n")
 }

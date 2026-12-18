@@ -1,4 +1,4 @@
-//! Relocate bare declarations to the first standalone root assignment in the
+//! Relocate bare declarations to their first standalone assignment in the
 //! final C text. Every earlier lexical use blocks the move, including nested
 //! control. Types, expressions, evaluation sites and candidate scores stay fixed.
 //! Run after loop rewrites, which can remove or relocate earlier AST sites.
@@ -15,16 +15,18 @@ const MAX_DEPTH: usize = 256;
 #[derive(Clone, Copy)]
 struct Mention {
     index: usize,
-    root: bool,
+    scope: Option<usize>,
 }
 #[derive(Default)]
 struct Occurrences {
     first: Option<Mention>,
     next: Option<Mention>,
+    last: usize,
+    addressed: bool,
     outside: bool,
 }
 
-pub(super) fn finish(mut output: ReadableC) -> ReadableC {
+pub(super) fn finish(mut output: ReadableC, nested: bool) -> ReadableC {
     let candidates: Vec<_> = output
         .locals
         .iter()
@@ -35,7 +37,7 @@ pub(super) fn finish(mut output: ReadableC) -> ReadableC {
             )
         })
         .collect();
-    if let Some(code) = relocate(&output.code, &candidates)
+    if let Some(code) = relocate_scoped(&output.code, &candidates, nested)
         && code != output.code
     {
         output.selection_cost = Some(super::pipeline::render_cost(&output));
@@ -44,7 +46,7 @@ pub(super) fn finish(mut output: ReadableC) -> ReadableC {
     output
 }
 
-fn relocate(code: &str, candidates: &[(&str, String)]) -> Option<String> {
+fn relocate_scoped(code: &str, candidates: &[(&str, String)], mut nested: bool) -> Option<String> {
     if candidates.is_empty() || candidates.len() > MAX_LOCALS || name_operations(code) {
         return None;
     }
@@ -57,7 +59,10 @@ fn relocate(code: &str, candidates: &[(&str, String)]) -> Option<String> {
     if occurrences.len() != candidates.len() {
         return None;
     }
-    let (mut braces, mut parens, mut brackets) = (1usize, 0usize, 0usize);
+    let root = body.start.checked_sub(1)?;
+    let mut scopes = vec![root];
+    let mut ends = BTreeMap::new();
+    let (mut parens, mut brackets) = (0usize, 0usize);
     for (index, token) in tokens.iter().enumerate() {
         let text = token.text(code);
         if body.contains(&index) {
@@ -65,15 +70,20 @@ fn relocate(code: &str, candidates: &[(&str, String)]) -> Option<String> {
                 "#" | "goto" | "asm" | "__asm__" | "__asm" | "offsetof" | "__builtin_offsetof" => {
                     return None;
                 }
-                "{" => braces = braces.checked_add(1)?,
-                "}" => braces = braces.checked_sub(1)?,
+                // A case label can be entered without executing the first
+                // assignment in its enclosing block.
+                "case" | "default" => nested = false,
+                "{" => scopes.push(index),
+                "}" => {
+                    ends.insert(scopes.pop()?, index);
+                }
                 "(" => parens = parens.checked_add(1)?,
                 ")" => parens = parens.checked_sub(1)?,
                 "[" => brackets = brackets.checked_add(1)?,
                 "]" => brackets = brackets.checked_sub(1)?,
                 _ => {}
             }
-            if braces > MAX_DEPTH || parens > MAX_DEPTH || brackets > MAX_DEPTH {
+            if scopes.len() > MAX_DEPTH || parens > MAX_DEPTH || brackets > MAX_DEPTH {
                 return None;
             }
         }
@@ -86,8 +96,16 @@ fn relocate(code: &str, candidates: &[(&str, String)]) -> Option<String> {
             } else {
                 let mention = Mention {
                     index,
-                    root: braces == 1 && parens == 0 && brackets == 0,
+                    scope: (parens == 0 && brackets == 0).then_some(*scopes.last()?),
                 };
+                mentions.last = index;
+                // No shorter automatic lifetime for address-taken locals.
+                // Conservatively include binary '&' and extra parentheses.
+                mentions.addressed |= tokens[..index]
+                    .iter()
+                    .rev()
+                    .find(|t| t.text(code) != "(")
+                    .is_some_and(|t| t.text(code) == "&");
                 if mentions.first.is_none() {
                     mentions.first = Some(mention);
                 } else if mentions.next.is_none() {
@@ -96,7 +114,7 @@ fn relocate(code: &str, candidates: &[(&str, String)]) -> Option<String> {
             }
         }
     }
-    if braces != 1 || parens != 0 || brackets != 0 {
+    if scopes.as_slice() != [root] || parens != 0 || brackets != 0 {
         return None;
     }
     let mut edits = Vec::new();
@@ -105,7 +123,14 @@ fn relocate(code: &str, candidates: &[(&str, String)]) -> Option<String> {
         let (Some(first), Some(next)) = (seen.first, seen.next) else {
             continue;
         };
-        if seen.outside || !first.root || !next.root || first.index == 0 {
+        if seen.outside || first.scope != Some(root) || first.index == 0 {
+            continue;
+        }
+        let Some(scope) = next.scope else { continue };
+        // The first mention after the declaration must define the value
+        // on every visit to this block. Every later mention must stay inside
+        // its exact lexical extent, including uses in deeper branches.
+        if scope != root && (!nested || seen.addressed || seen.last >= *ends.get(&scope)?) {
             continue;
         }
         let type_token = tokens[first.index - 1];

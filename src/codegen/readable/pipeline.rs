@@ -58,7 +58,7 @@ pub fn emit_middle_c_with_storage_provenance(
 }
 
 fn finish(output: ReadableC) -> ReadableC {
-    super::late_declarations::finish(super::late_names::finish(output))
+    super::late_declarations::finish(super::late_names::finish(output), false)
 }
 
 fn emit_middle(
@@ -133,7 +133,8 @@ pub(in crate::codegen) fn emit_region(
             returns,
         },
     };
-    emit_readable(program, context).map(finish)
+    emit_readable(program, context)
+        .map(|output| super::late_declarations::finish(super::late_names::finish(output), true))
 }
 
 pub fn emit_readable_c(program: &Program) -> Result<ReadableC, ReadableError> {

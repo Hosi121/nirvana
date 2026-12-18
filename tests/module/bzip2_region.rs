@@ -106,6 +106,21 @@ fn header_slots_stop_at_the_exact_shared_pc_and_preserve_ram() {
             body.contains("while (nirvana_signed32(") && body.contains(") <= 7)"),
             "{body}"
         );
+        for exit in exits {
+            assert!(
+                body.contains(&format!("return UINT64_C({exit:#x});")),
+                "{body}"
+            );
+        }
+        assert!(
+            body.contains("if (consumed_low == 0) {") && !body.contains("continue;"),
+            "{body}"
+        );
+        assert!(
+            body.contains("uint32_t input_remaining = read32(")
+                && body.contains("uint32_t consumed_high = read32("),
+            "{body}"
+        );
         if slot == 2 {
             assert!(
                 body.contains(" < '1' || ") && body.contains(" > '9')"),
