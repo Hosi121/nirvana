@@ -96,6 +96,14 @@ fn header_slots_stop_at_the_exact_shared_pc_and_preserve_ram() {
             assert_eq!(output.parameters, [Reg(3), Reg(10)]);
         }
         assert!(output.structure_evidence.is_some());
+        for fact in [
+            "At 0x1b144 eax is set to -5 (i32) before 0x1b260.",
+            "At 0x1bab8 eax is set to 0 (i32) before 0x1b260.",
+            "At 0x1b260 the fallthrough path writes 108 bytes at r[3]+0xfa24..0xfa8f and reaches RET 0x1b33b with eax unchanged.",
+        ] {
+            assert_eq!(output.code.matches(fact).count(), 1, "{fact}");
+        }
+        assert!(!output.code.contains("At 0x1ae20 eax"));
         assert!(!output.code.contains("goto "));
         let body = output
             .code
@@ -332,6 +340,11 @@ fn slot16_compares_the_assembled_position_to_a_wrapping_signed_limit() {
     let region = module_region::recover_slot(&m, 16).unwrap();
     let output = region.emit().unwrap();
     assert_eq!(output.parameters, [Reg(3)]);
+    assert!(
+        output
+            .code
+            .contains("At 0x1ae20 eax is set to -4 (i32) before 0x1b260.")
+    );
     let body = output
         .code
         .split_once("uint64_t nirvana_readable(")

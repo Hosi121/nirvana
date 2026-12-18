@@ -151,7 +151,7 @@ fn recover_structured(
     Err(reason)
 }
 
-fn shape_instruction(instruction: &Instruction, end: u64) -> IrInstruction {
+pub(super) fn shape_instruction(instruction: &Instruction, end: u64) -> IrInstruction {
     match instruction {
         Instruction::StoreString { address, size, .. }
         | Instruction::MoveString { address, size, .. } => IrInstruction {

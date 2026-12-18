@@ -24,7 +24,7 @@ impl Notes {
 struct Path<'a> {
     module: &'a Module,
     instructions: &'a BTreeMap<u64, &'a Instruction>,
-    function: &'a FunctionPlan,
+    shape: &'a crate::model::ir::Program,
 }
 
 pub(super) fn recover(
@@ -37,15 +37,83 @@ pub(super) fn recover(
         let path = Path {
             module,
             instructions,
-            function,
+            shape: &function.shape,
         };
-        for block in function.shape.cfg().blocks() {
-            if block.predecessors.len() >= 2 && block.instructions.len() <= 96 {
-                path.record(block, &mut notes);
-            }
+        for group in path.groups() {
+            group.record(&mut notes);
         }
     }
     notes
+}
+
+/// Describe a potential continuation without pulling it into the slice.
+/// Build only a bounded control shape for the entry function. Failure here
+/// must not affect selection, executable IR, or boundary classification.
+pub(in crate::codegen) fn describe_exits(
+    module: &Module,
+    function: &crate::model::module_ir::Function,
+    exits: &std::collections::BTreeSet<u64>,
+) -> Option<Vec<String>> {
+    const LIMIT: usize = 8192;
+    if exits.is_empty() {
+        return None;
+    }
+    let end = function.address.checked_add(function.size)?;
+    let instructions: BTreeMap<_, _> = module
+        .program
+        .instructions()
+        .iter()
+        .filter(|i| (function.address..end).contains(&i.address()))
+        .take(LIMIT + 1)
+        .map(|i| (i.address(), i))
+        .collect();
+    if instructions.len() > LIMIT {
+        return None;
+    }
+    let shape = crate::model::ir::Program::new(
+        function.address,
+        module.program.register_count(),
+        instructions
+            .values()
+            .map(|i| crate::codegen::module_outline::shape_instruction(i, end))
+            .collect(),
+    )
+    .ok()?;
+    let path = Path {
+        module,
+        instructions: &instructions,
+        shape: &shape,
+    };
+    let mut text = Vec::new();
+    for group in path.groups() {
+        let before = text.len();
+        for result in &group.results {
+            // Only assert a value when this very definition is the first
+            // instruction outside the slice and the edge is unconditional.
+            if result.taken_at.is_none() && exits.contains(&result.pc) {
+                text.push(format!(
+                    "At {:#x} eax is set to {} (i32) before {:#x}.",
+                    result.pc, result.value as i32, group.pc
+                ));
+            }
+        }
+        if text.len() != before || exits.contains(&group.pc) {
+            text.push(format!(
+                "At {:#x} the fallthrough path writes {} bytes at r[{}]+{:#x}..{:#x} and reaches RET {:#x} with eax unchanged.",
+                group.pc,group.end-group.start,group.base,group.start,group.end-1,group.ret));
+        }
+    }
+    Some(text)
+}
+
+struct Group {
+    pc: u64,
+    base: usize,
+    start: u64,
+    end: u64,
+    ret: u64,
+    stores: Vec<Store>,
+    results: Vec<ResultSite>,
 }
 
 struct ResultSite {
@@ -89,7 +157,7 @@ impl Store {
 
 impl Path<'_> {
     fn body(&self, block: &BasicBlock) -> &[IrInstruction] {
-        &self.function.shape.instructions()[block.instructions.clone()]
+        &self.shape.instructions()[block.instructions.clone()]
     }
 
     fn bytes(&self, i: &IrInstruction) -> Option<&[u8]> {
@@ -152,7 +220,7 @@ impl Path<'_> {
     // Follow the lexical exit path only. An alternate branch (e.g. stack
     // check failure) need not reach RET and is deliberately left explicit.
     fn return_pc(&self, first: &BasicBlock) -> Option<u64> {
-        let cfg = self.function.shape.cfg();
+        let cfg = self.shape.cfg();
         let mut block = first;
         for _ in 0..=2 {
             if block.instructions.len() > 96 {
@@ -221,13 +289,22 @@ impl Path<'_> {
         })
     }
 
-    fn record(&self, block: &BasicBlock, notes: &mut Notes) -> Option<()> {
+    fn groups(&self) -> impl Iterator<Item = Group> {
+        self.shape
+            .cfg()
+            .blocks()
+            .iter()
+            .filter(|block| block.predecessors.len() >= 2 && block.instructions.len() <= 96)
+            .filter_map(|block| self.group(block))
+    }
+
+    fn group(&self, block: &BasicBlock) -> Option<Group> {
         let stores = self.stores(block)?;
         let ret = self.return_pc(block)?;
         let results: Vec<_> = block
             .predecessors
             .iter()
-            .filter_map(|&p| self.result(self.function.shape.cfg().block(p), block.start))
+            .filter_map(|&p| self.result(self.shape.cfg().block(p), block.start))
             .collect();
         let first = results.first()?.value;
         if !results.iter().any(|r| r.value != first) {
@@ -237,8 +314,31 @@ impl Path<'_> {
         let start = stores[0].offset;
         let last = stores.last()?;
         let end = last.offset + last.size;
-        notes.suffixes.insert(block.start, "_writeback".into());
-        notes.comments.insert(block.start, format!(
+        Some(Group {
+            pc: block.start,
+            base,
+            start,
+            end,
+            ret,
+            stores,
+            results,
+        })
+    }
+}
+
+impl Group {
+    fn record(self, notes: &mut Notes) {
+        let Self {
+            pc: join,
+            base,
+            start,
+            end,
+            ret,
+            stores,
+            results,
+        } = self;
+        notes.suffixes.insert(join, "_writeback".into());
+        notes.comments.insert(join, format!(
             " /* writeback r[{base}]+{start:#x}..{:#x} ({} bytes, {} stores), r[0] to RET {ret:#x} on fallthrough */",
             end - 1, end-start, stores.len()));
         for store in stores {
@@ -266,10 +366,9 @@ impl Path<'_> {
                 pc,
                 format!(
                     " /* eax = {value:#x} (i32 {signed}), writeback {:#x}{guard} */",
-                    block.start
+                    join
                 ),
             );
         }
-        Some(())
     }
 }

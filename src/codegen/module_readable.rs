@@ -14,6 +14,7 @@ mod resume;
 mod straight;
 mod writeback;
 use resume::resume_defaults;
+pub(super) use writeback::describe_exits;
 
 use std::collections::BTreeMap;
 use std::fmt::Write;

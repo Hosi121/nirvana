@@ -638,6 +638,112 @@ int main(void) {{
 }
 
 #[test]
+fn shared_exit_notes_require_exact_result_sites_and_a_contiguous_writeback() {
+    use nirvana::codegen::module_region::recover_slot;
+    let scratch = native::Scratch::new();
+    let asm = scratch.0.join("exit.S");
+    let binary = scratch.0.join("exit");
+    let source = r#"
+.text
+.globl fixture
+.type fixture,@function
+fixture:
+    mov (%rdi),%eax
+    and $3,%eax
+    lea table(%rip),%rdx
+    jmp *(%rdx,%rax,8)
+.Lfirst:
+    cmpl $0,4(%rdi)
+    je .Lzero
+    jmp .Lnegative
+.Lsecond:
+    cmpl $1,4(%rdi)
+    je .Lzero
+    jmp .Lnegative
+.Lzero:
+    xor %eax,%eax
+    jmp .Ljoin
+.Lnegative:
+    mov $-7,%eax
+.Ljoin:
+    movl $42,8(%rdi)
+    movl $33,12(%rdi)
+    ret
+.size fixture,.-fixture
+.data
+.align 8
+table:
+    .quad .Lfirst,.Lsecond,.Ljoin,.Lfirst
+.section .note.GNU-stack,"",@progbits
+"#;
+    let build = |code: &str| {
+        std::fs::write(&asm, code).unwrap();
+        fixture::build("cc", &asm, &binary, "-O2", false);
+        module_ir::lift_elf(
+            &std::fs::read(&binary).unwrap(),
+            "fixture",
+            LinkedOptions {
+                load_bias: 0,
+                stack_size: 4096,
+            },
+        )
+        .unwrap()
+    };
+    let mut m = build(source);
+    let region = recover_slot(&m, 0).unwrap();
+    assert_eq!(region.boundaries().len(), 2);
+    let join = m.jump_tables[0].entries[2].target;
+    let header = |text: &str| text.split_once("#include").unwrap().0.to_string();
+    let c = region.emit().unwrap();
+    let body = c.code.split_once("#include").unwrap().1;
+    for output in [&c.code, &region.emit_result().unwrap().code] {
+        let text = header(output);
+        for value in [0, -7] {
+            assert!(
+                text.contains(&format!("eax is set to {value} (i32) before {join:#x}.")),
+                "{text}"
+            );
+        }
+        assert!(
+            text.contains(&format!(
+                "At {join:#x} the fallthrough path writes 8 bytes at r[7]+0x8..0xf"
+            )),
+            "{text}"
+        );
+        assert!(
+            !output
+                .split_once(" nirvana_readable(")
+                .unwrap()
+                .1
+                .contains("write32(")
+        );
+    }
+    // The actual executable effects still match the original lift. If
+    // the initial bytes disagree, never attach the stale EAX value.
+    let producer = *region.boundaries().keys().last().unwrap();
+    let offset = m.image.memory_offset(producer, 5).unwrap();
+    m.image.memory[offset + 1] ^= 1;
+    let changed = recover_slot(&m, 0).unwrap().emit().unwrap();
+    assert!(!header(&changed.code).contains("eax is set"));
+    assert_eq!(changed.code.split_once("#include").unwrap().1, body);
+    for broken in [
+        source.replace("12(%rdi)", "16(%rdi)"),
+        source.replace("    ret", "    mov $9,%eax\n    ret"),
+        source.replace("mov $-7,%eax", "mov $0,%eax"),
+        source.replace("    movl $33", "    add $4,%rdi\n    movl $33"),
+    ] {
+        let m = build(&broken);
+        let c = recover_slot(&m, 0).unwrap().emit().unwrap();
+        assert!(
+            !header(&c.code).contains("the fallthrough path writes"),
+            "{}",
+            c.code
+        );
+        assert!(!header(&c.code).contains("eax is set"));
+    }
+}
+
+#[test]
 fn nested_refill_tests_a_signed_count_and_rejoins_the_outer_iteration() {
     let scratch = native::Scratch::new();
     let asm = scratch.0.join("nested.S");

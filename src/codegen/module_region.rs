@@ -22,6 +22,8 @@ pub struct Region {
     slots: BTreeMap<(u64, u64), Vec<u64>>,
     /// Branch selecting the entry in the initial image, outside this view.
     dispatch: Option<u64>,
+    /// Display-only consequences after a subset of shared exits.
+    continuations: Vec<String>,
 }
 
 impl Region {
@@ -75,6 +77,14 @@ impl Region {
         }
         for (exit, kind) in &self.boundaries {
             header.push_str(&format!("   Stop before {kind} at {exit:#x} ({exit}).\n"));
+        }
+        if !self.continuations.is_empty() {
+            header.push_str(
+                "   The following paths are outside this region and assume successful accesses.\n",
+            );
+            for action in &self.continuations {
+                header.push_str(&format!("   {action}\n"));
+            }
         }
         for ((base, target), indices) in &self.slots {
             header.push_str(&format!(
@@ -270,6 +280,15 @@ fn recover_inner(module: &Module, index: Option<u64>) -> Result<Region, String> 
         }
     }
     let program = Program::new(entry, src.register_count() + 1, code).map_err(|e| e.to_string())?;
+    let continuations = if dispatch.is_some() {
+        let exits = boundaries
+            .iter()
+            .filter_map(|(&pc, &kind)| (kind == "shared continuation").then_some(pc))
+            .collect();
+        super::module_readable::describe_exits(module, root, &exits).unwrap_or_default()
+    } else {
+        Vec::new()
+    };
     let region = Region {
         program,
         guards,
@@ -277,6 +296,7 @@ fn recover_inner(module: &Module, index: Option<u64>) -> Result<Region, String> 
         returns,
         slots,
         dispatch,
+        continuations,
     };
     validate_guards(module, &region)?;
     Ok(region)
