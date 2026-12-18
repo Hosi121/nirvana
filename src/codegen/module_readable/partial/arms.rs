@@ -1,25 +1,80 @@
-//! Turn a forward skip into an if arm without moving or duplicating a step.
-//! A resume label inside the arm still enters after the condition. The C
-//! braces introduce neither initialized storage nor a new loop destination.
+//! Each block keeps its original steps and explicit transfers. An if
+//! replaces the two transfers at one pure branch. Validate its two lexical
+//! successors (including the skip) before giving the plan to the printer.
 use super::*;
+use std::collections::BTreeSet;
 
+mod check;
+mod private;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Item {
+    Loop(BlockId),
+    EndLoop(BlockId),
+    Block(BlockId, Option<bool>), // Some(invert) opens an if
+    EndIf,
+}
+
+pub(super) fn plan<'a>(
+    function: &FunctionPlan,
+    events: &[Event],
+    flow: &impl Fn(BlockId) -> BlockFlow<'a>,
+) -> Result<Vec<Item>, String> {
+    let mut items = Vec::with_capacity(events.len());
+    let mut ends = Vec::new();
+    for (position, event) in events.iter().enumerate() {
+        while ends.last() == Some(&position) {
+            ends.pop();
+            items.push(Item::EndIf);
+        }
+        items.push(match *event {
+            Event::Open(id) => Item::Loop(id),
+            Event::Close(id) => Item::EndLoop(id),
+            Event::Block(id) => {
+                let arm = flow(id).arm(events, position, &ends)?;
+                if let Some(a) = arm {
+                    ends.push(a.end);
+                }
+                Item::Block(id, arm.map(|a| a.invert))
+            }
+        });
+    }
+    if let Some(candidate) = private::relocate(&items, flow)?
+        && check::valid(function, &candidate, flow)
+    {
+        return Ok(candidate);
+    }
+    if check::valid(function, &items, flow) {
+        return Ok(items);
+    }
+    // Keep the original checked loops and all explicit branches.
+    Ok(events
+        .iter()
+        .map(|event| match *event {
+            Event::Open(id) => Item::Loop(id),
+            Event::Close(id) => Item::EndLoop(id),
+            Event::Block(id) => Item::Block(id, None),
+        })
+        .collect())
+}
 const MAX_DEPTH: usize = 3;
 const MAX_BLOCKS: usize = 12;
 const MAX_STEPS: usize = 64;
 
 #[derive(Clone, Copy)]
-pub(super) struct Arm {
-    pub end: usize,
-    pub invert: bool,
+struct Arm {
+    end: usize,
+    invert: bool,
+}
+
+struct Split {
+    explicit: BlockId,
+    implicit: u64,
+    invert: bool,
 }
 
 impl BlockFlow<'_> {
-    pub(super) fn arm(
-        &self,
-        events: &[Event],
-        at: usize,
-        ends: &[usize],
-    ) -> Result<Option<Arm>, String> {
+    fn split(&self) -> Result<Option<Split>, String> {
         let shape = &self.function.shape;
         let cfg = shape.cfg();
         let block = cfg.block(self.from);
@@ -29,19 +84,39 @@ impl BlockFlow<'_> {
         };
         // Keep any reload through nv_resume explicit. Only a pure condition
         // can open a scope without an ordered-expression temporary.
-        if ends.len() >= MAX_DEPTH
-            || condition.uses_memory()
+        if condition.uses_memory()
             || self
                 .local
                 .is_some_and(|p| p.register_steps.contains(&last.address))
         {
             return Ok(None);
         }
-        let (skip, first, invert) = match (self.transfer(*target)?, self.transfer(block.end)?) {
-            (Transfer::Goto(id), Transfer::Fallthrough) => (id, block.end, true),
-            (Transfer::Fallthrough, Transfer::Goto(id)) => (id, *target, false),
-            _ => return Ok(None),
+        let (explicit, implicit, invert) =
+            match (self.transfer(*target)?, self.transfer(block.end)?) {
+                (Transfer::Goto(id), Transfer::Fallthrough) => (id, block.end, true),
+                (Transfer::Fallthrough, Transfer::Goto(id)) => (id, *target, false),
+                _ => return Ok(None),
+            };
+        Ok(Some(Split {
+            explicit,
+            implicit,
+            invert,
+        }))
+    }
+
+    fn arm(&self, events: &[Event], at: usize, ends: &[usize]) -> Result<Option<Arm>, String> {
+        if ends.len() >= MAX_DEPTH {
+            return Ok(None);
+        }
+        let Some(Split {
+            explicit: skip,
+            implicit: first,
+            invert,
+        }) = self.split()?
+        else {
+            return Ok(None);
         };
+        let cfg = self.function.shape.cfg();
         // Both lexical successors must match their exact CFG destinations.
         // An Open/Close event between them would cross a loop boundary.
         let limit = ends.last().copied().unwrap_or(events.len() - 1);

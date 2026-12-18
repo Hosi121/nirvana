@@ -1327,3 +1327,93 @@ wrapped:
         assert!(!c.contains("/* zero test at "));
     }
 }
+
+#[test]
+fn out_of_line_arm_keeps_private_steps_and_the_shared_continuation_distinct() {
+    use crate::support::module_fixture::{self, Case};
+    let scratch = native::Scratch::new();
+    let m = with_irreducible_tail(
+        &scratch,
+        r#"
+    mov (%rdi),%eax
+    cmp $3,%eax
+    ja .Lextra
+    addl $1,8(%rdi)
+.Lboth:
+    addl $2,16(%rdi)
+    jmp rest
+.Lextra:
+    movl $5,8(%rdi)
+    test $1,%eax
+    jnz .Lboth
+    addl $7,24(%rdi)
+    jmp .Lboth
+"#,
+    );
+    let pcs: Vec<_> = m
+        .program
+        .instructions()
+        .iter()
+        .map(|i| i.address())
+        .filter(|&pc| pc >= m.program.entry())
+        .take(12)
+        .collect();
+    for output in [
+        nirvana::module_readable::emit_c(&m).unwrap(),
+        nirvana::module_readable::emit_c_with_locals(&m).unwrap(),
+    ] {
+        let mut body = output.code.as_str();
+        for n in [0, 1, 2, 6, 7, 8, 9, 10, 3, 4, 5, 11] {
+            let marker = format!("nv_begin_step(f, {:#x})", pcs[n]);
+            assert_eq!(output.code.matches(&marker).count(), 1);
+            let (before, after) = body.split_once(&marker).unwrap();
+            if n == 6 {
+                assert!(before.contains("if (nv_pending) {\n"), "{before}");
+                assert!(!before.contains("goto nv_step_"), "{before}");
+            } else if n == 3 {
+                assert!(
+                    before.contains("goto nv_step_") && before.contains("\n    }"),
+                    "{before}"
+                );
+            }
+            body = after;
+        }
+    }
+    let mut regs = m.initial_registers();
+    regs[0] = 5;
+    regs[16..20].copy_from_slice(&[1, 0, 1, 0]);
+    let mut cases = Vec::new();
+    let mut expected = Vec::new();
+    for &pc in &pcs[..11] {
+        for value in [0, 3, 4, 5, u32::MAX as u64] {
+            for budget in [0, 1, 2, 5, 8, 64] {
+                let c = Case {
+                    pc,
+                    input: [value, 0, 0, 0],
+                    budget,
+                    patch: None,
+                };
+                let (row, _) = module_fixture::expected_with_state(&m, &c, Some(&regs));
+                if pc == pcs[0] && budget == 64 {
+                    assert_eq!(row[2], if value > 3 { 5 } else { 1 });
+                    assert_eq!(row[3], 2);
+                    assert_eq!(row[4], if value > 3 && value & 1 == 0 { 7 } else { 0 });
+                }
+                cases.push(c);
+                expected.push(row);
+            }
+        }
+    }
+    assert_eq!(
+        module_fixture::check_generated_with_state(
+            &m,
+            &cases,
+            &expected,
+            &scratch.0,
+            true,
+            &[64],
+            Some(&regs)
+        ),
+        330 * 6
+    );
+}

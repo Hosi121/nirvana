@@ -6,7 +6,7 @@ use crate::codegen::goto_layout::loops::{Event, Transfer};
 use crate::control_flow::cfg::BlockId;
 
 mod arms;
-use arms::Arm;
+use arms::Item;
 
 struct BlockFlow<'a> {
     notes: &'a writeback::Notes,
@@ -55,7 +55,7 @@ impl BlockFlow<'_> {
     fn end(
         &self,
         pending: bool,
-        arm: Option<Arm>,
+        arm: Option<bool>,
         expr: &Expressions,
         indent: usize,
         code: &mut String,
@@ -97,7 +97,7 @@ impl BlockFlow<'_> {
                 if pending {
                     line(code, indent, "if (nv_pending) {");
                 } else {
-                    let (prefix, suffix) = if arm.is_some_and(|a| a.invert) {
+                    let (prefix, suffix) = if arm == Some(true) {
                         ("if (!(", ")) {")
                     } else {
                         ("if (", ") {")
@@ -172,36 +172,30 @@ impl Renderer<'_> {
         };
         let roles = &self.roles.comparisons;
         let mut indent = 1;
-        let mut ends = Vec::new();
-        for (position, event) in events.iter().enumerate() {
-            while ends.last() == Some(&position) {
-                ends.pop();
-                indent -= 1;
-                line(code, indent, "}");
-            }
-            match *event {
-                Event::Open(_) => {
+        let flow = |from| BlockFlow {
+            notes: self.notes,
+            function,
+            loops: layout,
+            from,
+            local,
+        };
+        for item in arms::plan(function, events, &flow)? {
+            match item {
+                Item::Loop(_) => {
                     line(code, indent, "for (;;) {");
                     indent += 1;
                 }
-                Event::Close(_) => {
+                Item::EndIf | Item::EndLoop(_) => {
                     indent -= 1;
                     line(code, indent, "}");
                 }
-                Event::Block(from) => {
+                Item::Block(from, arm) => {
                     let block = cfg.block(from);
-                    let flow = BlockFlow {
-                        notes: self.notes,
-                        function,
-                        loops: layout,
-                        from,
-                        local,
-                    };
+                    let flow = flow(from);
                     let sites = &function.sites[block.instructions.clone()];
                     let last = &function.shape.instructions()[block.instructions.end - 1];
-                    let arm = flow.arm(events, position, &ends)?;
                     let inverted = if let Some(arm) = arm {
-                        Some(arm.invert)
+                        Some(arm)
                     } else if let Control::Branch { target, .. } = last.control {
                         let invert = flow.action(last.address, target)?.is_none();
                         if invert && flow.action(last.address, block.end)?.is_none() {
@@ -263,14 +257,13 @@ impl Renderer<'_> {
                         }
                     }
                     flow.end(producer.is_some(), arm, expr, indent, code)?;
-                    if let Some(arm) = arm {
-                        ends.push(arm.end);
+                    if arm.is_some() {
                         indent += 1;
                     }
                 }
             }
         }
-        if indent != 1 || !ends.is_empty() {
+        if indent != 1 {
             return Err("unclosed module condition or loop".into());
         }
         Ok(rechecks)
