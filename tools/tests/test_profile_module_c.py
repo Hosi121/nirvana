@@ -145,6 +145,31 @@ nv_resume: ;
             with self.assertRaises(ValueError):
                 profile(bad.encode())
 
+    def test_writeback_joins_results_and_retains_execution_order(self):
+        steps = [
+            ("0_result_i32_neg5", "/* eax = 0xfffffffb (i32 -5), writeback 0x3 */"),
+            ("1_result_i32_0", "/* eax = 0x0 (i32 0), writeback 0x3 */"),
+            ("2_writeback", "/* writeback r[3]+0x0..0x13 (20 bytes, 2 stores), "
+                            "r[0] to RET 0x5 on fallthrough */ /* field r[3]+0x10 (4 bytes) */"),
+            ("3", "/* field r[3]+0x0 (16 bytes) */"),
+            ("4", ""),
+        ]
+        body = "".join(f"    nv_step_{label}: ; /* {pc:#x} */\n    s->pc=UINT64_C({pc}); {note}\n"
+                       for pc, (label, note) in enumerate(steps, 1))
+        resume = "".join(f"    case UINT64_C({pc}): goto nv_step_{label};\n"
+                         for pc, (label, _) in enumerate(steps, 1))
+        source = (PREFIX + FALLBACK.split("    nv_step_0:")[0] + body
+                  + "nv_resume: ;\n    switch(s->pc) {\n" + resume + EXIT + MAIN)
+        block, = profile(source.encode())["functions"][0]["writebacks"]
+        self.assertEqual([s["offset"] for s in block["fields"]], ["0x10", "0x0"])
+        self.assertEqual([r["i32"] for r in block["results"]], [-5, 0])
+        for bad in (source.replace("goto nv_step_2_writeback;", "goto nv_step_2;"),
+                    source.replace("0xfffffffb", "0xfffffffa"),
+                    source.replace("r[3]+0x10", "r[3]+0xf"),
+                    source.replace("RET 0x5", "RET 0x6")):
+            with self.assertRaises(ValueError):
+                profile(bad.encode())
+
     def test_invalid_or_truncated(self):
         for source in ("int main(void) {}", PREFIX + MAIN, SOURCE[:-3],
                        SOURCE.replace("nv_resume: ;", "resume:"),

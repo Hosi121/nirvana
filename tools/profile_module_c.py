@@ -11,7 +11,8 @@ the size of emitted code. Body gotos exclude the resume switch itself.
 partial_loop_heads lists the first guest PC of each local loop recovered
 in a fallback body. comparisons links each sequential comparison to its
 source and branch PCs. The optional inferred_operand gives static evidence
-for a role, not the provenance of an arbitrary resume value.
+for a role, not the provenance of an arbitrary resume value. Writebacks
+list stores in instruction order and only the recognized EAX setters.
 """
 import argparse
 from collections import Counter
@@ -22,13 +23,20 @@ import re
 
 
 HEADER = re.compile(r"/\* function (.*) at (0x[0-9a-f]+), size \d+ \*/")
-STEP = re.compile(r"nv_step_(\d+): ; /\* (0x[0-9a-f]+) \*/")
-CASE = re.compile(r"case UINT64_C\((\d+)\):(?: goto nv_step_(\d+);)?")
+LABEL = r"(\d+(?:_writeback|_result_i32_(?:neg)?\d+)?)"
+STEP = re.compile(r"nv_step_" + LABEL + r": ; /\* (0x[0-9a-f]+) \*/")
+CASE = re.compile(r"case UINT64_C\((\d+)\):(?: goto nv_step_" + LABEL + r";)?")
+JUMP = re.compile(r"goto nv_step_" + LABEL + r";")
 RELOAD = re.compile(r"(?:v_\d+|phi_tmp|phi_condition) = r\[\d+\];")
 ROLE = re.compile(
     r"const (?:u?int32_t) (?P<name>\w+) = (?P<value>[^;]+); /\* inferred: "
     r"(?P<field>r\[\d+\][+-]0x[0-9a-f]+), load (?P<load_pc>0x[0-9a-f]+), "
     r"store (?P<store_pc>0x[0-9a-f]+) \*/")
+WRITEBACK = re.compile(
+    r"/\* writeback r\[(\d+)\]\+(0x[0-9a-f]+)\.\.(0x[0-9a-f]+) "
+    r"\((\d+) bytes, (\d+) stores\), r\[0\] to RET (0x[0-9a-f]+) on fallthrough \*/")
+FIELD = re.compile(r"/\* field r\[(\d+)\]\+(0x[0-9a-f]+) \((\d+) bytes\) \*/")
+RESULT = re.compile(r"/\* eax = (0x[0-9a-f]+) \(i32 (-?\d+)\), writeback (0x[0-9a-f]+) \*/")
 EXIT = ["default: s->status=2; goto nv_exit;", "}", "", "nv_exit: ;", "--f->depth;", "}"]
 
 
@@ -36,6 +44,50 @@ def unescape(comment):
     # module_emit::comment escapes every nonprintable byte and slash.
     return re.sub(rb"\\x([0-9a-f]{2})", lambda m: bytes([int(m[1], 16)]),
                   comment.encode("ascii")).decode("utf-8")
+
+
+def writeback_report(steps, sites):
+    blocks = {}
+    results = []
+    current = None
+    for pc, label, line in steps:
+        if label.endswith("_writeback"):
+            note = WRITEBACK.search(line)
+            if not note or current is not None or pc in blocks:
+                raise ValueError("invalid writeback block")
+            current = dict(pc=pc, base_register=int(note[1]), first=note[2], last=note[3],
+                           size=int(note[4]), store_count=int(note[5]), return_pc=note[6],
+                           fields=[], results=[])
+            blocks[pc] = current
+        if "_result_i32_" in label:
+            note = RESULT.search(line)
+            if not note or label.split("_result_i32_")[1] != note[2].replace("-", "neg"):
+                raise ValueError("invalid result label")
+            if int(note[1], 16) != int(note[2]) % (1 << 32):
+                raise ValueError("inconsistent signed result")
+            results.append((note[3], dict(pc=pc, eax=note[1], i32=int(note[2]))))
+        for field in FIELD.finditer(line):
+            if current is None or int(field[1]) != current["base_register"]:
+                raise ValueError("unexpected writeback field")
+            current["fields"].append(dict(pc=pc, offset=field[2], size=int(field[3])))
+            if len(current["fields"]) == current["store_count"]:
+                current = None
+    for target, result in results:
+        if target not in blocks:
+            raise ValueError("unknown writeback target")
+        blocks[target]["results"].append(result)
+    for block in blocks.values():
+        if int(block["return_pc"], 16) not in sites or len({r["eax"] for r in block["results"]}) < 2:
+            raise ValueError("missing writeback exit or distinct results")
+        start = cursor = int(block["first"], 16)
+        for field in sorted(block["fields"], key=lambda f: int(f["offset"], 16)):
+            if cursor != int(field["offset"], 16) or field["size"] == 0:
+                raise ValueError("writeback fields overlap or have gaps")
+            cursor += field["size"]
+        if (cursor - start != block["size"] or cursor - 1 != int(block["last"], 16)
+                or len(block["fields"]) != block["store_count"]):
+            raise ValueError("writeback range mismatch")
+    return list(blocks.values())
 
 
 def profile_function(lines, start_line):
@@ -51,6 +103,7 @@ def profile_function(lines, start_line):
     reasons = {"goto": None, "locals": None}
     loop_heads = []
     comparisons = []
+    writeback_steps = []
     current_pc = pending = None
     step_gotos = resume_gotos = exit_gotos = 0
     for i in range(2, resume):
@@ -61,6 +114,8 @@ def profile_function(lines, start_line):
                 if "branch_pc" in pending:
                     raise ValueError("comparison spans more than two steps")
                 pending["branch_pc"] = current_pc
+            if "_" in match[1] or "/* field " in lines[i + 1]:
+                writeback_steps.append((current_pc, match[1], lines[i + 1]))
             sites.setdefault(int(current_pc, 16), match[1])
             steps += 1
             if lines[i - 1] == "for (;;) {":
@@ -120,7 +175,7 @@ def profile_function(lines, start_line):
             while RELOAD.fullmatch(lines[i]):
                 reloads[lines[i]] += 1
                 i += 1
-            jump = re.fullmatch(r"goto nv_step_(\d+);", lines[i])
+            jump = JUMP.fullmatch(lines[i])
             if not jump:
                 raise ValueError("expected resume jump")
             label = jump[1]
@@ -142,6 +197,7 @@ def profile_function(lines, start_line):
                 body_step_gotos=step_gotos, body_resume_gotos=resume_gotos,
                 body_exit_gotos=exit_gotos, partial_loop_heads=loop_heads,
                 direct_comparisons=len(comparisons), comparisons=comparisons,
+                writebacks=writeback_report(writeback_steps, sites),
                 register_only_pcs=inline if register_only else [],
                 resume_start_line=start_line + resume, resume_lines=i + 2 - resume,
                 resume_defaults=defaults, most_repeated_reloads=hottest,

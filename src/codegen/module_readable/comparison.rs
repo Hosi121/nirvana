@@ -99,7 +99,7 @@ impl<'a> Pair<'a> {
             n if n > i32::MAX as u64 => format!("UINT64_C({n})"),
             n => n.to_string(),
         };
-        step_header(code, indent, address, self.producer.label);
+        step_header(renderer.notes, code, indent, address, self.producer.label);
         let outer = indent;
         let (lhs, indent) = if let Some(role) = role {
             let ty = if c.signed { "int32_t" } else { "uint32_t" };

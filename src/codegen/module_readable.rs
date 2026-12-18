@@ -9,6 +9,7 @@ mod comparison;
 mod partial;
 mod refill;
 mod resume;
+mod writeback;
 use resume::resume_defaults;
 
 use std::collections::BTreeMap;
@@ -93,7 +94,9 @@ fn render(module: &Module, locals: Option<&module_local_plan::Plan>) -> Result<C
         .iter()
         .map(|instruction| (instruction.address(), instruction))
         .collect();
+    let notes = writeback::recover(module, &instructions, &plan);
     let mut renderer = Renderer {
+        notes: &notes,
         module,
         plan: &plan,
         instructions,
@@ -303,6 +306,7 @@ fn render(module: &Module, locals: Option<&module_local_plan::Plan>) -> Result<C
 }
 
 struct Renderer<'a> {
+    notes: &'a writeback::Notes,
     module: &'a Module,
     plan: &'a Plan,
     instructions: BTreeMap<u64, &'a Instruction>,
@@ -318,11 +322,16 @@ fn use_guards(local: Option<&Locals>) -> bool {
     local.is_none_or(|p| !p.register_steps.is_empty())
 }
 
-fn guarded_jump(local: Option<&Locals>, target: u64, label: usize) -> String {
+fn guarded_jump(
+    notes: &writeback::Notes,
+    local: Option<&Locals>,
+    target: u64,
+    label: usize,
+) -> String {
     if local.is_some_and(|p| p.steps.contains_key(&target)) {
         "goto nv_resume;".into()
     } else {
-        format!("goto nv_step_{label};")
+        format!("goto nv_step_{label}{};", notes.suffix(target))
     }
 }
 
@@ -457,6 +466,7 @@ impl Renderer<'_> {
         }
         code.push_str("    switch(s->pc) {\n");
         for (address, label) in &function.resumes {
+            let suffix = self.notes.suffix(*address);
             if let Some(local) = local.filter(|p| !p.register_steps.contains(address)) {
                 let step = local
                     .steps
@@ -477,9 +487,13 @@ impl Renderer<'_> {
                         ),
                     );
                 }
-                line(code, 2, &format!("goto nv_step_{label};"));
+                line(code, 2, &format!("goto nv_step_{label}{suffix};"));
             } else {
-                writeln!(code, "    case UINT64_C({address}): goto nv_step_{label};").unwrap();
+                writeln!(
+                    code,
+                    "    case UINT64_C({address}): goto nv_step_{label}{suffix};"
+                )
+                .unwrap();
             }
         }
         code.push_str(
@@ -624,7 +638,7 @@ impl Renderer<'_> {
             .instructions
             .get(&address)
             .ok_or("module step lacks original instruction")?;
-        step_header(code, indent, address, label);
+        step_header(self.notes, code, indent, address, label);
         line(code, indent, "{");
         let inner = indent + 1;
         let named = local.filter(|p| !p.register_steps.contains(&address));
@@ -762,7 +776,7 @@ impl Renderer<'_> {
                             inner + 1,
                             &format!(
                                 "case UINT64_C({target}): {}",
-                                guarded_jump(local, *target, *label)
+                                guarded_jump(self.notes, local, *target, *label)
                             ),
                         );
                     }
@@ -927,7 +941,7 @@ impl Renderer<'_> {
                         indent + 3,
                         &format!(
                             "if(nv_target==UINT64_C({target})) {}",
-                            guarded_jump(local, target, label)
+                            guarded_jump(self.notes, local, target, label)
                         ),
                     );
                 }
@@ -957,13 +971,26 @@ impl Renderer<'_> {
     }
 }
 
-fn step_header(code: &mut String, indent: usize, address: u64, label: usize) {
+fn step_header(
+    notes: &writeback::Notes,
+    code: &mut String,
+    indent: usize,
+    address: u64,
+    label: usize,
+) {
     line(
         code,
         indent,
-        &format!("nv_step_{label}: ; /* {address:#x} */"),
+        &format!(
+            "nv_step_{label}{}: ; /* {address:#x} */",
+            notes.suffix(address)
+        ),
     );
-    line(code, indent, &format!("s->pc=UINT64_C({address});"));
+    line(
+        code,
+        indent,
+        &format!("s->pc=UINT64_C({address});{}", notes.comment(address)),
+    );
     line(code, indent, "if(!nv_step(s)) goto nv_exit;");
 }
 

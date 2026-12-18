@@ -6,6 +6,7 @@ use crate::codegen::goto_layout::loops::{Event, LoopLayout, Transfer};
 use crate::control_flow::cfg::BlockId;
 
 struct BlockFlow<'a> {
+    notes: &'a writeback::Notes,
     function: &'a FunctionPlan,
     loops: Option<&'a LoopLayout>,
     from: BlockId,
@@ -40,7 +41,11 @@ impl BlockFlow<'_> {
             Transfer::Fallthrough => None,
             Transfer::Continue => Some("continue;".into()),
             Transfer::Break => Some("break;".into()),
-            Transfer::Goto(_) => Some(format!("goto nv_step_{};", self.function.resumes[&target])),
+            Transfer::Goto(_) => Some(format!(
+                "goto nv_step_{}{};",
+                self.function.resumes[&target],
+                self.notes.suffix(target)
+            )),
         })
     }
 
@@ -163,6 +168,7 @@ impl Renderer<'_> {
                 Event::Block(from) => {
                     let block = cfg.block(from);
                     let flow = BlockFlow {
+                        notes: self.notes,
                         function,
                         loops: layout.as_ref(),
                         from,

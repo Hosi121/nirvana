@@ -181,6 +181,28 @@ fn header_wait_and_instruction_suspension() {
     assert!(iteration.contains("break;"));
     assert!(iteration.contains("/* 0x1b166 */"));
     assert!(iteration.contains("/* 0x1bd50 */"));
+    // The shared writeback is reached with different EAX values. Keep
+    // the order of the vector and scalar stores, including interior reentry.
+    assert!(iteration.contains("_result_i32_0;"));
+    assert!(body.contains("_result_i32_0: ; /* 0x1bab8 */"));
+    assert!(body.contains("_result_i32_neg5: ; /* 0x1b144 */"));
+    assert!(body.contains("eax = 0xfffffffb (i32 -5), writeback 0x1b260"));
+    assert!(body.contains("eax = 0x0 (i32 0), writeback 0x1b260"));
+    let save = body
+        .split_once("_writeback: ; /* 0x1b260 */")
+        .unwrap()
+        .1
+        .split_once("/* 0x1b313 */")
+        .unwrap()
+        .0;
+    assert!(
+        save.contains("writeback r[3]+0xfa24..0xfa8f (108 bytes, 17 stores), r[0] to RET 0x1b33b")
+    );
+    assert_eq!(save.matches("/* field r[3]").count(), 17);
+    assert!(
+        save.find("field r[3]+0xfa88 (8 bytes)").unwrap()
+            < save.find("field r[3]+0xfa24 (16 bytes)").unwrap()
+    );
     assert!(body.matches("goto nv_step_").count() < 500);
     assert!(
         output

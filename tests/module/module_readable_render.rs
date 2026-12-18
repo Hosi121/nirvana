@@ -314,6 +314,84 @@ all_done:
 }
 
 #[test]
+fn shared_writeback_names_preserve_step_entry_and_require_a_contiguous_result_path() {
+    use crate::support::module_fixture::{self, Case};
+    let scratch = native::Scratch::new();
+    let source = r#"
+    test %r8d,%r8d
+    jnz rest
+    cmpl $0,(%rdi)
+    je empty
+    mov $-7,%eax
+    jmp save
+empty:
+    xor %eax,%eax
+save:
+    movl $42,20(%rdi)
+    movups %xmm0,4(%rdi)
+    mov %esi,0(%rdi)
+    ret
+"#;
+    let m = with_irreducible_tail(&scratch, source);
+    let output = nirvana::module_readable::emit_c_with_locals(&m).unwrap();
+    assert!(output.code.contains("_result_i32_neg7: ;"));
+    assert!(output.code.contains("_result_i32_0: ;"));
+    assert!(output.code.contains("_writeback: ;"));
+    assert!(
+        output
+            .code
+            .contains("writeback r[7]+0x0..0x17 (24 bytes, 3 stores)")
+    );
+    assert!(output.code.contains("field r[7]+0x4 (16 bytes)"));
+    // Jump directly to every PC in the two arms and the save sequence.
+    // Entering the jump with a different RAX must not install a constant.
+    let mut states = m.initial_registers();
+    states[0] = 0x1234_5678_9abc_def0;
+    let mut cases = Vec::new();
+    for i in m.program.instructions() {
+        for flag in [0, 1] {
+            for budget in [1, 4, 32] {
+                cases.push(Case {
+                    pc: i.address(),
+                    input: [flag, 2, 3, 4],
+                    budget,
+                    patch: None,
+                });
+            }
+        }
+        if matches!(i, module_ir::Instruction::Return { .. }) {
+            break;
+        }
+    }
+    let expected: Vec<_> = cases
+        .iter()
+        .map(|c| module_fixture::expected_with_state(&m, c, Some(&states)).0)
+        .collect();
+    module_fixture::check_generated_with_state(
+        &m,
+        &cases,
+        &expected,
+        &scratch.0,
+        true,
+        &[64],
+        Some(&states),
+    );
+    for broken in [
+        source.replace("20(%rdi)", "24(%rdi)"),
+        source.replace("20(%rdi)", "16(%rdi)"),
+        source.replace("    ret", "    mov $9,%eax\n    ret"),
+        source.replace("    movups", "    add $4,%rdi\n    movups"),
+        source.replace("mov $-7,%eax", "mov $0,%eax"),
+    ] {
+        let m = with_irreducible_tail(&scratch, &broken);
+        let output = nirvana::module_readable::emit_c_with_locals(&m).unwrap();
+        assert!(output.report.goto_functions > 0);
+        assert!(!output.code.contains("_writeback: ;"));
+        assert!(!output.code.contains("_result_i32_"));
+    }
+}
+
+#[test]
 fn refill_roles_require_matching_reads_updates_and_stores() {
     use crate::support::module_fixture::{self, Case};
     let scratch = native::Scratch::new();
