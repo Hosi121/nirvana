@@ -224,6 +224,67 @@ fn a_foreign_routing_projection_cannot_hide_source_effects() {
 }
 
 #[test]
+fn step_chains_join_whole_loops_and_keep_unreachable_cycles_explicit() {
+    let branch = |target| Control::Branch {
+        target,
+        condition: Expr::Register(Reg(0)),
+    };
+    let end = || Control::Return(Expr::Register(Reg(0)));
+    let controls = [
+        Control::Jump(4),
+        end(),
+        Control::Jump(0),
+        end(),
+        branch(4),
+        Control::Jump(3),
+        Control::Jump(8),
+        end(),
+        Control::Jump(6),
+    ];
+    let program = Program::new(
+        0,
+        1,
+        controls
+            .into_iter()
+            .enumerate()
+            .map(|(n, control)| IrInstruction {
+                address: n as u64,
+                size: 1,
+                assignments: vec![],
+                control,
+            })
+            .collect(),
+    )
+    .unwrap();
+    let at = |n| program.cfg().block_at(n).unwrap();
+    let mut layout = LoopLayout::for_steps(&program).unwrap();
+    for (from, to) in [(0, 4), (5, 3)] {
+        assert_eq!(
+            layout.transfer(at(from), at(to)),
+            Some(Transfer::Fallthrough)
+        );
+    }
+    assert_eq!(layout.transfer(at(2), at(0)), Some(Transfer::Goto(at(0))));
+    assert_eq!(layout.transfer(at(4), at(5)), Some(Transfer::Break));
+    assert_eq!(layout.goto_count(), 2);
+    assert_eq!(layout.loop_count(), 1);
+    assert!(check::validate_steps(&program, &layout));
+    // Independently perturb just the lexical successor of the loop.
+    let a = layout
+        .events
+        .iter()
+        .position(|e| *e == Event::Block(at(5)))
+        .unwrap();
+    let b = layout
+        .events
+        .iter()
+        .position(|e| *e == Event::Block(at(1)))
+        .unwrap();
+    layout.events.swap(a, b);
+    assert!(!check::validate_steps(&program, &layout));
+}
+
+#[test]
 fn step_layout_keeps_empty_jumps_and_reentry_only_blocks() {
     let mut instructions = nested().instructions().to_vec();
     // The inner loop has an extra entry from a block invisible to dominance.

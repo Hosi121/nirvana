@@ -8,6 +8,7 @@ use crate::control_flow::cfg::BlockId;
 use crate::model::ir::{Control, Program};
 use std::collections::{BTreeMap, BTreeSet};
 
+mod chains;
 mod check;
 #[cfg(test)]
 mod tests;
@@ -136,7 +137,17 @@ impl LoopLayout {
         let flat = all_steps(program);
         let kept = flat.blocks.iter().copied().collect();
         let layout = Self::arrange(program, &flat, &kept, &regions)?;
-        check::validate_steps(program, &layout).then_some(layout)
+        if !check::validate_steps(program, &layout) {
+            return None;
+        }
+        if let Some(events) = chains::propose(program, &layout)
+            && let Some(joined) = Self::classify(program, &flat, events)
+            && joined.goto_count() < layout.goto_count()
+            && check::validate_steps(program, &joined)
+        {
+            return Some(joined);
+        }
+        Some(layout)
     }
 
     fn arrange(
@@ -147,6 +158,10 @@ impl LoopLayout {
     ) -> Option<Self> {
         let mut events = Vec::new();
         schedule(flat.blocks(), kept, None, regions, &mut events);
+        Self::classify(program, flat, events)
+    }
+
+    fn classify(program: &Program, flat: &GotoLayout, events: Vec<Event>) -> Option<Self> {
         let mut closing = BTreeMap::new();
         for (index, event) in events.iter().enumerate() {
             if let Event::Close(header) = event {

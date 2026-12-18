@@ -633,6 +633,82 @@ nonadjacent:
 }
 
 #[test]
+fn chained_loop_preserves_each_interior_entry_and_budget() {
+    use crate::support::module_fixture::{self, Case};
+    let scratch = native::Scratch::new();
+    let m = with_irreducible_tail(
+        &scratch,
+        r#"
+    mov $3,%ecx
+    jmp .Lcount
+.Lafter:
+    addl $7,16(%rdi)
+    jmp rest
+.Lcount:
+    sub $1,%ecx
+    jnz .Lcount
+    jmp .Lafter
+"#,
+    );
+    let pcs = m
+        .program
+        .instructions()
+        .iter()
+        .map(|i| i.address())
+        .filter(|&pc| pc >= m.program.entry())
+        .take(8)
+        .collect::<Vec<_>>();
+    assert_eq!(pcs.len(), 8);
+    for output in [
+        nirvana::module_readable::emit_c(&m).unwrap(),
+        nirvana::module_readable::emit_c_with_locals(&m).unwrap(),
+    ] {
+        let mut body = output.code.as_str();
+        for n in [0, 1, 4, 5, 6, 2, 3, 7] {
+            let (before, after) = body
+                .split_once(&format!("nv_begin_step(f, {:#x})", pcs[n]))
+                .unwrap();
+            if n != 0 {
+                assert!(!before.contains("goto nv_step_"), "{before}");
+            }
+            body = after;
+        }
+    }
+    let mut regs = m.initial_registers();
+    regs[1] = 2;
+    regs[16..20].copy_from_slice(&[1, 0, 1, 0]);
+    let mut cases = vec![];
+    let mut expected = vec![];
+    for &pc in &pcs[..7] {
+        for value in [0, 1, u32::MAX as u64] {
+            for budget in [0, 1, 2, 3, 5, 7, 11, 64] {
+                let c = Case {
+                    pc,
+                    input: [value, 1, value, 0],
+                    budget,
+                    patch: None,
+                };
+                let (row, _) = module_fixture::expected_with_state(&m, &c, Some(&regs));
+                cases.push(c);
+                expected.push(row);
+            }
+        }
+    }
+    assert_eq!(
+        module_fixture::check_generated_with_state(
+            &m,
+            &cases,
+            &expected,
+            &scratch.0,
+            true,
+            &[64],
+            Some(&regs)
+        ),
+        168 * 6
+    );
+}
+
+#[test]
 fn forward_skips_form_nested_if_arms_with_independent_resume_points() {
     use crate::support::module_fixture::{self, Case};
     let scratch = native::Scratch::new();
