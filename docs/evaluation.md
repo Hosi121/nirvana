@@ -93,16 +93,21 @@ NIRVANA_CLANG=clang-18 python3 tools/dev.py cargo test --locked --test module --
 
 #### 元のライブラリと生成したCを実行する
 
-[実行テスト](../tests/module/transfer.rs)では、下記の手順で用意したELFとソース配布物のSHA-256を検査し、[zlib](../tests/fixtures/transfer/adler32.c) と [LibYAML](../tests/fixtures/transfer/yaml-event.c) の比較用プログラムから元の関数を呼びます。GCCで生成Cを編集せずO0・O2の厳格なC11とUBSanで検査しました。
+[実行テスト](../tests/module/transfer.rs)では、下記の手順で用意したELFとソース配布物のSHA-256を検査し、[チェックサム](../tests/fixtures/transfer/adler32.c)、[復号表](../tests/fixtures/transfer/inflate-table.c)、[イベント解放](../tests/fixtures/transfer/yaml-event.c)の比較用プログラムから元の関数を呼びます。生成Cを編集せず、GCCのO0・O2で厳格なC11とUBSanを使って検査しました。
 
 | 入口 | 入力 | 元の関数と照合した動作 | IRで通った位置 |
 | --- | ---: | --- | ---: |
 | `adler32_z` | 73 | 返り値を1バイトずつの独立した計算とも照合 | 297/297、RET全4箇所 |
+| `inflate_table` | 116 | 返り値、ルートのビット数、次の空き位置、作業配列と復号表の全バイト | 336/344 |
 | `yaml_event_delete` | 26 | 51回の解放の順序とイベント全体のゼロ化 | 71/78 |
 
 `adler32_z` にはNULLによる初期化、長さ0〜11,105、16と5,552の前後、異なる初期値・バイト列・アラインメントを含めました。保存レジスタと入力を含むスタック外のメモリも検査します。`yaml_event_delete` には公開APIで作った10種類のイベントを使い、版指定、タグの個数、アンカー、途中にゼロを含む値を変えました。元の関数の `free` を記録し、アドレスをゲストRAMへ対応付けます。IRと生成Cの外部処理は解放要求を記録します。解放後のアドレス再利用は再現しません。
 
-99入力のそれぞれで、再開用CはIRと停止状態・PC・命令数・残予算・解放列・全レジスタ・全RAMを比較します。領域Cは同じ入力から最初の境界まで実行し、そのPCと全RAM、RETなら直前のRAXを比較します。2形式と2最適化段階で計396件が一致しました。呼出しで止まった領域の結果には、その先の解放や書込みを含めません。
+[復号表の入力](../tests/module/transfer/inflate_table.rs)には3種類の符号、空の表、長さ15の符号を含む木、固定符号、まばらな分布、過剰・不完全な組合せを含めました。元の関数では正常終了74件、不正な組合せ10件、容量不足32件となり、容量不足のうち24件でテーブルに一部書き込んでから戻りました。呼出し前に未使用領域を同じ値で埋め、途中の書込みと境界外の変更も照合します。
+
+215入力のそれぞれで、再開用CはIRと停止状態・PC・命令数・残予算・解放列・全レジスタ・全RAMを比較します。領域Cは同じ入力から最初の境界まで実行し、そのPCと全RAM、RETなら直前のRAXを比較します。2形式と2最適化段階で計860件が一致しました。呼出しで止まった領域の結果には、その先の解放や書込みを含めません。
+
+別に [`inflate` の冒頭](../tests/module/transfer/zlib.rs)は、最初のCALL直前の `0x1b5a9` まで18命令を比較しました。スタック位置と初期値を変えた16入力について、独立に組み立てた152 byteのフレームには保存レジスタ、引数、TLS guard、2つの固定表のアドレスが入ります。IRと領域CのPCと全RAMが一致し、CはO0とO2の計32件が通りました。展開結果の検査はこの比較の範囲外です。
 
 ```sh
 NIRVANA_TRANSFER_INPUTS="$INPUTS" python3 tools/dev.py cargo test --locked \
@@ -128,9 +133,18 @@ python3 tools/dev.py run --keep -- python3 tools/audit_module_entries.py \
 
 2回の出力先をそれぞれ `BEFORE` と `AFTER` に指定します。[比較器](../tools/compare_module_recovery.py)は各出力の長さとハッシュ、診断、コマンド、入力名とELFのハッシュを記録と照合します。[再開位置](../tools/profile_module_c.py)の一致は、各関数の命令ラベルと再開表の対応を検査した上で、PCの集合を入口ごと、さらに呼び先を含むモジュールごとにハッシュ化して判定します。これだけでは各値や副作用が同じかどうかは分かりません。
 
+`module-ir` のファイルのSHA-256が異なる場合、命令のDebug表記について空白と閉じ括弧直前のカンマを除いた比較も `debug_tokens` に記録します。関数・importの行はそのまま比較します。文字列を含む命令や空白で単語が連続する形式にはこの比較を適用しません。
+
 ```sh
 python3 tools/compare_module_recovery.py "$BEFORE" "$AFTER" \
   --manifest tools/corpora/large-module-entries-transfer-v1.json
+```
+
+[領域の計測器](../examples/measure_module_region.rs)は入口の各命令を、既知の辺をたどって処理に含めた位置 `included`、実行直前に止まる位置 `stop-before`、その領域の外側 `outside` に分けます。合成した比較命令は除き、連結した部分は元のPCへ展開します。静的な範囲なので、実行した入力が全経路を通ったか、最終的にCを出せたかは別に検査します。
+
+```sh
+python3 tools/dev.py cargo build --locked --example measure_module_region
+target/debug/examples/measure_module_region "$INPUTS/zlib/minigzip" inflate_table
 ```
 
 ### 大きいcatalogの実体化
