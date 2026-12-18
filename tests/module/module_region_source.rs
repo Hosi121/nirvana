@@ -545,3 +545,87 @@ int main(void) {{
     m.jump_tables.clear();
     assert!(recover_slot(&m, 0).unwrap_err().contains("no table"));
 }
+
+#[test]
+fn slot_executes_register_lanes_and_exits_before_a_checked_vector_access() {
+    let scratch = native::Scratch::new();
+    let asm = scratch.0.join("vector-slots.S");
+    let binary = scratch.0.join("vector-slots");
+    std::fs::write(
+        &asm,
+        r#"
+.text
+.globl fixture
+.type fixture,@function
+fixture:
+    and $3,%eax
+    lea table(%rip),%rdx
+    jmp *(%rdx,%rax,8)
+.Lvector:
+    movd %xmm0,%eax
+    movq %rax,%xmm1
+    paddq %xmm1,%xmm1
+    paddq %xmm1,%xmm1
+    paddq %xmm1,%xmm1
+    movq %xmm1,%rax
+    mov %rax,8(%rdi)
+    movaps %xmm3,(%rdi)
+    ret
+.Lone:
+    mov $1,%eax
+    ret
+.Ltwo:
+    mov $2,%eax
+    ret
+.size fixture,.-fixture
+.data
+.align 8
+table:
+    .quad .Lvector,.Lone,.Ltwo,.Lvector
+.section .note.GNU-stack,"",@progbits
+"#,
+    )
+    .unwrap();
+    fixture::build("cc", &asm, &binary, "-O2", false);
+    let m = module_ir::lift_elf(
+        &std::fs::read(&binary).unwrap(),
+        "fixture",
+        LinkedOptions {
+            load_bias: 0,
+            stack_size: 4096,
+        },
+    )
+    .unwrap();
+    let region = nirvana::codegen::module_region::recover_slot(&m, 0).unwrap();
+    let pc = m
+        .program
+        .instructions()
+        .iter()
+        .find(|i| matches!(i,module_ir::Instruction::Vector(v) if v.memory.is_some()))
+        .unwrap()
+        .address();
+    assert_eq!(region.boundaries().len(), 1);
+    assert_eq!(region.boundaries()[&pc], "module effect");
+    let c = region.emit_result().unwrap();
+    assert_eq!(c.parameters, [nirvana::ir::Reg(7), nirvana::ir::Reg(32)]);
+    let harness = format!(
+        r#"
+#include <assert.h>
+#include <string.h>
+int main(void) {{
+    uint64_t inputs[]={{0,1,0xffffffff,UINT64_C(0x12345678ffffffff),UINT64_MAX}};
+    for (size_t i=0;i<sizeof(inputs)/sizeof(inputs[0]);++i) {{
+        uint8_t memory[16]={{0}},expected[16]={{0}};
+        uint64_t shifted=(inputs[i] & UINT64_C(0xffffffff)) << 3;
+        memcpy(expected+8,&shifted,8);
+        struct nirvana_result r=nirvana_readable(33,inputs[i],memory,33,sizeof(memory));
+        assert(!r.returned && r.pc=={pc});
+        assert(!memcmp(memory,expected,sizeof(memory)));
+    }}
+}}
+"#
+    );
+    let source = scratch.0.join("vector.c");
+    std::fs::write(&source, c.code + &harness).unwrap();
+    compile_region(&source, &scratch.0.join("check-vector"), None, &[]);
+}

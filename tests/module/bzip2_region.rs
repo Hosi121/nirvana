@@ -2,7 +2,7 @@
 //! Compare that projection to the original module stopped *before* each exit.
 use crate::support::native;
 use nirvana::{
-    codegen::module_region,
+    codegen::{module_region, readable::ReadableC},
     ir::Reg,
     linked_elf::LinkedOptions,
     module_ir::{self, Limit, Limits, RejectImports, Status},
@@ -55,9 +55,7 @@ fn after_byte(mut memory: [u8; 256], slot: u64) -> [u8; 256] {
     memory
 }
 
-#[test]
-#[ignore = "requires pinned bzip2 ELF; see docs/evaluation.md"]
-fn header_slots_stop_at_the_exact_shared_pc_and_preserve_ram() {
+fn decompress() -> module_ir::Module {
     let path = std::env::var_os("NIRVANA_BZIP2_ELF").expect("set NIRVANA_BZIP2_ELF");
     let m = module_ir::lift_elf(
         &std::fs::read(path).unwrap(),
@@ -66,14 +64,18 @@ fn header_slots_stop_at_the_exact_shared_pc_and_preserve_ram() {
     )
     .unwrap();
     assert_eq!(m.program.entry(), 0x19bd0);
+    m
+}
+
+#[test]
+#[ignore = "requires pinned bzip2 ELF; see docs/evaluation.md"]
+fn header_slots_stop_at_the_exact_shared_pc_and_preserve_ram() {
+    let m = decompress();
     assert!(
         module_region::recover(&m)
             .unwrap_err()
             .contains("source instruction limit")
     );
-    let scratch = native::Scratch::new();
-    let source = scratch.0.join("slot.c");
-    let binary = scratch.0.join("slot");
     let mut total = 0;
     for (slot, entry, wanted, success) in [
         (0, 0x1b150, b'Z', 0x1b0e3),
@@ -87,14 +89,12 @@ fn header_slots_stop_at_the_exact_shared_pc_and_preserve_ram() {
         assert_eq!(region.boundaries().len(), 3);
         assert!(exits.iter().all(|pc| region.boundaries().contains_key(pc)));
         let output = region.emit().unwrap();
-        let stack = if slot == 2 {
+        if slot == 2 {
             assert_eq!(region.boundaries()[&success], "module effect");
             assert_eq!(output.parameters, [Reg(3), Reg(4), Reg(10)]);
-            format!("UINT64_C({}), ", BASE + STACK as u64)
         } else {
             assert_eq!(output.parameters, [Reg(3), Reg(10)]);
-            String::new()
-        };
+        }
         assert!(output.structure_evidence.is_some());
         assert!(!output.code.contains("goto "));
         let body = output
@@ -117,7 +117,7 @@ fn header_slots_stop_at_the_exact_shared_pc_and_preserve_ram() {
                 "{body}"
             );
         }
-        let mut packets = Vec::new();
+        let mut probe = Probe::<256>::new(&m, &region, &output);
         let mut cases = Vec::new();
         for byte in 0..=255 {
             cases.push((
@@ -175,69 +175,115 @@ fn header_slots_stop_at_the_exact_shared_pc_and_preserve_ram() {
             regs[3] = BASE + STATE as u64;
             regs[4] = BASE + STACK as u64;
             regs[10] = BASE + *stream as u64;
-            let mut inputs = regs.clone();
-            inputs.resize(p.register_count(), 0);
-            let view = p.execute_with_memory(&inputs, BASE, memory, 128).unwrap();
-            let (&exit, trace) = view.trace.split_last().unwrap();
+            let (exit, ram) = probe.record(&regs, memory);
             assert!(exits.contains(&exit));
-            assert_eq!(view.value, exit);
             if let Some(expected) = expected_pc {
                 assert_eq!(exit, *expected);
             }
-            let observed = m
-                .program
-                .run_from(
-                    entry,
-                    &regs,
-                    BASE,
-                    memory,
-                    Limits {
-                        instructions: trace.len(),
-                        imports: 0,
-                    },
-                    &mut RejectImports,
-                )
-                .unwrap();
-            assert_eq!(observed.status, Status::Suspended(Limit::Instructions));
-            assert_eq!(observed.pc, exit);
-            assert_eq!(observed.state.trace, trace);
-            assert_eq!(observed.state.memory, view.memory);
             if index < 256 {
-                assert_eq!(
-                    observed.state.memory,
-                    after_byte(*memory, slot),
-                    "slot {slot} byte {index}"
-                );
+                assert_eq!(ram, after_byte(*memory, slot), "slot {slot} byte {index}");
             }
-            packets.extend_from_slice(&regs[10].to_le_bytes());
-            packets.extend_from_slice(memory);
-            packets.extend_from_slice(&exit.to_le_bytes());
-            packets.extend_from_slice(&observed.state.memory);
         }
+        total += probe.check(slot);
+    }
+    assert_eq!(total, 1752);
+}
+
+// Drive every parameter using its original register index. Each packet
+// compares an instruction prefix, a region execution and two C executions.
+struct Probe<'a, const N: usize> {
+    m: &'a module_ir::Module,
+    region: &'a module_region::Region,
+    output: &'a ReadableC,
+    packets: Vec<u8>,
+    count: usize,
+}
+
+impl<'a, const N: usize> Probe<'a, N> {
+    fn new(
+        m: &'a module_ir::Module,
+        region: &'a module_region::Region,
+        output: &'a ReadableC,
+    ) -> Self {
+        assert!(!output.parameters.is_empty());
+        Self {
+            m,
+            region,
+            output,
+            packets: vec![],
+            count: 0,
+        }
+    }
+
+    fn record(&mut self, regs: &[u64], memory: &[u8; N]) -> (u64, Vec<u8>) {
+        let p = self.region.program();
+        let entry = p.cfg().block(p.cfg().entry()).start;
+        let mut inputs = regs.to_vec();
+        inputs.resize(p.register_count(), 0);
+        let view = p.execute_with_memory(&inputs, BASE, memory, 4096).unwrap();
+        let (&exit, trace) = view.trace.split_last().unwrap();
+        assert!(self.region.boundaries().contains_key(&exit));
+        assert_eq!(view.value, exit);
+        let observed = self
+            .m
+            .program
+            .run_from(
+                entry,
+                regs,
+                BASE,
+                memory,
+                Limits {
+                    instructions: trace.len(),
+                    imports: 0,
+                },
+                &mut RejectImports,
+            )
+            .unwrap();
+        assert_eq!(observed.status, Status::Suspended(Limit::Instructions));
+        assert_eq!(observed.pc, exit);
+        assert_eq!(observed.state.trace, trace);
+        assert!(observed.state.memory == view.memory);
+        for reg in &self.output.parameters {
+            self.packets.extend_from_slice(&regs[reg.0].to_le_bytes());
+        }
+        self.packets.extend_from_slice(memory);
+        self.packets.extend_from_slice(&exit.to_le_bytes());
+        self.packets.extend_from_slice(&observed.state.memory);
+        self.count += 1;
+        (exit, observed.state.memory)
+    }
+    fn check(self, slot: u64) -> usize {
+        let scratch = native::Scratch::new();
+        let source = scratch.0.join("slot.c");
+        let binary = scratch.0.join("slot");
+        let params = self.output.parameters.len();
+        let args = (0..params)
+            .map(|i| format!("args[{i}]"))
+            .collect::<Vec<_>>()
+            .join(", ");
         let harness = format!(
             r#"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
 int main(void) {{
-    uint64_t stream, pc;
-    uint8_t memory[256], expected[256];
+    uint64_t args[{params}], pc;
+    uint8_t memory[{N}], expected[{N}];
     for (unsigned i=0; i<{}; ++i) {{
-        assert(fread(&stream, sizeof(stream), 1, stdin)==1);
+        assert(fread(args, sizeof(args), 1, stdin)==1);
         assert(fread(memory, sizeof(memory), 1, stdin)==1);
         assert(fread(&pc, sizeof(pc), 1, stdin)==1);
         assert(fread(expected, sizeof(expected), 1, stdin)==1);
-        uint64_t result = nirvana_readable(UINT64_C({}), {stack}stream, memory, UINT64_C({BASE}), sizeof(memory));
+        uint64_t result = nirvana_readable({args}, memory, UINT64_C({BASE}), sizeof(memory));
         assert(result == pc);
         assert(!memcmp(memory, expected, sizeof(memory)));
     }}
     assert(getchar()==EOF);
 }}
 "#,
-            cases.len(),
-            BASE + STATE as u64
+            self.count
         );
-        std::fs::write(&source, output.code + &harness).unwrap();
+        std::fs::write(&source, self.output.code.clone() + &harness).unwrap();
         for opt in ["-O0", "-O2"] {
             native::compile_c(
                 &source,
@@ -246,7 +292,7 @@ int main(void) {{
             );
             let result = native::run_output_bytes(
                 &binary,
-                Some(&packets),
+                Some(&self.packets),
                 std::time::Duration::from_secs(5),
             );
             assert!(
@@ -254,8 +300,92 @@ int main(void) {{
                 "slot {slot}, {opt}: {}",
                 String::from_utf8_lossy(&result.stderr)
             );
-            total += cases.len();
         }
+        self.count * 2
     }
-    assert_eq!(total, 1752);
+}
+
+// Slots 17, 18 and 21 load the live bit count and recover the current
+// index from XMM0. The high 96 bits must not affect MOVD's integer output.
+#[test]
+#[ignore = "requires pinned bzip2 ELF; see docs/evaluation.md"]
+fn vector_index_slots_unpack_bitmaps_and_selector_runs() {
+    const SP: usize = 0x7000;
+    const Z: usize = 0x7800;
+    const BYTES: usize = 0x7900;
+    let m = decompress();
+    let mut total = 0;
+    for (slot, entry, state) in [(17, 0x1b1c0, 28_u32), (18, 0x1a6e0, 29), (21, 0x1b1d0, 32)] {
+        let region = module_region::recover_slot(&m, slot).unwrap();
+        let cfg = region.program().cfg();
+        assert_eq!(cfg.block(cfg.entry()).start, entry);
+        let output = region.emit().unwrap();
+        assert!(
+            output.parameters.contains(&Reg(32)),
+            "slot {slot}: {:?}",
+            output.parameters
+        );
+        assert!(!output.parameters.contains(&Reg(33)));
+        assert!(
+            output.code.contains("for (;;)") || output.code.contains("while ("),
+            "slot {slot}"
+        );
+        let mut probe = Probe::<32768>::new(&m, &region, &output);
+        let mut exits = std::collections::BTreeSet::new();
+        for index in [0_u32, 1, 7, 15] {
+            for (bits, available, byte) in [
+                (0u32, 0u32, 0u8),
+                (0, 1, 0x00),
+                (0, 1, 0xff),
+                (0, 2, 0xa5),
+                (1, 1, 0x80),
+                (8, 0, 0xff),
+                (16, 0, 0xff),
+                (u32::MAX, 2, 0x55),
+                (0x8000_0000, 1, 0x55),
+            ] {
+                let mut regs = m.initial_registers();
+                regs[3] = BASE + STATE as u64;
+                regs[4] = BASE + SP as u64;
+                regs[12] = 6;
+                regs[14] = u64::from(index) + 1;
+                regs[32] = 0xffff_8888_0000_0000 | u64::from(index);
+                regs[33] = u64::MAX;
+                let mut ram = [0u8; 32768];
+                ram[STATE..STATE + 8].copy_from_slice(&(BASE + Z as u64).to_le_bytes());
+                ram[STATE + 32..STATE + 36].copy_from_slice(&0x1357_9bdf_u32.to_le_bytes());
+                ram[STATE + 36..STATE + 40].copy_from_slice(&bits.to_le_bytes());
+                ram[Z..Z + 8].copy_from_slice(&(BASE + BYTES as u64).to_le_bytes());
+                ram[Z + 8..Z + 12].copy_from_slice(&available.to_le_bytes());
+                ram[Z + 12..Z + 20].fill(255);
+                ram[BYTES..BYTES + 2].copy_from_slice(&[byte, 0x3c]);
+                let (exit, memory) = probe.record(&regs, &ram);
+                exits.insert(exit);
+                assert_eq!(
+                    memory[STATE + 8..STATE + 12],
+                    state.to_le_bytes(),
+                    "slot {slot}"
+                );
+                if bits == 0 && available == 2 && byte == 0xa5 {
+                    let offset = match slot {
+                        17 => STATE + 0xd7c,
+                        18 => STATE + 0xc7c + 16 * index as usize,
+                        21 => {
+                            assert_eq!(memory[STATE + 0x651e + index as usize], 1);
+                            continue;
+                        }
+                        _ => unreachable!(),
+                    };
+                    let first = if slot == 17 { index as usize } else { 0 };
+                    let expected: Vec<u8> = (0..16 - first)
+                        .map(|n| ((0xa53c_u16 >> (15 - n)) & 1) as u8)
+                        .collect();
+                    assert_eq!(&memory[offset + first..offset + 16], expected);
+                }
+            }
+        }
+        assert!(exits.len() >= 2, "slot {slot}: {exits:x?}");
+        total += probe.check(slot);
+    }
+    assert_eq!(total, 216);
 }

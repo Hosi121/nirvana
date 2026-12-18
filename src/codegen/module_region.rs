@@ -192,6 +192,10 @@ fn recover_inner(module: &Module, index: Option<u64>) -> Result<Region, String> 
                 code.push(i.clone());
                 continue;
             }
+            Instruction::Vector(v) if dispatch.is_some() && slot::register_only(v) => {
+                code.push(v.clone().into_checked_core().map_err(|e| e.to_string())?);
+                continue;
+            }
             Instruction::ConditionalTransfer {
                 condition, target, ..
             } => {

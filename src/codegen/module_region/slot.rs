@@ -31,6 +31,16 @@ fn initial_target(
     Some(table.bias.wrapping_add(offset))
 }
 
+// Register-only vector instructions already have a complete, sequential
+// IR expansion. Keep memory operations as exits: a vector preflight checks
+// the full access and its alignment before even the first half can commit.
+pub(super) fn register_only(v: &crate::x86::VectorInstruction) -> bool {
+    v.memory.is_none()
+        && v.assignments.iter().all(|a| {
+            matches!(a.destination, crate::ir::Place::Register(_)) && !a.value.uses_memory()
+        })
+}
+
 fn direct(i: &Instruction, through_effects: bool) -> [Option<u64>; 2] {
     let next = i.address().checked_add(u64::from(i.size()));
     let done = [None, None];
@@ -42,6 +52,7 @@ fn direct(i: &Instruction, through_effects: bool) -> [Option<u64>; 2] {
             Control::Return(_) => done,
         },
         Instruction::ConditionalTransfer { .. } => [next, None],
+        Instruction::Vector(v) if register_only(v) => [next, None],
         // A peer may reach shared code via a normal continuation. The
         // selected scalar view itself stops before such an effect.
         Instruction::Transfer { link, .. } if through_effects => [*link, None],
@@ -112,11 +123,14 @@ pub(super) fn select(module: &Module, body: &mut Body<'_>, slot: u64) -> Result<
     let mut prefix = BTreeSet::new();
     let mut cursor = entry;
     while !peers.contains(&cursor) && prefix.insert(cursor) {
-        let Some(i @ Instruction::Core(core)) = body.get(&cursor).copied() else {
+        let Some(i) = body.get(&cursor).copied() else {
             break;
         };
-        if !matches!(core.control, Control::Jump(_) | Control::Next) {
-            break;
+        match i {
+            Instruction::Core(core) if matches!(core.control, Control::Jump(_) | Control::Next) => {
+            }
+            Instruction::Vector(v) if register_only(v) => {}
+            _ => break,
         }
         let [Some(next), None] = direct(i, false) else {
             break;
