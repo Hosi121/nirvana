@@ -1086,6 +1086,19 @@ fn entry_projection_reaches_all_states_and_observes_actual_targets_and_ram() {
             1
         );
         assert_eq!(output.code.matches("!refill_byte(").count(), 41);
+        for fragment in [
+            "uint32_t state = read32(bit_state + 8);",
+            "uint32_t state_index = (uint64_t)state - 11;",
+            "switch ((uint64_t)target_pc)",
+            "goto state_11;",
+            "state_11:;",
+            "goto write_state;",
+        ] {
+            assert!(output.code.contains(fragment), "missing {fragment}");
+        }
+        let residual = output.code.find("    default: {").unwrap();
+        let join = output.code.find("\nwrite_state:;").unwrap();
+        assert!(join > residual, "shared writeback inside a case");
         assert_eq!(
             output
                 .code

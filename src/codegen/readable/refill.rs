@@ -7,17 +7,21 @@ use BinaryOp::{Add, Or, Shl, Sub};
 use Width::{U8, U32, U64};
 
 mod counts;
+mod dispatch;
 mod origins;
 
 #[cfg(test)]
 mod tests;
 
 #[derive(Default)]
-pub(super) struct Names(BTreeMap<usize, &'static str>);
+pub(super) struct Names {
+    roles: BTreeMap<usize, &'static str>,
+    pub labels: super::gotos::Labels,
+}
 
 impl Names {
     pub fn get(&self, reg: Reg) -> Option<&'static str> {
-        self.0.get(&reg.0).copied()
+        self.roles.get(&reg.0).copied()
     }
 
     pub fn common(&self, regs: &[Reg]) -> Option<&'static str> {
@@ -55,6 +59,28 @@ struct Defs<'a> {
 }
 
 impl<'a> Defs<'a> {
+    fn collect(program: &'a Program, params: &[Reg]) -> Option<Self> {
+        if program.register_count() > 4096 {
+            return None;
+        }
+        let mut defs = Defs::default();
+        for (index, a) in program
+            .instructions()
+            .iter()
+            .flat_map(|i| &i.assignments)
+            .enumerate()
+        {
+            if index >= 65_536 {
+                return None;
+            }
+            if let Place::Register(r) = a.destination {
+                defs.values.entry(r.0).or_default().push(&a.value);
+            }
+        }
+        defs.inputs = origins::inputs(&defs, params);
+        Some(defs)
+    }
+
     fn single(&self, reg: Reg) -> Option<&'a Expr> {
         let [expr] = self.values.get(&reg.0)?.as_slice() else {
             return None;
@@ -334,8 +360,8 @@ impl Refill {
             return None;
         }
         let mut names = Names::default();
-        names.0.insert(state.0, "bit_state");
-        names.0.insert(stream.0, "input_stream");
+        names.roles.insert(state.0, "bit_state");
+        names.roles.insert(stream.0, "input_stream");
         for &index in defs.values.keys() {
             let r = Reg(index);
             let Some(root) = defs.root(r) else { continue };
@@ -388,31 +414,14 @@ impl Refill {
             if params.contains(&r) {
                 return None;
             }
-            names.0.insert(r.0, name);
+            names.roles.insert(r.0, name);
         }
         Some(names)
     }
 }
 
 pub(super) fn recover(program: &Program, params: &[Reg]) -> Option<Names> {
-    if program.register_count() > 4096 {
-        return None;
-    }
-    let mut defs = Defs::default();
-    for (index, a) in program
-        .instructions()
-        .iter()
-        .flat_map(|i| &i.assignments)
-        .enumerate()
-    {
-        if index >= 65_536 {
-            return None;
-        }
-        if let Place::Register(r) = a.destination {
-            defs.values.entry(r.0).or_default().push(&a.value);
-        }
-    }
-    defs.inputs = origins::inputs(&defs, params);
+    let defs = Defs::collect(program, params)?;
     let mut found = Vec::new();
     for block in program.cfg().blocks() {
         if block.instructions.len() > 48 {
@@ -476,11 +485,15 @@ pub(super) fn recover(program: &Program, params: &[Reg]) -> Option<Names> {
         if !bits.contains(&site.count_reg.0) {
             continue;
         }
-        for (id, role) in site.names(&defs, &bits, params, counter)?.0 {
-            if names.0.insert(id, role).is_some_and(|old| old != role) {
+        for (id, role) in site.names(&defs, &bits, params, counter)?.roles {
+            if names.roles.insert(id, role).is_some_and(|old| old != role) {
                 return None;
             }
         }
     }
-    (!names.0.is_empty()).then_some(names)
+    if names.roles.is_empty() {
+        return None;
+    }
+    let _ = dispatch::recover(program, &defs, schema.0.base, &mut names);
+    Some(names)
 }

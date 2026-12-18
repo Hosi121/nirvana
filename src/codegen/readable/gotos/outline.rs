@@ -64,7 +64,7 @@ impl Bodies {
         }
     }
 
-    pub fn share(&self, printer: &Printer<'_>, code: &str) -> Option<String> {
+    pub fn share(&self, printer: &Printer<'_>, code: &str, names: &Labels) -> Option<String> {
         if self.closed.len() < 2
             || !printer.compact_memory
             || !printer.region
@@ -92,13 +92,13 @@ impl Bodies {
             }
         }
         let dead = dead_on_entry(printer.source_program, &slots)?;
-        self.replace(code, &dead)
+        self.replace(code, &dead, names)
     }
 
-    fn replace(&self, code: &str, dead: &BTreeSet<BlockId>) -> Option<String> {
+    fn replace(&self, code: &str, dead: &BTreeSet<BlockId>, names: &Labels) -> Option<String> {
         let labels = dead
             .iter()
-            .map(ToString::to_string)
+            .map(|&id| names.name(id))
             .collect::<BTreeSet<_>>();
         let mut groups = BTreeMap::<String, Vec<Site>>::new();
         for span in &self.closed {

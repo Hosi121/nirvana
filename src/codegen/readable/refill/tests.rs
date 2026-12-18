@@ -259,3 +259,95 @@ fn input_copies_through_loops_need_a_unique_immutable_origin() {
     assert!(scan(vec![set(0, r(13)), set(13, r(0))]).is_none());
     assert!(scan(vec![set(0, r(14)), set(14, r(15))]).is_none());
 }
+
+fn switch_fixture(stride: u64, base: u64, case: u64) -> Vec<IrInstruction> {
+    use BinaryOp::{Eq, Mul, Ult};
+    let step = |address, assignments, control| IrInstruction {
+        address,
+        size: 1,
+        assignments,
+        control,
+    };
+    let offset = Expr::binary(Mul, r(2), Const(stride));
+    let load = Expr::load(Expr::binary(Add, Const(600), offset), U32);
+    let target = Expr::binary(
+        Add,
+        Expr::unary(UnaryOp::SignExtend(U32), load),
+        Const(base),
+    );
+    let tag = |n| vec![store(addr(0, 28), U32, Const(n))];
+    vec![
+        step(
+            0,
+            vec![
+                set(1, Expr::load(addr(0, 28), U32)),
+                set(2, Expr::binary(Sub, r(1), Const(21))),
+            ],
+            Control::Branch {
+                condition: Expr::binary(Ult, Const(2), r(2)),
+                target: 3,
+            },
+        ),
+        step(1, vec![set(3, target)], Control::Jump(2)),
+        step(
+            2,
+            vec![],
+            Control::Branch {
+                condition: Expr::binary(Eq, r(3), Const(case)),
+                target: 4,
+            },
+        ),
+        step(3, vec![], Control::Return(r(3))),
+        step(4, tag(21), Control::Jump(5)),
+        step(5, tag(22), Control::Jump(6)),
+        step(6, tag(23), Control::Return(Const(1))),
+    ]
+}
+
+#[test]
+fn state_names_need_related_bounds_pc_guard_and_writes() {
+    let scan = |code| {
+        let p = Program::new(0, 4, code).unwrap();
+        let defs = Defs::collect(&p, &[Reg(0)]).unwrap();
+        let mut names = Names::default();
+        dispatch::recover(&p, &defs, Reg(0), &mut names)?;
+        Some((p, names))
+    };
+    let good = || switch_fixture(4, 600, 4);
+    let (p, n) = scan(good()).unwrap();
+    for (id, name) in [(1, "state"), (2, "state_index"), (3, "target_pc")] {
+        assert_eq!(n.get(Reg(id)), Some(name));
+    }
+    for pc in 4..=6 {
+        assert_eq!(
+            n.labels.name(p.cfg().block_at(pc).unwrap()),
+            format!("state_{}", pc + 17)
+        );
+    }
+    for code in [
+        switch_fixture(2, 600, 4),
+        switch_fixture(4, 601, 4),
+        switch_fixture(4, 600, 5),
+    ] {
+        assert!(scan(code).is_none());
+    }
+    for i in 0..5 {
+        let mut code = good();
+        match i {
+            0 => code[6].assignments.clear(),
+            1 => code[6].assignments[0] = store(addr(0, 32), U32, Const(23)),
+            2 => code[0].assignments[1] = set(2, Expr::binary(Sub, r(1), Const(u64::MAX))),
+            3 => {
+                code[0].control = Control::Branch {
+                    condition: Expr::binary(BinaryOp::Ult, Const(2), r(1)),
+                    target: 3,
+                }
+            }
+            _ => {
+                let assign = code[1].assignments.pop().unwrap();
+                code[0].assignments.push(assign);
+            }
+        }
+        assert!(scan(code).is_none(), "mutation {i}");
+    }
+}

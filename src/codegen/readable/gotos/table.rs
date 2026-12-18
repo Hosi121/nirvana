@@ -258,6 +258,7 @@ impl Switch {
     pub fn boundary(
         &self,
         printer: &Printer<'_>,
+        names: &Labels,
         code: &mut String,
         indent: &mut usize,
         index: usize,
@@ -279,7 +280,11 @@ impl Switch {
                 &format!("switch ((uint64_t){}) {{", selector.child(12)),
             );
             for (key, target) in &self.jumps {
-                line(code, *indent, &format!("case {key:#x}ULL: goto {target};"));
+                line(
+                    code,
+                    *indent,
+                    &format!("case {key:#x}ULL: goto {};", names.name(*target)),
+                );
             }
         } else {
             *indent -= 1;

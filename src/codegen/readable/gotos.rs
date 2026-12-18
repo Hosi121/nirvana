@@ -7,12 +7,23 @@ mod guards;
 mod outline;
 mod table;
 
-fn statement(transfer: Transfer) -> Option<String> {
-    match transfer {
-        Transfer::Fallthrough => None,
-        Transfer::Continue => Some("continue;".into()),
-        Transfer::Break => Some("break;".into()),
-        Transfer::Goto(target) => Some(format!("goto {target};")),
+#[derive(Default)]
+pub(super) struct Labels(BTreeMap<BlockId, String>);
+
+impl Labels {
+    pub fn insert(&mut self, id: BlockId, name: String) {
+        self.0.entry(id).or_insert(name);
+    }
+    pub(super) fn name(&self, id: BlockId) -> String {
+        self.0.get(&id).cloned().unwrap_or_else(|| id.to_string())
+    }
+    fn statement(&self, transfer: Transfer) -> Option<String> {
+        match transfer {
+            Transfer::Fallthrough => None,
+            Transfer::Continue => Some("continue;".into()),
+            Transfer::Break => Some("break;".into()),
+            Transfer::Goto(target) => Some(format!("goto {};", self.name(target))),
+        }
     }
 }
 
@@ -94,6 +105,7 @@ impl Printer<'_> {
         code: &mut String,
         program: &Program,
         returns: Option<&BTreeSet<u64>>,
+        names: &Labels,
     ) -> Result<(), SequenceError> {
         let cfg = program.cfg();
         let layout = GotoLayout::compute(program);
@@ -173,7 +185,7 @@ impl Printer<'_> {
             }
         }
         if first != Some(entry) {
-            line(code, 1, &format!("goto {entry};"));
+            line(code, 1, &format!("goto {};", names.name(entry)));
         }
         let switch = if self.region {
             table::recover(program, &events, entry, &targets, &transfer)
@@ -223,7 +235,7 @@ impl Printer<'_> {
                 line(code, indent, "}");
             }
             if let Some(plan) = &switch {
-                plan.boundary(self, code, &mut indent, index);
+                plan.boundary(self, names, code, &mut indent, index);
             }
             let id = match event {
                 Event::Open(header) => {
@@ -235,7 +247,7 @@ impl Printer<'_> {
                         && let Some(guard) = self.header_guard(program, plan, header, &block_at)?
                     {
                         if labels.contains(&header) {
-                            writeln!(code, "{header}:;").unwrap();
+                            writeln!(code, "{}:;", names.name(header)).unwrap();
                         }
                         line(code, indent, &format!("while ({guard}) {{"));
                         bodies.start(header, &events[index + 1..], code.len());
@@ -271,9 +283,9 @@ impl Printer<'_> {
                 // A header can have no emitted assignment or transfer. The null
                 // statement also makes a label before a closing brace valid C11.
                 if loops.is_some() {
-                    writeln!(code, "{id}:;").unwrap();
+                    writeln!(code, "{}:;", names.name(id)).unwrap();
                 } else {
-                    writeln!(code, "{id}:").unwrap();
+                    writeln!(code, "{}:", names.name(id)).unwrap();
                 }
             }
             for instruction in &program.instructions()[block.instructions.clone()] {
@@ -286,7 +298,7 @@ impl Printer<'_> {
                         Control::Jump(address) => block_at(address),
                         _ => block_at(i.address + u64::from(i.size)),
                     };
-                    if let Some(text) = statement(transfer(id, target)) {
+                    if let Some(text) = names.statement(transfer(id, target)) {
                         line(code, indent, &text);
                     }
                 }
@@ -295,7 +307,7 @@ impl Printer<'_> {
                     let not_taken = block_at(i.address + u64::from(i.size));
                     if taken == not_taken {
                         self.value_statement(code, indent, condition, None, "(void)(", ");")?;
-                        if let Some(text) = statement(transfer(id, taken)) {
+                        if let Some(text) = names.statement(transfer(id, taken)) {
                             line(code, indent, &text);
                         }
                         continue;
@@ -310,7 +322,7 @@ impl Printer<'_> {
                         }
                         let last = instructions.last().expect("nonempty arm");
                         if let Some(dst) = arm.jump {
-                            line(code, indent + 1, &format!("goto {dst};"));
+                            line(code, indent + 1, &format!("goto {};", names.name(dst)));
                         } else if let Control::Return(value) = &last.control {
                             self.exit_value(code, indent + 1, last.address, value, returns)?;
                         } else {
@@ -355,9 +367,9 @@ impl Printer<'_> {
                     } else {
                         taken_transfer
                     };
-                    let text = statement(first).expect("non-fallthrough");
+                    let text = names.statement(first).expect("non-fallthrough");
                     line(code, inner, &format!("if ({guard}) {text}"));
-                    if !invert && let Some(text) = statement(transfer(id, not_taken)) {
+                    if !invert && let Some(text) = names.statement(transfer(id, not_taken)) {
                         line(code, inner, &text);
                     }
                     if scoped {
@@ -370,10 +382,10 @@ impl Printer<'_> {
             }
         }
         if let Some(plan) = &switch {
-            plan.boundary(self, code, &mut indent, events.len());
+            plan.boundary(self, names, code, &mut indent, events.len());
         }
         debug_assert_eq!(indent, 1);
-        if let Some(shared) = bodies.share(self, code) {
+        if let Some(shared) = bodies.share(self, code, names) {
             *code = shared;
         }
         Ok(())

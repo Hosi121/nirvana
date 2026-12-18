@@ -95,7 +95,7 @@ fn keep_reload_and_exit_at_each_caller_and_share_only_equal_bodies() {
         code.push_str("    }\n");
     }
     let all = BTreeSet::from([b(0), b(1), b(2), b(3)]);
-    let result = bodies.replace(&code, &all).unwrap();
+    let result = bodies.replace(&code, &all, &Labels::default()).unwrap();
     assert_eq!(result.matches("static inline int refill_byte(").count(), 1);
     assert_eq!(result.matches("!refill_byte(").count(), 2);
     assert_eq!(result.matches(STREAM).count(), 1);
@@ -107,10 +107,10 @@ fn keep_reload_and_exit_at_each_caller_and_share_only_equal_bodies() {
     for id in &all {
         let mut dead = all.clone();
         dead.remove(id);
-        assert!(bodies.replace(&code, &dead).is_none());
+        assert!(bodies.replace(&code, &dead, &Labels::default()).is_none());
     }
     let equal = code.replace("state_base + 24", "state_base + 20");
-    let result = bodies.replace(&equal, &all).unwrap();
+    let result = bodies.replace(&equal, &all, &Labels::default()).unwrap();
     assert_eq!(result.matches("!refill_byte(").count(), 3);
     assert!(!result.contains("    uint64_t input_cursor;"));
 }

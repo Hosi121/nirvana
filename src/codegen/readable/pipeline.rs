@@ -791,7 +791,7 @@ fn emit_prepared_layout(
     let continuation_evidence = recovered.as_ref().map(|(_, evidence)| *evidence);
     let (fallback_reason, display_structure_evidence) = match (context.view, structured) {
         (View::Result { returns, .. }, structure) => {
-            printer.gotos(&mut code, program, Some(returns))?;
+            printer.gotos(&mut code, program, Some(returns), &refill.labels)?;
             (structure.err(), None)
         }
         (_, Ok(function)) => {
@@ -840,7 +840,7 @@ fn emit_prepared_layout(
             (None, Some(function.evidence()))
         }
         (_, Err(reason)) => {
-            printer.gotos(&mut code, program, None)?;
+            printer.gotos(&mut code, program, None, &refill.labels)?;
             (Some(reason), None)
         }
     };
