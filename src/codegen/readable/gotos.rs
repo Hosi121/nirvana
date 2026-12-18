@@ -187,14 +187,10 @@ impl Printer<'_> {
             &events
         };
         let transfer = |from, to| {
-            if switch
+            switch
                 .as_ref()
-                .is_some_and(|s| s.breaks.contains(&(from, to)))
-            {
-                Transfer::Break
-            } else {
-                transfer(from, to)
-            }
+                .and_then(|s| s.exits.get(&(from, to)).copied())
+                .unwrap_or_else(|| transfer(from, to))
         };
         let guards = if self.region && events.len() <= 4096 {
             guards::Layout {

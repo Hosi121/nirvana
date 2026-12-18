@@ -16,25 +16,73 @@ impl Switch {
         let Some(tail) = self.choose_tail(routes, entry) else {
             return;
         };
+        let after = self.end;
+        self.move_tail(&tail, after);
+        if !tail.needs_label {
+            self.omit_labels.insert(tail.first);
+        }
+        self.exits = tail
+            .exits
+            .into_iter()
+            .map(|src| ((src, tail.first), Transfer::Break))
+            .collect();
+        if let Some((follow, src, prev)) = self.shared_successor(routes, entry, after - 1) {
+            // Exchange two transfers. The original case now jumps to
+            // this join and the first shared tail flows into it directly.
+            self.move_tail(&follow, after);
+            self.exits
+                .insert((src, follow.first), Transfer::Fallthrough);
+            self.exits
+                .insert((prev, follow.first), Transfer::Goto(follow.first));
+        }
+    }
+
+    fn move_tail(&mut self, tail: &Tail, old: usize) {
         let n = tail.range.len();
-        let old = self.end;
         self.end -= n;
         self.events[tail.range.start..old].rotate_left(n);
         self.cases = std::mem::take(&mut self.cases)
             .into_iter()
             .map(|(i, k)| (if i >= tail.range.end { i - n } else { i }, k))
             .collect();
-        if !tail.needs_label {
-            self.omit_labels.insert(tail.first);
-        }
-        self.breaks = tail
-            .exits
-            .into_iter()
-            .map(|src| (src, tail.first))
-            .collect();
     }
 
-    fn choose_tail(&self, routes: &Routes, entry: BlockId) -> Option<Tail> {
+    // If the last unconditional jump goes to another shared case suffix,
+    // keep both outside the case bodies without introducing another jump.
+    fn shared_successor(
+        &self,
+        routes: &Routes,
+        entry: BlockId,
+        last: usize,
+    ) -> Option<(Tail, BlockId, BlockId)> {
+        let Event::Block(src) = self.events[last] else {
+            return None;
+        };
+        let [(dst, Transfer::Goto(target))] = routes.get(&src)?.as_slice() else {
+            return None;
+        };
+        let top = self.top()?;
+        let start = *top.get(dst)?;
+        if dst != target || *dst == entry || self.cases.contains_key(&start) {
+            return None;
+        }
+        let end = *self.cases.range(start + 1..).next()?.0;
+        let follow = self.check_tail(start..end, routes, &top)?;
+        let Event::Block(prev) = self.events[start - 1] else {
+            return None;
+        };
+        if !routes.get(&prev)?.contains(&(*dst, Transfer::Fallthrough))
+            || self
+                .exits
+                .keys()
+                .any(|(from, _)| top.get(from).is_some_and(|i| follow.range.contains(i)))
+        {
+            return None;
+        }
+        Some((follow, src, prev))
+    }
+
+    fn top(&self) -> Option<BTreeMap<BlockId, usize>> {
         let mut depth = 0usize;
         let mut top = BTreeMap::new();
         for i in self.first..self.end {
@@ -53,6 +101,11 @@ impl Switch {
         if depth != 0 {
             return None;
         }
+        Some(top)
+    }
+
+    fn choose_tail(&self, routes: &Routes, entry: BlockId) -> Option<Tail> {
+        let top = self.top()?;
         let mut popular = BTreeMap::<BlockId, usize>::new();
         for src in top.keys() {
             for &(target, kind) in routes.get(src)? {

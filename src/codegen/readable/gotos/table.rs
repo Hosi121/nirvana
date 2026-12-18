@@ -149,7 +149,7 @@ pub(super) struct Switch {
     end: usize,
     cases: BTreeMap<usize, Vec<u64>>,
     jumps: Vec<(u64, BlockId)>,
-    pub(super) breaks: BTreeSet<(BlockId, BlockId)>,
+    pub(super) exits: BTreeMap<(BlockId, BlockId), Transfer>,
 }
 
 pub(super) fn recover(
@@ -237,7 +237,7 @@ pub(super) fn recover(
         end,
         cases,
         jumps,
-        breaks: BTreeSet::new(),
+        exits: BTreeMap::new(),
     };
     plan.share_follow(&routes, entry);
     Some(plan)

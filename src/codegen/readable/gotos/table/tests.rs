@@ -163,7 +163,7 @@ fn a_shared_tail_follows_the_switch_but_nested_loops_keep_their_own_exits() {
         cases: BTreeMap::from([(0, vec![11]), (3, vec![12]), (7, vec![13]), (8, vec![])]),
         jumps: vec![],
         omit_labels: BTreeSet::new(),
-        breaks: BTreeSet::new(),
+        exits: BTreeMap::new(),
     };
     let mut routes = BTreeMap::from([
         (b(0), vec![(b(1), Fallthrough)]),
@@ -181,8 +181,12 @@ fn a_shared_tail_follows_the_switch_but_nested_loops_keep_their_own_exits() {
     assert_eq!(plan.events[7..], [Block(b(1)), Block(b(2)), Block(b(7))]);
     assert_eq!(plan.cases.keys().copied().collect::<Vec<_>>(), [0, 1, 5, 6]);
     assert_eq!(
-        plan.breaks,
-        BTreeSet::from([(b(0), b(1)), (b(4), b(1)), (b(5), b(1))])
+        plan.exits,
+        BTreeMap::from([
+            ((b(0), b(1)), Break),
+            ((b(4), b(1)), Break),
+            ((b(5), b(1)), Break)
+        ])
     );
     assert!(!plan.omit_labels.contains(&b(1)));
 
@@ -194,11 +198,63 @@ fn a_shared_tail_follows_the_switch_but_nested_loops_keep_their_own_exits() {
         let mut fallback = make();
         fallback.share_follow(&invalid, b(0));
         assert_eq!(fallback.events, make().events);
-        assert!(fallback.breaks.is_empty());
+        assert!(fallback.exits.is_empty());
     }
     routes.get_mut(&b(3)).unwrap().remove(0);
     routes.get_mut(&b(7)).unwrap().clear();
     let mut plan = make();
     plan.share_follow(&routes, b(0));
     assert!(plan.omit_labels.contains(&b(1)));
+}
+
+#[test]
+fn a_common_result_assignment_and_its_writeback_can_both_follow_the_switch() {
+    use Event::Block;
+    let mut code = sample();
+    code.push(IrInstruction {
+        address: 8,
+        size: 1,
+        assignments: vec![],
+        control: Control::Return(Expr::Const(0)),
+    });
+    let p = Program::new(0, 2, code).unwrap();
+    let b = |pc| p.cfg().block_at(pc).unwrap();
+    let make = || Switch {
+        first: 0,
+        end: 9,
+        selector: Reg(0),
+        events: (0..9).map(|i| Block(b(i))).collect(),
+        cases: [0, 2, 4, 5, 6, 7, 8]
+            .into_iter()
+            .map(|i| (i, if i == 8 { vec![] } else { vec![i as u64] }))
+            .collect(),
+        jumps: vec![],
+        omit_labels: BTreeSet::new(),
+        exits: BTreeMap::new(),
+    };
+    let goto = |i| (b(i), Goto(b(i)));
+    let mut routes = BTreeMap::from([
+        (b(0), vec![(b(1), Fallthrough)]),
+        (b(1), vec![goto(3)]),
+        (b(2), vec![(b(3), Fallthrough)]),
+        (b(3), vec![]),
+        (b(4), vec![goto(1), goto(3)]),
+        (b(5), vec![goto(1), goto(3)]),
+        (b(6), vec![goto(1)]),
+        (b(7), vec![goto(1)]),
+        (b(8), vec![]),
+    ]);
+    let mut plan = make();
+    plan.share_follow(&routes, b(0));
+    assert_eq!(plan.end, 7);
+    assert_eq!(plan.events[7..], [Block(b(1)), Block(b(3))]);
+    assert_eq!(plan.exits[&(b(0), b(1))], Break);
+    assert_eq!(plan.exits[&(b(1), b(3))], Fallthrough);
+    assert_eq!(plan.exits[&(b(2), b(3))], Goto(b(3)));
+    // An edge back to the primary tail would introduce an orphan break.
+    routes.insert(b(3), vec![goto(1)]);
+    let mut fallback = make();
+    fallback.share_follow(&routes, b(0));
+    assert_eq!(fallback.end, 8);
+    assert_eq!(fallback.events[8], Block(b(1)));
 }
