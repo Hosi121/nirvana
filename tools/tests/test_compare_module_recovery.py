@@ -1,0 +1,136 @@
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from audit_large_elf import sha256
+from compare_module_recovery import FLAGS, LIMITS, MODES, compare
+
+
+SOURCE = b"""#define _POSIX_C_SOURCE 200809L
+#define NV_LOCAL_FRAME_DEPTH_CAP 256
+/* function f at 0x1, size 2 */
+static void nv_fn_f_1(struct nv_frame *f) {
+    /* locals fallback: limit */
+    /* goto fallback: budget */
+    nv_step_0: ; /* 0x1 */
+nv_resume: ;
+    switch(s->pc) {
+    case UINT64_C(1): goto nv_step_0;
+    default: s->status=2; goto nv_exit;
+    }
+
+nv_exit: ;
+    --f->depth;
+}
+int main(void) {
+    return result;
+}
+"""
+RESULT = b"""/* Entry-only region.
+ Stop before RET at 0x1a (26) */
+struct nirvana_result nirvana_readable(void) {
+    return read32(10);
+}
+"""
+
+
+def snapshot(root, manifest, *, timeout=False):
+    root.mkdir()
+    keys = json.loads(manifest.read_text())["projects"][0]["entries"]
+    report = dict(schema="nirvana-large-module-probe-v2", manifest_sha256=sha256(manifest.read_bytes()),
+                  nirvana_version="nirvana git=" + "a" * 40 + " source_dirty=false",
+                  nirvana_sha256="cli", collector_sha256="collector", limits=LIMITS, compiler="gcc", cases=[])
+
+    def record(cmd, stem, data, status):
+        error = "/tmp/run/test.c: failure\n" if status == "failed" else ""
+        (root / (stem + ".stdout")).write_bytes(data)
+        (root / (stem + ".stderr")).write_text(error)
+        return dict(command=cmd, status=status, exit_code={"passed": 0, "failed": 1, "timeout": None}[status],
+                    stdout_sha256=sha256(data), stdout_bytes=len(data), seconds=0.1, stderr=error,
+                    failure_kind=status)
+
+    for name in keys:
+        row = dict(binary="prog", binary_sha256="elf", symbol=name, outputs={})
+        prefix = "example-" + name + "-"
+        for mode, builds in MODES.items():
+            cmd = ["nirvana", "prog", "--symbol", name, "--emit", mode]
+            data = {"module-ir": b"ir", "module-result-c": RESULT, "module-locals-c": SOURCE}[mode]
+            data = data.replace(b"function f at", f"function {name} at".encode())
+            status = "failed" if name == "big" else "passed"
+            if timeout and name == "f" and mode == "module-locals-c":
+                status = "timeout"
+            row["outputs"][mode] = record(cmd, prefix + mode, data, status)
+            if not builds or status != "passed":
+                continue
+            row[builds] = []
+            for opt in ("O0", "O2"):
+                cmd = FLAGS + ["-" + opt, "-c", prefix + mode + ".stdout", "-o", "test.o"]
+                log = prefix + ("result-" if mode == "module-result-c" else "") + opt
+                compiled = "timeout" if mode == "module-result-c" and opt == "O2" and timeout else "passed"
+                row[builds].append(dict(optimization=opt, **record(cmd, log, b"", compiled)))
+        report["cases"].append(row)
+    (root / "report.json").write_text(json.dumps(report))
+    return report
+
+
+class ModuleComparisonTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.a, self.b, self.manifest = [Path(tmp.name) / leaf for leaf in ("a", "b", "manifest.json")]
+        project = dict(id="example", binary="prog", sha256="elf", entries=["f", "mid", "big"],
+                       symbol_bytes=[1023, 1024, 4096])
+        self.manifest.write_text(json.dumps(dict(projects=[project])))
+        snapshot(self.a, self.manifest)
+        self.report = snapshot(self.b, self.manifest, timeout=True)
+
+    def test_keeps_all_cases_and_distinguishes_compile_timeout(self):
+        result = compare(self.a, self.b, self.manifest)
+        self.assertEqual(result["summary"]["total"], 3)
+        self.assertEqual([s["total"] for s in result["strata"].values()], [1, 1, 1])
+        self.assertEqual(result["summary"]["module-locals-c"]["generate"], dict(before=2, after=1, both=1))
+        self.assertEqual(result["summary"]["module-result-c"]["O2"], dict(before=2, after=0, both=0))
+        f, mid, big = result["cases"]
+        self.assertEqual(f["after"]["module-locals-c"]["O0"]["status"], "not_attempted")
+        self.assertEqual(f["after"]["module-result-c"]["O2"]["status"], "timeout")
+        self.assertEqual(mid["before"]["module-locals-c"]["entry"]["resume_cases"], 1)
+        self.assertTrue(mid["equal"]["module-result-c"]["boundaries"])
+        self.assertEqual(big["equal"], {})
+        self.assertEqual(big["after"]["module-ir"]["diagnostic"], "test.c: failure")
+
+    def test_preserves_changed_ir_and_exit_as_differences(self):
+        for mode, data in [("module-ir", b"changed"), ("module-result-c", RESULT.replace(b"RET", b"CALL"))]:
+            item = self.report["cases"][0]["outputs"][mode]
+            item.update(stdout_bytes=len(data), stdout_sha256=sha256(data))
+            (self.b / ("example-f-" + mode + ".stdout")).write_bytes(data)
+        (self.b / "report.json").write_text(json.dumps(self.report))
+        changes = compare(self.a, self.b, self.manifest)["cases"][0]["equal"]
+        self.assertFalse(changes["module-ir"]["sha256"])
+        self.assertFalse(changes["module-result-c"]["boundaries"])
+
+    def test_rejects_wrong_output_file(self):
+        (self.b / "example-mid-module-locals-c.stdout").write_text("different")
+        with self.assertRaisesRegex(ValueError, "archived output mismatch"):
+            compare(self.a, self.b, self.manifest)
+
+    def test_rejects_incompatible_or_incomplete_archives(self):
+        for change in [
+            lambda r: r.update(compiler="other"),
+            lambda r: r.update(collector_sha256="other"),
+            lambda r: r.update(nirvana_version="unknown"),
+            lambda r: r["cases"].pop(),
+            lambda r: r["cases"][0].update(binary_sha256="other"),
+            lambda r: r["cases"][0]["outputs"]["module-ir"]["command"].append("--extra"),
+            lambda r: r["cases"][1]["compiles"].pop(),
+            lambda r: r["cases"][1]["compiles"][0]["command"].remove("-Werror"),
+            lambda r: r["cases"][0]["outputs"]["module-ir"].update(exit_code=1),
+            lambda r: r["cases"][2].update(result_compiles=[]),
+        ]:
+            report = json.loads(json.dumps(self.report))
+            change(report)
+            (self.b / "report.json").write_text(json.dumps(report))
+            with self.assertRaises(ValueError):
+                compare(self.a, self.b, self.manifest)
