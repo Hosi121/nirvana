@@ -449,6 +449,13 @@ table:
     let c = region.emit_result().unwrap();
     assert_eq!(c.parameters, [nirvana::ir::Reg(7)]);
     assert!(c.code.contains("slots [3]"));
+    assert!(c.code.contains(&format!(".pc = UINT64_C({shared:#x})")));
+    let source = region.emit().unwrap();
+    assert!(
+        source
+            .code
+            .contains(&format!("return UINT64_C({shared:#x});"))
+    );
     let harness = format!(
         r#"
 #include <assert.h>

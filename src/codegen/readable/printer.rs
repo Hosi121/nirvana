@@ -706,6 +706,29 @@ impl Printer<'_> {
         Ok(self.expression(&plan.value))
     }
 
+    /// Keep literal boundary PCs in the same notation as the region header.
+    /// Actual return values in result mode use the normal expression path.
+    pub(super) fn return_pc_or_value(
+        &self,
+        code: &mut String,
+        indent: usize,
+        value: &Expr,
+        result: bool,
+    ) -> Result<(), SequenceError> {
+        let (prefix, suffix) = if result {
+            ("return (struct nirvana_result){.pc = ", "};")
+        } else {
+            ("return ", ";")
+        };
+        if self.region
+            && let Expr::Const(pc) = value
+        {
+            line(code, indent, &format!("{prefix}UINT64_C({pc:#x}){suffix}"));
+            return Ok(());
+        }
+        self.value_statement(code, indent, value, None, prefix, suffix)
+    }
+
     pub(super) fn value_statement(
         &self,
         code: &mut String,
@@ -1371,9 +1394,7 @@ impl Printer<'_> {
                         .ok_or(ReadableError::LoopLabelsUnavailable)?;
                     line(code, indent, &format!("goto {target};"));
                 }
-                Node::Return(value) => {
-                    self.value_statement(code, indent, value, None, "return ", ";")?
-                }
+                Node::Return(value) => self.return_pc_or_value(code, indent, value, false)?,
             }
             facts.observe(node, |reg| self.slots.get(&reg.0).copied());
         }

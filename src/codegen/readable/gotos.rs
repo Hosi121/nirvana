@@ -162,18 +162,14 @@ impl Printer<'_> {
                     }
                 }
                 Control::Return(value) => {
-                    if let Some(sites) = returns {
-                        let prefix = if sites.contains(&i.address) {
-                            format!(
-                                "return (struct nirvana_result){{.pc = UINT64_C({:#x}), .returned = 1, .rax = ",
-                                i.address
-                            )
-                        } else {
-                            "return (struct nirvana_result){.pc = ".into()
-                        };
+                    if returns.is_some_and(|sites| sites.contains(&i.address)) {
+                        let prefix = format!(
+                            "return (struct nirvana_result){{.pc = UINT64_C({:#x}), .returned = 1, .rax = ",
+                            i.address
+                        );
                         self.value_statement(code, indent, value, None, &prefix, "};")?;
                     } else {
-                        self.value_statement(code, indent, value, None, "return ", ";")?;
+                        self.return_pc_or_value(code, indent, value, returns.is_some())?;
                     }
                 }
             }
