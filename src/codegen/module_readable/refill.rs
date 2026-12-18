@@ -76,16 +76,8 @@ impl Path<'_, '_> {
         &shape.instructions()[shape.cfg().block(id).instructions.clone()]
     }
 
-    // Bytes are only a decoding aid. Check against the actual executable
-    // instruction, since a module can be constructed independently of its image.
     fn operation(&self, i: &IrInstruction) -> Option<Op> {
-        let image = &self.renderer.module.image;
-        let offset = image.memory_offset(i.address, i.size as usize)?;
-        let decoded = x86::decode_at(image.memory.get(offset..)?, i.address).ok()?;
-        let Instruction::Core(core) = self.renderer.instructions[&i.address] else {
-            return None;
-        };
-        (x86::lift_instruction(decoded).ok()? == *core).then_some(decoded.operation)
+        operands::operation(self.renderer.module, self.renderer.instructions[&i.address])
     }
 
     // An entry load may be separated from the loop by a state store and

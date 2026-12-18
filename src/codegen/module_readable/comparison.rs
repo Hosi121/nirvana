@@ -75,16 +75,8 @@ impl<'a> Pair<'a> {
             renderer.helpers.push_str("}\n");
         }
         let address = self.producer.address;
-        let named = local.filter(|p| p.steps.contains_key(&address));
-        let operand = named
-            .and_then(|p| {
-                p.steps[&address]
-                    .resume
-                    .iter()
-                    .find(|b| b.register == c.register)
-                    .map(|b| local_name(b.local, p.local_count))
-            })
-            .unwrap_or_else(|| format!("r[{}]", c.register.0));
+        let bindings = operands::Bindings::between(local, address, self.branch.address);
+        let operand = bindings.input(c.register);
         let lhs = if c.signed {
             format!("nirvana_signed{bits}({operand})")
         } else if c.width == Width::U64 {
@@ -129,26 +121,7 @@ impl<'a> Pair<'a> {
         };
         line(code, indent, &format!("{helper}(r, {args});"));
 
-        // This is an ordinary same-block edge. Existing bindings for
-        // unchanged registers survive the helper. Restore new live values
-        // from the same canonical locations as direct entry at the jump.
-        if let Some(p) = local
-            && let Some(jump) = p.steps.get(&self.branch.address)
-        {
-            for b in &jump.resume {
-                if named.is_some_and(|p| p.steps[&address].resume.contains(b))
-                    && !self
-                        .effects
-                        .assignments
-                        .iter()
-                        .any(|a| a.destination == Place::Register(b.register))
-                {
-                    continue;
-                }
-                let name = local_name(b.local, p.local_count);
-                line(code, indent, &format!("{name} = r[{}];", b.register.0));
-            }
-        }
+        bindings.restore(self.effects, None, indent, code);
         Ok(())
     }
 }

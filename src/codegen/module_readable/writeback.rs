@@ -196,19 +196,13 @@ impl Path<'_> {
                 Instruction::Core(_) | Instruction::Vector(_)
             ) || writes_result(i)
         })?;
-        let decoded = x86::decode_at(self.bytes(producer)?, producer.address).ok()?;
-        let Instruction::Core(core) = self.instructions[&producer.address] else {
-            return None;
-        };
-        if x86::lift_instruction(decoded).ok()? != *core {
-            return None;
-        }
+        let operation = operands::operation(self.module, self.instructions[&producer.address])?;
         let eax = Operand::Register(x86::Register {
             index: x86::RAX as u8,
             width: Width::U32,
             shift: 0,
         });
-        let value = match decoded.operation {
+        let value = match operation {
             Operation::Mov {
                 destination,
                 source: Operand::Immediate(n),

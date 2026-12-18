@@ -7,6 +7,7 @@ use crate::model::ir::{Control, Program};
 use crate::transform::sequence::SequenceError;
 
 mod compact;
+pub(crate) use compact::expression as compact_expression;
 pub(crate) mod integer;
 mod sequence;
 mod ssa;

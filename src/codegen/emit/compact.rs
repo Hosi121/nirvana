@@ -42,7 +42,7 @@ impl Rendered {
     }
 }
 
-pub(super) fn expression(root: &Expr, register: impl Fn(Reg) -> String) -> String {
+pub(crate) fn expression(root: &Expr, register: impl Fn(Reg) -> String) -> String {
     render(root, &register).code
 }
 

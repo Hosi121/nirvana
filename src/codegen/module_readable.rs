@@ -5,7 +5,9 @@
 //! the outer dispatcher resumes the same guest PC. Labels at every original
 //! step also permit entry in either arm of a branch or in the middle of a loop.
 
+mod arithmetic;
 mod comparison;
+mod operands;
 mod partial;
 mod refill;
 mod resume;
@@ -103,6 +105,7 @@ fn render(module: &Module, locals: Option<&module_local_plan::Plan>) -> Result<C
         helpers: String::new(),
         next_helper: 0,
         flag_helpers: Default::default(),
+        arithmetic: Default::default(),
         locals,
         tails: &tails,
         keys: &keys,
@@ -313,6 +316,7 @@ struct Renderer<'a> {
     helpers: String,
     next_helper: usize,
     flag_helpers: std::collections::BTreeSet<(crate::model::ir::Width, bool)>,
+    arithmetic: BTreeMap<String, arithmetic::Template<'a>>,
     locals: Option<&'a module_local_plan::Plan>,
     tails: &'a crate::codegen::module_tail_dispatch::Plan,
     keys: &'a crate::codegen::module_switch_keys::Plan,

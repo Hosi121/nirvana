@@ -289,7 +289,7 @@ impl Expr {
         })
     }
 
-    fn invalid_register(&self, count: usize) -> Option<Reg> {
+    pub(crate) fn invalid_register(&self, count: usize) -> Option<Reg> {
         match self {
             Self::Const(_) => None,
             Self::Register(reg) => (reg.0 >= count).then_some(*reg),

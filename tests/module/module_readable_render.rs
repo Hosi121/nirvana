@@ -6,6 +6,10 @@ use nirvana::module_ir::{self, Limits, Module, Status};
 use std::process::Command;
 
 fn module(scratch: &native::Scratch, assembly: &str) -> Module {
+    module_with_flags(scratch, assembly, &[])
+}
+
+fn module_with_flags(scratch: &native::Scratch, assembly: &str, flags: &[&str]) -> Module {
     let source = scratch.0.join("module.S");
     let executable = scratch.0.join("original");
     std::fs::write(
@@ -16,6 +20,7 @@ fn module(scratch: &native::Scratch, assembly: &str) -> Module {
     let output = native::compile_output(
         Command::new("cc")
             .args(["-no-pie", "-Wl,--build-id=none"])
+            .args(flags)
             .arg(source)
             .arg("-o")
             .arg(&executable),
@@ -261,10 +266,12 @@ answer:
 }
 
 fn with_irreducible_tail(scratch: &native::Scratch, prefix: &str) -> Module {
-    module(
-        scratch,
-        &format!(
-            r#"
+    module(scratch, &irreducible(prefix))
+}
+
+fn irreducible(prefix: &str) -> String {
+    format!(
+        r#"
 .text
 .globl main
 .type main,@function
@@ -309,7 +316,6 @@ all_done:
     ret
 .size "function*/??/name",.-"function*/??/name"
 "#
-        ),
     )
 }
 
@@ -688,4 +694,134 @@ message: .asciz "named import"
         );
         assert_eq!(actual.stdout, b"named import\n");
     }
+}
+
+#[test]
+fn arithmetic_helpers_preserve_scratch_reentry_and_both_fault_boundaries() {
+    use crate::support::module_fixture::{self, Case};
+    use nirvana::ir::AccessKind;
+    let scratch = native::Scratch::new();
+    let assembly = irreducible(
+        r#"
+    mov (%rdi),%rax
+    mov 8(%rdi),%rcx
+    add $1,%eax
+    adc %rax,%rdx
+    sub $1,%edx
+    sbb %rdx,%rdx
+    xor %rax,%r9
+    and $-2,%r9
+    or %edx,%r8d
+    shl %cl,%r8d
+    shr %cl,%rdx
+    sar $3,%eax
+    mov 16(%rdi),%rsi
+    addl $1,4(%rsi)
+    xorl %ecx,8(%rsi)
+    shrq $1,16(%rsi)
+    mov 8(%rsi),%rax
+    jmp rest
+    .pushsection .far,"a",@progbits
+    .quad 0x89abcdef01234567
+    .popsection
+"#,
+    );
+    let mut m = module_with_flags(
+        &scratch,
+        &assembly,
+        &["-Wl,--section-start=.far=0x13370000"],
+    );
+    assert!(m.image.memory_layout.is_some());
+    let generated = nirvana::module_readable::emit_c_with_locals(&m).unwrap();
+    let body = generated.code.split_once("/* function main at ").unwrap().1;
+    let prefix = body.split_once("nv_resume: ;").unwrap().0;
+    for operation in [
+        "adc64",
+        "sbb64",
+        "shl32",
+        "shr64",
+        "sar32",
+        "add_mem32",
+        "xor_mem32",
+        "shr_mem64",
+    ] {
+        assert!(
+            prefix.contains(&format!("nv_{operation}(r, ")),
+            "{operation}"
+        );
+    }
+    let mut initial = m.initial_registers();
+    initial[0] = u64::MAX;
+    initial[1] = 64;
+    initial[2] = u64::MAX;
+    initial[6] = module_fixture::state_address(&m);
+    initial[8] = 0x0123_4567_89ab_cdef;
+    initial[16..27].copy_from_slice(&[1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21]);
+    let pcs = m
+        .program
+        .instructions()
+        .iter()
+        .filter(|i| i.address() >= m.program.entry())
+        .take(18)
+        .map(|i| i.address())
+        .collect::<Vec<_>>();
+    let mut cases = Vec::new();
+    for &pc in &pcs {
+        for budget in [0, 1, 2, 64] {
+            cases.push(Case {
+                pc,
+                input: [u64::MAX, 63, initial[6], 42],
+                budget,
+                patch: None,
+            });
+        }
+    }
+    // Zero-count shifts must preserve all incoming flags. Also hit the
+    // boundaries of the 32- and 64-bit count masks on the sequential path.
+    for count in [0, 1, 31, 32, 63, 64, 255] {
+        for budget in [10, 11, 64] {
+            cases.push(Case {
+                pc: pcs[0],
+                input: [0x7fff_ffff, count, initial[6], 0],
+                budget,
+                patch: None,
+            });
+        }
+    }
+    for (address, access) in [
+        (u64::MAX - 4, AccessKind::Read),
+        (0x13370000, AccessKind::Write),
+    ] {
+        let case = Case {
+            pc: pcs[0],
+            input: [u64::MAX, 32, address, 0],
+            budget: 64,
+            patch: None,
+        };
+        let (_, status) = module_fixture::expected_with_state(&m, &case, Some(&initial));
+        assert!(
+            matches!(status, Status::Fault(f) if f.access == access && f.address == address + 4)
+        );
+        cases.push(case);
+    }
+    let rows = cases
+        .iter()
+        .map(|c| module_fixture::expected_with_state(&m, c, Some(&initial)).0)
+        .collect::<Vec<_>>();
+    let comparisons = module_fixture::check_generated_with_state(
+        &m,
+        &cases,
+        &rows,
+        &scratch.0,
+        true,
+        &[64],
+        Some(&initial),
+    );
+    assert_eq!(comparisons, 95 * 6);
+    // The image is not the executable IR. Changing only its bytes must
+    // disqualify this producer, even if it still decodes as arithmetic.
+    let offset = m.image.memory_offset(pcs[11], 3).unwrap();
+    m.image.memory[offset + 2] = 2;
+    let changed = nirvana::module_readable::emit_c_with_locals(&m).unwrap();
+    assert!(!changed.code.contains("nv_sar32("));
 }
