@@ -6,12 +6,24 @@ use super::{Locals, REGISTER_COUNT};
 /// Seed commonly repeated reloads before the PC switch. Each case overrides
 /// exceptions, and locals outside its live set are never consumed there.
 pub(super) fn resume_defaults(local: &Locals) -> BTreeMap<usize, usize> {
-    const INLINE_BINDINGS: usize = 16_384;
+    const SMALL_TABLE: usize = 256;
+    const LARGE_TABLE: usize = 16_384;
     const MAX_DEFAULTS: usize = 2 * REGISTER_COUNT;
 
-    if local.steps.values().map(|s| s.resume.len()).sum::<usize>() <= INLINE_BINDINGS {
+    let bindings = local.steps.values().map(|s| s.resume.len()).sum::<usize>();
+    if bindings < SMALL_TABLE {
         return BTreeMap::new();
     }
+    // An unconditional load costs a live value at the dispatch. In a
+    // medium-sized table seed only common pairs. For very large tables
+    // keep the existing size bound by sharing even infrequent repeats.
+    let minimum = if bindings > LARGE_TABLE {
+        2
+    } else {
+        (local.steps.len() + local.register_steps.len())
+            .div_ceil(4)
+            .max(4)
+    };
 
     // The plan gives resume locals dense IDs. Store only observed registers
     // per local, so a new source shifts at most REGISTER_COUNT entries.
@@ -31,7 +43,7 @@ pub(super) fn resume_defaults(local: &Locals) -> BTreeMap<usize, usize> {
     for (index, sources) in counts.into_iter().enumerate() {
         if let Some((register, count)) = sources
             .into_iter()
-            .filter(|&(_, count)| count > 1)
+            .filter(|&(_, count)| count >= minimum)
             .min_by_key(|&(register, count)| (Reverse(count), register))
         {
             candidates.push((Reverse(count), index, register));
@@ -86,14 +98,46 @@ mod tests {
     }
 
     #[test]
-    fn explicit_through_16384_bindings_and_singletons_stay_explicit() {
-        let mut plan = locals(65, (0..256).map(|_| (0..64).map(|i| (i, i)).collect()));
+    fn keep_small_tables_explicit_and_include_all_pcs_in_the_frequency() {
+        let mut plan = locals(6, (0..63).map(|_| (0..4).map(|i| (i, i)).collect()));
         assert!(resume_defaults(&plan).is_empty());
+        // The first four pairs are frequent. The other two appear at
+        // exactly a quarter and just under a quarter of 64 resume sites.
+        for i in 0..16 {
+            let row = &mut plan.steps.get_mut(&i).unwrap().resume;
+            row.push(Binding {
+                local: 4,
+                register: Reg(6),
+            });
+            if i < 15 {
+                row.push(Binding {
+                    local: 5,
+                    register: Reg(7),
+                });
+            }
+        }
+        plan.register_steps.insert(63);
+        let defaults = resume_defaults(&plan);
+        assert_eq!(defaults.len(), 5);
+        assert_eq!(defaults[&4], 6);
+        plan.register_steps.insert(64);
+        assert_eq!(resume_defaults(&plan).len(), 4);
+    }
+
+    #[test]
+    fn very_large_tables_share_rare_repeats_but_never_singletons() {
+        let mut plan = locals(66, (0..256).map(|_| (0..64).map(|i| (i, i)).collect()));
+        for i in 0..2 {
+            plan.steps.get_mut(&i).unwrap().resume.push(Binding {
+                local: 64,
+                register: Reg(64),
+            });
+        }
         plan.steps.get_mut(&0).unwrap().resume.push(Binding {
-            local: 64,
-            register: Reg(64),
+            local: 65,
+            register: Reg(65),
         });
-        let expected = (0..64).map(|i| (i, i)).collect::<BTreeMap<_, _>>();
+        let expected = (0..65).map(|i| (i, i)).collect::<BTreeMap<_, _>>();
         assert_eq!(resume_defaults(&plan), expected);
     }
 
