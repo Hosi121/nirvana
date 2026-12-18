@@ -212,6 +212,21 @@ class Storage(unittest.TestCase):
         command = [sys.executable, '-c', 'import os,signal; os.kill(os.getpid(),signal.SIGTERM)']
         self.assertEqual(dev.child(command), 128 + signal.SIGTERM)
 
+    def test_monitor_counts_regular_files_only_across_nested_and_linked_paths(self):
+        target = self.root / "target"
+        payload = self.file("target/cache/入出力/payload", b"abcdefgh")
+        self.file("target/other", b"xyz")
+        (target / "copy").hardlink_to(payload)
+        (target / "link").symlink_to(self.file("outside/payload"))
+        (target / "folder").symlink_to(self.root / "outside", target_is_directory=True)
+        (target / "gone").symlink_to(self.root / "missing")
+        os.mkfifo(target / "pipe")
+        self.assertEqual(dev.size(target), 11)
+        seen = set()
+        self.assertEqual(dev.size(payload, seen), 8)
+        self.assertEqual(dev.size(target, seen), 3)
+        self.assertEqual(dev.size(target), 11)
+
     def test_total_budget_includes_worktree_outputs_and_deduplicates_hardlinks(self):
         linked = self.root / "linked"
         payload = self.file("target/debug/nirvana", b"x" * 8192)

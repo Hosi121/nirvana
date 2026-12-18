@@ -69,7 +69,7 @@ def size(path, seen=None):
 
     def count(item):
         try:
-            info = item.lstat()
+            info = os.lstat(item)
         except FileNotFoundError:
             # Cargo can remove intermediates while the monitor walks them.
             return 0
@@ -84,8 +84,10 @@ def size(path, seen=None):
     if not path.is_dir():
         return count(path)
     total = 0
+    # This walk runs between every pair of build-monitor polls. Reuse
+    # os.walk's directory string instead of parsing it again for every file.
     for directory, _, files in os.walk(path, followlinks=False):
-        total += sum(count(Path(directory) / name) for name in files)
+        total += sum(count(os.path.join(directory, name)) for name in files)
     return total
 
 
