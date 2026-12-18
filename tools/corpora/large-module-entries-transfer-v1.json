@@ -1,0 +1,28 @@
+{
+  "schema": "nirvana-large-module-entries-v2",
+  "split": "holdout",
+  "build_manifest": "large-programs-transfer-v1.json",
+  "cohort_policy": "Freeze both source families and entries before observing any Nirvana results. Keep all failures and timeouts. Retire both families from independent evaluation once unblinded.",
+  "selection": "Named entry points for checksums, coding tables, compression, decompression, input decoding, scanning, parsing, document construction, event release and emission. Sizes from the original ELF. No ranking by recovery success.",
+  "projects": [
+    {
+      "id": "zlib",
+      "binary": "minigzip",
+      "sha256": "ef23d13c0c56b36051098fe160dfcb3162afcde9c93798d616a2a73da45e0a1b",
+      "entries": [
+        "uncompress2", "adler32_z", "inflate_table", "inflate_fast", "deflate", "inflate"
+      ],
+      "symbol_bytes": [483, 1137, 1403, 1456, 4578, 7624]
+    },
+    {
+      "id": "libyaml",
+      "binary": "run-parser",
+      "sha256": "90e84f9c2aba901a1186bc4b67361ad4d11a8045a18e2f9eb78ba054a7e89635",
+      "entries": [
+        "yaml_parser_scan", "yaml_event_delete", "yaml_parser_update_buffer",
+        "yaml_parser_load", "yaml_parser_parse", "yaml_emitter_emit"
+      ],
+      "symbol_bytes": [287, 309, 2196, 2999, 3023, 5473]
+    }
+  ]
+}

@@ -43,7 +43,8 @@ def prepare(project, manifest, output):
     binary = destination / project["binary"]
     # Relative source names keep __FILE__ stable across disposable run paths.
     command = [manifest["compiler"], *manifest["flags"], *project.get("extra_flags", []),
-               *[path.name for path in inputs], "-o", str(binary), *project["libraries"]]
+               *[str(path.relative_to(source)) for path in inputs],
+               "-o", str(binary), *project["libraries"]]
     run = subprocess.run(command, cwd=source, capture_output=True, timeout=300)
     (destination / "build.stderr").write_bytes(run.stderr)
     run.check_returncode()
