@@ -43,6 +43,7 @@ impl<'a> Pair<'a> {
         renderer: &mut Renderer<'_>,
         expr: &Expressions,
         local: Option<&Locals>,
+        role: Option<&refill::Role>,
         indent: usize,
         code: &mut String,
     ) -> Result<(), String> {
@@ -99,11 +100,28 @@ impl<'a> Pair<'a> {
             n => n.to_string(),
         };
         step_header(code, indent, address, self.producer.label);
+        let outer = indent;
+        let (lhs, indent) = if let Some(role) = role {
+            let ty = if c.signed { "int32_t" } else { "uint32_t" };
+            line(code, indent, "{");
+            line(
+                code,
+                indent + 1,
+                &format!("const {ty} {} = {lhs}; {}", role.name, role.evidence()),
+            );
+            (role.name.to_string(), indent + 1)
+        } else {
+            (lhs, indent)
+        };
         line(
             code,
             indent,
             &format!("nv_pending = {lhs} {} {rhs};", c.operator),
         );
+        if role.is_some() {
+            line(code, outer, "}");
+        }
+        let indent = outer;
         let args = if c.test {
             operand
         } else {

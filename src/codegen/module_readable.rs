@@ -7,6 +7,7 @@
 
 mod comparison;
 mod partial;
+mod refill;
 mod resume;
 use resume::resume_defaults;
 

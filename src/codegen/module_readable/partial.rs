@@ -148,6 +148,7 @@ impl Renderer<'_> {
                 .collect::<Vec<_>>();
             &flat
         };
+        let roles = refill::recover(self, function, events);
         let mut indent = 1;
         for event in events {
             match *event {
@@ -183,7 +184,7 @@ impl Renderer<'_> {
                         if let Some(pair) = &pair
                             && site.address == pair.producer.address
                         {
-                            pair.emit(self, expr, local, indent, code)?;
+                            pair.emit(self, expr, local, roles.get(&site.address), indent, code)?;
                         } else {
                             self.step(site.address, site.label, expr, local, indent, code)?;
                         }

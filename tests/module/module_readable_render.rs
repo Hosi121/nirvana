@@ -260,40 +260,16 @@ answer:
     assert!(!dispatch.contains("nv_step("));
 }
 
-#[test]
-fn irreducible_function_uses_one_local_goto_body_and_safe_symbol_names() {
-    let scratch = native::Scratch::new();
-    let module = module(
-        &scratch,
-        r#"
+fn with_irreducible_tail(scratch: &native::Scratch, prefix: &str) -> Module {
+    module(
+        scratch,
+        &format!(
+            r#"
 .text
 .globl main
 .type main,@function
 main:
-    mov $3,%ecx
-    jmp loop_test
-loop_body:
-    sub $1,%ecx
-loop_test:
-    test %ecx,%ecx
-    jnz loop_body
-    movabs $0x112233448000005a,%rax
-    cmp $7,%eax
-    jle letter
-    inc %edx
-letter:
-    cmp $90,%al
-    je unsigned_word
-    inc %edx
-unsigned_word:
-    cmp $7,%ax
-    ja nonadjacent
-    inc %edx
-nonadjacent:
-    cmp $3,%eax
-    mov $3,%eax
-    jne rest
-    inc %edx
+{prefix}
 rest:
     mov $3,%ecx
     test %edi,%edi
@@ -332,6 +308,107 @@ all_done:
     xor %eax,%eax
     ret
 .size "function*/??/name",.-"function*/??/name"
+"#
+        ),
+    )
+}
+
+#[test]
+fn refill_roles_require_matching_reads_updates_and_stores() {
+    use crate::support::module_fixture::{self, Case};
+    let scratch = native::Scratch::new();
+    // All fields share a base and the update order differs from bzip2.
+    let source = r#"
+    mov 16(%rdi), %r8d
+    jmp check
+more:
+    mov 8(%rdi), %r9d
+    test %r9d,%r9d
+    jz rest
+    mov (%rdi), %rax
+    movzbl (%rax),%edx
+    add $1,%rax
+    mov %rax,(%rdi)
+    sub $1,%r9d
+    mov %r9d,8(%rdi)
+    mov 12(%rdi),%ecx
+    shl $8,%ecx
+    or %edx,%ecx
+    mov %ecx,12(%rdi)
+    add $8,%r8d
+    mov %r8d,16(%rdi)
+check:
+    cmp $15,%r8d
+    jle more
+"#;
+    let m = with_irreducible_tail(&scratch, source);
+    let rendered = nirvana::module_readable::emit_c_with_locals(&m).unwrap();
+    assert!(rendered.code.contains("nv_pending = buffered_bits"));
+    assert!(rendered.code.contains("nv_pending = input_remaining"));
+    let data = module_fixture::state_address(&m) + 24;
+    let cases: Vec<_> = [0, 1, 2]
+        .into_iter()
+        .flat_map(|remaining| {
+            [3, 6, 14, 17, 31, 128].map(|budget| Case {
+                pc: m.program.entry(),
+                input: [data, remaining, 0, 0x1234],
+                budget,
+                patch: None,
+            })
+        })
+        .collect();
+    let expected: Vec<_> = cases
+        .iter()
+        .map(|c| module_fixture::expected(&m, c).0)
+        .collect();
+    module_fixture::check_generated(&m, &cases, &expected, &scratch.0, true);
+
+    for broken in [
+        source.replace("shl $8", "shl $4"),
+        source.replace("12(%rdi)", "14(%rdi)"),
+        source.replace("add $1,%rax", "add $2,%rax"),
+        source.replace("mov %r9d,8", "mov %r9d,20"),
+        source.replace("mov 16(%rdi)", "mov 20(%rdi)"),
+    ] {
+        let m = with_irreducible_tail(&scratch, &broken);
+        let c = nirvana::module_readable::emit_c_with_locals(&m)
+            .unwrap()
+            .code;
+        assert!(c.contains("nv_pending = ") && c.contains("for (;;) {"));
+        assert!(!c.contains("buffered_bits") && !c.contains("input_remaining"));
+    }
+}
+
+#[test]
+fn irreducible_function_uses_one_local_goto_body_and_safe_symbol_names() {
+    let scratch = native::Scratch::new();
+    let module = with_irreducible_tail(
+        &scratch,
+        r#"
+    mov $3,%ecx
+    jmp loop_test
+loop_body:
+    sub $1,%ecx
+loop_test:
+    test %ecx,%ecx
+    jnz loop_body
+    movabs $0x112233448000005a,%rax
+    cmp $7,%eax
+    jle letter
+    inc %edx
+letter:
+    cmp $90,%al
+    je unsigned_word
+    inc %edx
+unsigned_word:
+    cmp $7,%ax
+    ja nonadjacent
+    inc %edx
+nonadjacent:
+    cmp $3,%eax
+    mov $3,%eax
+    jne rest
+    inc %edx
 "#,
     );
     let output = compare(&module, &scratch);

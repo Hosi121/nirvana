@@ -167,16 +167,12 @@ fn header_wait_and_instruction_suspension() {
             .find_map(|line| line.trim().strip_prefix("nv_pending = "))
             .unwrap()
     };
-    let bits = predicate("/* 0x1b19c */");
-    assert!(
-        bits.starts_with("nirvana_signed32(v_") && bits.ends_with(") > 7;"),
-        "{bits}"
-    );
-    let remaining = predicate("/* 0x1b164 */");
-    assert!(
-        remaining.starts_with("(uint32_t)v_") && remaining.ends_with(" == 0;"),
-        "{remaining}"
-    );
+    assert_eq!(predicate("/* 0x1b19c */"), "buffered_bits > 7;");
+    assert_eq!(predicate("/* 0x1b164 */"), "input_remaining == 0;");
+    assert!(iteration.contains("const int32_t buffered_bits = nirvana_signed32(v_"));
+    assert!(iteration.contains("r[3]+0x24, load 0x1b150, store 0x1b17e"));
+    assert!(iteration.contains("const uint32_t input_remaining = (uint32_t)v_"));
+    assert!(iteration.contains("r[10]+0x8, load 0x1b160, store 0x1b192"));
     let byte = predicate("/* 0x1b1ac */");
     assert!(
         byte.starts_with("(uint8_t)v_") && byte.ends_with(" == 'Z';"),
