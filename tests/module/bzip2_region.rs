@@ -914,6 +914,24 @@ fn entry_projection_reaches_all_states_and_observes_actual_targets_and_ram() {
         assert_eq!(&c.after[d + offset + 8..d + offset + 12], [0; 4]);
         cases.push(c);
     }
+    // Point the stream at the state itself. Advancing the cursor changes
+    // the pointer used by the next iteration. At state + 1 the remaining
+    // count is zero, while the old stream still has bytes available.
+    for n in [11, 14] {
+        let mut mem = input(n, &[]);
+        mem[d..d + 8].copy_from_slice(&state.to_le_bytes());
+        mem[d + 12..d + 16].copy_from_slice(&255u32.to_le_bytes());
+        mem[d + 36..d + 40].copy_from_slice(&(-8i32).to_le_bytes());
+        let c = entry_case(&m, &r, &registers, mem);
+        let used: u32 = if n == 11 { 2 } else { 1 };
+        assert_eq!(&c.after[d..d + 8], (state + u64::from(used)).to_le_bytes());
+        assert_eq!(&c.after[d + 8..d + 12], (n - used).to_le_bytes());
+        assert_eq!(&c.after[d + 12..d + 16], (255 + used).to_le_bytes());
+        if n == 14 {
+            assert_eq!(c.ret, Some(0));
+        }
+        cases.push(c);
+    }
     // Zero width skips the refill, reaching an unset code table. The
     // projected IR must still check the failing read in sequence. Readable
     // C aborts on invalid accesses, so test the two interpreters here.
@@ -1203,5 +1221,5 @@ fn entry_projection_reaches_all_states_and_observes_actual_targets_and_ram() {
         }
         checked += compare_root_c(&output, &cases, m.image.memory_base, with_result);
     }
-    assert_eq!(checked, 824);
+    assert_eq!(checked, 832);
 }
