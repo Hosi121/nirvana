@@ -1055,80 +1055,74 @@ fn append_edges(
         .address()
         .checked_add(u64::from(instruction.size()))
         .ok_or("module local next overflow")?;
-    let mut append = |target, guard: Option<(Reg, bool)>| -> Result<(), String> {
-        if let Some(copies) = edges.get(&(from, target)) {
-            budget.reserve(copies.len())?;
-            for copy in copies {
-                let destination = Reg(RAW + copy.destination);
-                let source = Expr::Register(Reg(RAW + copy.source));
-                let value = match guard {
-                    Some((condition, true)) => Expr::select(
-                        Expr::Register(condition),
-                        source,
-                        Expr::Register(destination),
-                    ),
-                    Some((condition, false)) => Expr::select(
-                        Expr::Register(condition),
-                        Expr::Register(destination),
-                        source,
-                    ),
-                    None => source,
-                };
-                out.push(Assignment {
-                    destination: destination.into(),
-                    value,
-                });
-            }
-        }
-        Ok(())
-    };
-    match instruction {
+    let copies = |target| edges.get(&(from, target)).map_or(&[][..], Vec::as_slice);
+    let to = match instruction {
         Instruction::Core(i) => match &i.control {
             Control::Branch { condition, target } if *target != next => {
-                if edges.contains_key(&(from, *target)) || edges.contains_key(&(from, next)) {
-                    // Use the original canonical expression. Synthetic liveness
-                    // need not provide locals for branch-only register reads.
-                    let temporary = Reg(RAW + count + 1);
-                    budget.reserve(1)?;
-                    out.push(Assignment {
-                        destination: temporary.into(),
-                        value: condition.clone(),
-                    });
-                    for (to, taken) in [(*target, true), (next, false)] {
-                        if let Some(copies) = edges.get(&(from, to)) {
-                            budget.reserve(copies.len())?;
-                            for copy in copies {
-                                let destination = Reg(RAW + copy.destination);
-                                let source = Expr::Register(Reg(RAW + copy.source));
-                                let old = Expr::Register(destination);
-                                let value = if taken {
-                                    Expr::select(Expr::Register(temporary), source, old)
-                                } else {
-                                    Expr::select(Expr::Register(temporary), old, source)
-                                };
-                                out.push(Assignment {
-                                    destination: destination.into(),
-                                    value,
-                                });
-                            }
-                        }
-                    }
+                let yes = copies(*target);
+                let no = copies(next);
+                // Identical validated schedules are independent of the edge.
+                // Keep the actual branch test in the caller, including when
+                // the condition is computed from noncanonical flag bits.
+                budget.spend(yes.len().min(no.len()))?;
+                if yes == no {
+                    return append_copies(out, yes, None, budget);
                 }
+                let temporary = Reg(RAW + count + 1);
+                budget.reserve(1)?;
+                out.push(Assignment {
+                    destination: temporary.into(),
+                    value: condition.clone(),
+                });
+                append_copies(out, yes, Some((temporary, true)), budget)?;
+                return append_copies(out, no, Some((temporary, false)), budget);
             }
-            Control::Branch { target, .. } | Control::Jump(target) => append(*target, None)?,
-            Control::Next => append(next, None)?,
-            Control::Return(_) => {}
+            Control::Branch { target, .. } | Control::Jump(target) => *target,
+            Control::Next => next,
+            Control::Return(_) => return Ok(()),
         },
         Instruction::Vector(_)
         | Instruction::StoreString { .. }
-        | Instruction::MoveString { .. } => append(next, None)?,
-        Instruction::Divide { .. } | Instruction::ConditionalTransfer { .. } => append(next, None)?,
+        | Instruction::MoveString { .. }
+        | Instruction::Divide { .. }
+        | Instruction::ConditionalTransfer { .. } => next,
         Instruction::Transfer {
             link: Some(link), ..
-        } => append(*link, None)?,
+        } => *link,
         Instruction::Transfer { link: None, .. }
         | Instruction::Return { .. }
-        | Instruction::InvalidOpcode { .. } => {}
+        | Instruction::InvalidOpcode { .. } => return Ok(()),
+    };
+    append_copies(out, copies(to), None, budget)
+}
+
+fn append_copies(
+    out: &mut Vec<Assignment>,
+    copies: &[Copy],
+    guard: Option<(Reg, bool)>,
+    budget: &mut Budget,
+) -> Result<(), String> {
+    budget.reserve(copies.len())?;
+    for copy in copies {
+        let destination = Reg(RAW + copy.destination);
+        let source = Expr::Register(Reg(RAW + copy.source));
+        let value = match guard {
+            Some((condition, true)) => Expr::select(
+                Expr::Register(condition),
+                source,
+                Expr::Register(destination),
+            ),
+            Some((condition, false)) => Expr::select(
+                Expr::Register(condition),
+                Expr::Register(destination),
+                source,
+            ),
+            None => source,
+        };
+        out.push(Assignment {
+            destination: destination.into(),
+            value,
+        });
     }
     Ok(())
 }
