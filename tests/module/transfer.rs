@@ -217,6 +217,8 @@ fn check_region(
 mod coverage;
 use coverage::Coverage;
 
+#[path = "transfer/inflate.rs"]
+mod inflate;
 #[path = "transfer/inflate_fast.rs"]
 mod inflate_fast;
 #[path = "transfer/inflate_table.rs"]
