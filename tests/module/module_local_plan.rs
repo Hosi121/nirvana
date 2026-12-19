@@ -796,3 +796,49 @@ leaf sixth
     );
     assert!(output.report.call_reloads >= 6);
 }
+
+#[test]
+fn many_opaque_calls_keep_unknown_outputs_without_inspection_only_inputs() {
+    let m = lift(
+        r#"
+.globl main
+.type main,@function
+main:
+    call first
+    call second
+    ret
+.size main,.-main
+
+.macro caller name
+.type \name,@function
+\name:
+    .rept 150
+    call *%rsi
+    mov %rax,%rdx
+    .endr
+    ret
+.size \name,.-\name
+.endm
+caller first
+caller second
+"#,
+    );
+    let full = module_values::analyze(&m.program).unwrap();
+    for name in ["first", "second"] {
+        let f = full
+            .functions
+            .iter()
+            .find(|f| f.function.name == name)
+            .unwrap();
+        assert_eq!(
+            f.result.as_ref().unwrap_err(),
+            "module value assignment limit"
+        );
+    }
+    let output = nirvana::module_readable::emit_c_with_locals(&m).unwrap();
+    assert_eq!(output.report.local_fallback_functions, 0);
+    assert_eq!(output.report.indirect_calls, 300);
+    assert_eq!(output.report.local_functions, m.program.functions().len());
+    // Every copy must reload the new RAX value from the opaque call.
+    assert!(output.report.call_reloads >= 300);
+}

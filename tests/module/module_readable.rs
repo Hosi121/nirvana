@@ -941,3 +941,105 @@ partial_push:
     }
     compare(&module, &cases, &scratch);
 }
+
+#[test]
+fn call_at_the_end_of_a_region_can_return_into_a_different_function() {
+    let scratch = native::Scratch::new();
+    let m = module(
+        &scratch,
+        r#"
+.text
+.globl main
+.type main,@function
+main:
+    cmp $2,%edi
+    je gapped
+    test %edi,%edi
+    jne after
+    mov $40,%r10d
+    call leaf
+.size main,.-main
+.type after,@function
+after:
+    add %r10,%rax
+    ret
+.size after,.-after
+.type leaf,@function
+leaf:
+    mov $2,%eax
+    ret
+.size leaf,.-leaf
+.type gapped,@function
+gapped:
+    mov $17,%r10d
+    call leaf
+.size gapped,.-gapped
+    .byte 0x90
+"#,
+    );
+    let entry = m.program.entry();
+    let after = func_address(&m, "after");
+    let leaf = func_address(&m, "leaf");
+    let call = m
+        .program
+        .instructions()
+        .iter()
+        .find(|i| matches!(i, Instruction::Transfer{link: Some(pc), ..} if *pc == after))
+        .unwrap();
+    assert_eq!(call.address() + u64::from(call.size()), after);
+    let output = nirvana::module_readable::emit_c_with_locals(&m).unwrap();
+    assert_eq!(output.report.local_fallback_functions, 0);
+    let normal = Case::new(&m, entry, 0, 32);
+    let report = m
+        .program
+        .run_from(
+            entry,
+            &normal.registers,
+            m.image.memory_base,
+            &m.image.memory,
+            Limits {
+                instructions: 32,
+                imports: 0,
+            },
+            &mut Deterministic,
+        )
+        .unwrap();
+    assert_eq!(report.status, Status::Returned(42));
+    assert!(report.state.trace.contains(&leaf));
+    assert!(report.state.trace.contains(&after));
+    let mut cases = every_pc(&m);
+    for stop in 0..report.state.trace.len() {
+        let mut resume = Case::new(&m, entry, 0, stop);
+        resume.resume_instructions = Some(32);
+        cases.push(resume);
+    }
+    // A return to a non-instruction is still checked by dispatch.
+    let other = Case::new(&m, entry, 2, 32);
+    let gapped = m
+        .program
+        .functions()
+        .iter()
+        .find(|f| f.name == "gapped")
+        .unwrap();
+    let unknown = m
+        .program
+        .run_from(
+            entry,
+            &other.registers,
+            m.image.memory_base,
+            &m.image.memory,
+            Limits {
+                instructions: 32,
+                imports: 0,
+            },
+            &mut Deterministic,
+        )
+        .unwrap();
+    assert_eq!(
+        unknown.status,
+        Status::UnknownTarget(gapped.address + gapped.size)
+    );
+    cases.push(other);
+    cases.push(normal);
+    compare(&m, &cases, &scratch);
+}

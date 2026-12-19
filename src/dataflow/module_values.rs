@@ -24,6 +24,26 @@ const MAX_FUNCTIONS: usize = 512;
 const MAX_MODULE_VALUES: usize = 131_072;
 const MAX_MODULE_MEMBERS: usize = 2_000_000;
 
+/// A final CALL has a real return slot, but no successor in this function.
+/// Only the resumable renderer can hand the resulting PC back to dispatch.
+/// Keep the call event, its operands and clobbers even at this exit.
+pub(super) fn call_control(
+    instruction: &Instruction,
+    continuation: u64,
+    render_end: Option<u64>,
+) -> Control {
+    if render_end == Some(continuation)
+        && instruction
+            .address()
+            .checked_add(u64::from(instruction.size()))
+            == render_end
+    {
+        Control::Return(Expr::Const(0))
+    } else {
+        Control::Jump(continuation)
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PointRole {
     Assignment { original: usize },
@@ -180,6 +200,12 @@ fn retained(used: usize, values: &FunctionValues) -> Result<usize, String> {
         .ok_or_else(|| "module value storage limit".into())
 }
 
+#[derive(Clone, Copy)]
+struct Render<'a> {
+    names: &'a LocalNames,
+    many_calls: bool,
+}
+
 /// The renderer only needs the final storage plan. Borrow the SSA and
 /// liveness for one function at a time and release both before starting
 /// the next one. The identity limit still spans the whole module.
@@ -190,9 +216,21 @@ pub(super) fn visit_for_locals(
 ) -> Result<(), String> {
     check_source(program)?;
     let summaries = call_footprint::analyze(program)?;
+    // A call with an unknown contract can expose every register. If
+    // inspection-only inputs alone could fill an entire SSA assignment
+    // budget, keep them in canonical storage across the call closure.
+    let calls = program
+        .instructions()
+        .iter()
+        .filter(|i| matches!(i, Instruction::Transfer { link: Some(_), .. }))
+        .count();
+    let render = Render {
+        names,
+        many_calls: calls.saturating_mul(program.register_count()) > ssa::MAX_ASSIGNMENTS,
+    };
     let mut total_values = 0;
     for function in program.functions() {
-        match analyze_function(program, function, &summaries, Some(names)) {
+        match analyze_function(program, function, &summaries, Some(render)) {
             Ok(values) => {
                 total_values = identities(total_values, &values)?;
                 visit(function, retained(0, &values).map(|_| &values));
@@ -449,7 +487,12 @@ impl Projection<'_> {
         self.observe(address, out, &all)
     }
 
-    fn instruction(&mut self, instruction: &Instruction, mirrored: bool) -> Result<(), String> {
+    fn instruction(
+        &mut self,
+        instruction: &Instruction,
+        render_end: Option<u64>,
+    ) -> Result<(), String> {
+        let mirrored = render_end.is_some();
         let address = instruction.address();
         let mut assignments = Vec::new();
         let control = match instruction {
@@ -658,7 +701,7 @@ impl Projection<'_> {
                             continuation: *continuation,
                         },
                     ));
-                    Control::Jump(*continuation)
+                    call_control(instruction, *continuation, render_end)
                 } else {
                     // Tail exits expose the entire guest register state, even
                     // when the target itself has a closed call contract.
@@ -698,8 +741,9 @@ fn analyze_function(
     program: &module_ir::Program,
     function: &module_ir::Function,
     summaries: &call_footprint::Analysis,
-    names: Option<&LocalNames>,
+    render: Option<Render<'_>>,
 ) -> Result<FunctionValues, String> {
+    let names = render.map(|r| r.names);
     let end = function
         .address
         .checked_add(function.size)
@@ -714,11 +758,13 @@ fn analyze_function(
     if source.len() > ssa::MAX_INSTRUCTIONS {
         return Err("module value instruction limit".into());
     }
-    // Only the resumable C renderer mirrors every write into the canonical
-    // registers. If full liveness overflows, retry once without inspection-only
-    // call/exit reads. Keep target expressions, real operands and all clobbers.
-    // Each attempt has the same limits and drops its graph before retrying.
-    let mut mirrored = false;
+    // Ordinary functions preserve full visibility at call and return sites.
+    // A final CALL with an external continuation needs the renderer's own
+    // projection. On liveness overflow it can also use this path. Every
+    // successful write is already mirrored in the canonical registers.
+    let mut mirrored = render.is_some_and(|r| {
+        r.many_calls || matches!(source.last(), Some(Instruction::Transfer { link: Some(pc), .. }) if *pc == end)
+    });
     let (mut projection, event_program, graph, lifetimes) = loop {
         let mut projection = Projection {
             instructions: Vec::new(),
@@ -731,7 +777,7 @@ fn analyze_function(
             call_contracts: BTreeMap::new(),
         };
         for instruction in source {
-            projection.instruction(instruction, mirrored)?;
+            projection.instruction(instruction, mirrored.then_some(end))?;
         }
         let event_program = Program::new(
             function.address,
@@ -741,6 +787,7 @@ fn analyze_function(
         .map_err(|e| e.to_string())?;
         let graph = SsaFunction::build(&event_program)
             .ok_or("module value SSA unavailable: control or resource limit")?;
+
         match value_liveness::analyze(&event_program, &graph) {
             Ok(live) => break (projection, event_program, graph, live),
             Err(value_liveness::MEMBERSHIP_LIMIT) if names.is_some() && !mirrored => {
@@ -760,9 +807,7 @@ fn analyze_function(
     // This remains analysis metadata: opaque module outputs have no executable
     // numeric interpretation. Only real source copies introduce affinities.
     let mut local_names = BTreeMap::new();
-    let locals = if mirrored {
-        crate::dataflow::ssa_locals::phi_groups(&event_program, &graph)
-    } else {
+    let locals = {
         let excluded_copies = projection
             .roles
             .iter()
@@ -774,7 +819,12 @@ fn analyze_function(
                 .then_some(*site)
             })
             .collect();
-        crate::dataflow::ssa_locals::analyze(&event_program, &graph, &excluded_copies)
+        match crate::dataflow::ssa_locals::analyze(&event_program, &graph, &excluded_copies) {
+            Err(ssa::SsaError::Unavailable(_)) if names.is_some() => {
+                crate::dataflow::ssa_locals::phi_groups(&event_program, &graph)
+            }
+            result => result,
+        }
     }
     .map_err(|e| e.to_string())
     .and_then(|groups| {

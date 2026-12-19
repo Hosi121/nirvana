@@ -42,7 +42,7 @@ impl Fixture {
             call_contracts: BTreeMap::new(),
         };
         for instruction in &source {
-            projection.instruction(instruction, false).unwrap();
+            projection.instruction(instruction, None).unwrap();
         }
         let events = Program::new(
             source[0].address(),

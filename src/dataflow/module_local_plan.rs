@@ -297,8 +297,14 @@ fn function_plan(
                 if let module_ir::Target::Value(e) = target {
                     budget.scan(e)?;
                 }
-                link.map(Control::Jump)
-                    .unwrap_or(Control::Return(Expr::Const(0)))
+                link.map(|pc| {
+                    module_values::call_control(
+                        instruction,
+                        pc,
+                        (mode == Mode::Render).then_some(end),
+                    )
+                })
+                .unwrap_or(Control::Return(Expr::Const(0)))
             }
             Instruction::Return { .. } | Instruction::InvalidOpcode { .. } => {
                 Control::Return(Expr::Const(0))
@@ -730,7 +736,13 @@ fn function_plan(
                     }
                     step.assignments.extend(rewritten);
                 } else {
-                    validate_observation(instruction, point, role, budget)?;
+                    validate_observation(
+                        instruction,
+                        &metadata.instructions()[index].control,
+                        point,
+                        role,
+                        budget,
+                    )?;
                 }
                 if let Some(id) = point.definition {
                     let Some(Definition::Assignment { site, register }) = graph.values.get(id.0)
@@ -984,6 +996,7 @@ impl Reads<'_> {
 
 fn validate_observation(
     instruction: &Instruction,
+    projected_control: &Control,
     point: &PointValues,
     role: Option<&PointRole>,
     budget: &mut Budget,
@@ -1038,11 +1051,15 @@ fn validate_observation(
             None
         }
         (
-            Instruction::Transfer { link: None, .. }
+            Instruction::Transfer { .. }
             | Instruction::Return { .. }
             | Instruction::InvalidOpcode { .. },
             None,
-        ) if point.site.assignment.is_none() => Some(Expr::Const(0)),
+        ) if point.site.assignment.is_none()
+            && matches!(projected_control, Control::Return(Expr::Const(0))) =>
+        {
+            Some(Expr::Const(0))
+        }
         _ => return Err("module local unexpected observation role".into()),
     };
     if let Some(expression) = expression {
