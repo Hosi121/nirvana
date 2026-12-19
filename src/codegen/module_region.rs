@@ -16,6 +16,8 @@ mod slot;
 const MAX_REGION_STEPS: usize = 2048;
 const MAX_SITES: usize = 4096;
 
+pub type StatementSites = BTreeMap<usize, Vec<u64>>;
+
 #[derive(Debug)]
 pub struct Region {
     program: Program,
@@ -51,14 +53,27 @@ impl Region {
         &self.boundaries
     }
     pub fn emit(&self) -> Result<ReadableC, String> {
-        let rendered =
-            emit_region(&self.program, None, self.initial.as_ref()).map_err(|e| e.to_string())?;
+        let rendered = emit_region(&self.program, None, self.initial.as_ref(), false)
+            .map_err(|e| e.to_string())?;
         Ok(self.describe(rendered, "Result = exit PC, not the function result."))
     }
 
     /// Observe RAX at RET as well as the stopping PC. Keep the distinction
     /// between reaching a RET and computing its address as an unknown target.
     pub fn emit_result(&self) -> Result<ReadableC, String> {
+        self.render_result(false)
+    }
+
+    /// Also return 1-based C lines mapped to projected instruction addresses.
+    /// These are statement anchors after reduction, not def-use provenance.
+    /// Resolve packed steps via runs(). Synthetic guards have no source bytes.
+    pub fn emit_result_with_sites(&self) -> Result<(ReadableC, StatementSites), String> {
+        let mut rendered = self.render_result(true)?;
+        let sites = std::mem::take(&mut rendered.result_sites.0);
+        Ok((rendered, sites))
+    }
+
+    fn render_result(&self, locations: bool) -> Result<ReadableC, String> {
         let mut code = self.program.instructions().to_vec();
         for i in &mut code {
             if self.returns.contains(&i.address) {
@@ -72,8 +87,13 @@ impl Region {
             code,
         )
         .map_err(|e| e.to_string())?;
-        let rendered = emit_region(&projected, Some(&self.returns), self.initial.as_ref())
-            .map_err(|e| e.to_string())?;
+        let rendered = emit_region(
+            &projected,
+            Some(&self.returns),
+            self.initial.as_ref(),
+            locations,
+        )
+        .map_err(|e| e.to_string())?;
         Ok(self.describe(
             rendered,
             "Result = exit PC and, only when returned is set, RAX before RET.",
@@ -112,6 +132,7 @@ impl Region {
             ));
         }
         header.push_str("   Other exits retain the actual transfer target. */\n");
+        rendered.result_sites.prepend(header.matches('\n').count());
         rendered.code.insert_str(0, &header);
         rendered
     }

@@ -11,6 +11,7 @@ enum View<'a> {
     ExitPc,
     Result {
         source: &'a Program,
+        locations: bool,
         returns: &'a BTreeSet<u64>,
     },
 }
@@ -123,6 +124,7 @@ pub(in crate::codegen) fn emit_region(
     program: &Program,
     returns: Option<&BTreeSet<u64>>,
     initial: Option<&InitialTable>,
+    locations: bool,
 ) -> Result<ReadableC, ReadableError> {
     let options = ReadableOptions {
         compact_memory: true,
@@ -135,6 +137,7 @@ pub(in crate::codegen) fn emit_region(
         None => View::ExitPc,
         Some(returns) => View::Result {
             source: program,
+            locations,
             returns,
         },
     };
@@ -805,9 +808,21 @@ fn emit_prepared_layout(
     let mut finite_regions = Vec::new();
     let mut affine_regions = Vec::new();
     let continuation_evidence = recovered.as_ref().map(|(_, evidence)| *evidence);
+    let mut result_sites = sites::Sites::default();
     let (fallback_reason, display_structure_evidence) = match (context.view, structured) {
-        (View::Result { returns, .. }, structure) => {
-            printer.gotos(&mut code, program, Some(returns), &region_names.labels)?;
+        (
+            View::Result {
+                returns, locations, ..
+            },
+            structure,
+        ) => {
+            result_sites = printer.gotos(
+                &mut code,
+                program,
+                Some(returns),
+                &region_names.labels,
+                locations,
+            )?;
             (structure.err(), None)
         }
         (_, Ok(function)) => {
@@ -856,7 +871,7 @@ fn emit_prepared_layout(
             (None, Some(function.evidence()))
         }
         (_, Err(reason)) => {
-            printer.gotos(&mut code, program, None, &region_names.labels)?;
+            printer.gotos(&mut code, program, None, &region_names.labels, false)?;
             (Some(reason), None)
         }
     };
@@ -872,6 +887,7 @@ fn emit_prepared_layout(
             .find("static inline int refill_byte(")
             .or_else(|| code.find(&declaration))
             .expect("function declaration");
+        result_sites.prepend(bit_helpers.matches('\n').count());
         code.insert_str(start, &bit_helpers);
     }
     super::late_names::annotate(
@@ -886,6 +902,7 @@ fn emit_prepared_layout(
     }
     Ok(ReadableC {
         selection_cost: None,
+        result_sites,
         storage_provenance,
         signed_storage_provenance,
         continuations: continuation_evidence,

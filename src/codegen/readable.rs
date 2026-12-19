@@ -48,6 +48,7 @@ mod return_codes;
 mod shift_counts;
 mod signed_guard;
 mod signed_locals;
+mod sites;
 mod structure_recovery;
 mod syntax;
 mod views;
@@ -110,6 +111,7 @@ pub struct ReadableC {
     /// presentation steps cannot alter later loop-candidate comparisons.
     pub(crate) selection_cost: Option<(usize, usize, usize)>,
     pub code: String,
+    pub(crate) result_sites: sites::Sites,
     /// Optional evaluation record for the exact unsigned storage analysis used
     /// by the selected render. Its register IDs match `locals`, not necessarily
     /// the original machine register file. Ordinary emission does not retain it.

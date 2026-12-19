@@ -38,7 +38,8 @@ pub(super) fn finish(mut output: ReadableC, nested: bool) -> ReadableC {
             )
         })
         .collect();
-    if let Some(code) = relocate_scoped(&output.code, &candidates, nested)
+    if let Some(code) =
+        relocate_tracked(&output.code, &candidates, nested, &mut output.result_sites)
         && code != output.code
     {
         output.selection_cost = Some(super::pipeline::render_cost(&output));
@@ -47,7 +48,17 @@ pub(super) fn finish(mut output: ReadableC, nested: bool) -> ReadableC {
     output
 }
 
+#[cfg(test)]
 fn relocate_scoped(code: &str, candidates: &[(&str, String)], nested: bool) -> Option<String> {
+    relocate_tracked(code, candidates, nested, &mut sites::Sites::default())
+}
+
+fn relocate_tracked(
+    code: &str,
+    candidates: &[(&str, String)],
+    nested: bool,
+    locations: &mut sites::Sites,
+) -> Option<String> {
     if candidates.is_empty() || candidates.len() > MAX_LOCALS || name_operations(code) {
         return None;
     }
@@ -177,15 +188,23 @@ fn relocate_scoped(code: &str, candidates: &[(&str, String)], nested: bool) -> O
     edits.sort_by_key(|(range, _)| (range.start, range.end));
     let mut result = String::with_capacity(code.len());
     let mut copied = 0;
-    for (range, replacement) in edits {
+    for (range, replacement) in &edits {
         if range.start < copied || range.end > code.len() {
             return None;
         }
         result.push_str(&code[copied..range.start]);
-        result.push_str(&replacement);
+        result.push_str(replacement);
         copied = range.end;
     }
     result.push_str(&code[copied..]);
+    // The only line-count changes here are removed declarations.
+    locations.rewrite(
+        code,
+        edits
+            .into_iter()
+            .filter(|(_, s)| s.is_empty())
+            .map(|(r, _)| (r, false)),
+    );
     Some(result)
 }
 

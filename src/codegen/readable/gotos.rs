@@ -134,7 +134,8 @@ impl Printer<'_> {
         program: &Program,
         returns: Option<&BTreeSet<u64>>,
         names: &Labels,
-    ) -> Result<(), SequenceError> {
+        locations: bool,
+    ) -> Result<sites::Sites, SequenceError> {
         let order = Order::new(program, self.region);
         if order.needs_jump {
             line(code, 1, &format!("goto {};", names.name(order.entry)));
@@ -155,27 +156,33 @@ impl Printer<'_> {
             .and_then(|c| c.alternative.as_ref())
             .filter(|_| self.compact_memory && code.len() <= c_tokens::MAX_BYTES)
             .map(|other| (other, code.clone()));
-        let shared = self.render_order(
+        let (shared, mut lines) = self.render_order(
             code,
             &order,
             returns,
             names,
             choices.as_ref().map(|c| &c.primary),
+            locations,
         )?;
         // Only a complete loop replaced by a helper call can expose its
         // switch break. Compare final renderings, including shared helpers.
         if shared
             && let Some((other, mut candidate)) = retry
-            && matches!(
-                self.render_order(&mut candidate, &order, returns, names, Some(other)),
-                Ok(true)
+            && let Ok((true, other_lines)) = self.render_order(
+                &mut candidate,
+                &order,
+                returns,
+                names,
+                Some(other),
+                locations,
             )
             && candidate.len() <= code.len()
             && candidate.matches("goto ").count() < code.matches("goto ").count()
         {
             *code = candidate;
+            lines = other_lines;
         }
-        Ok(())
+        Ok(lines)
     }
 
     fn render_order(
@@ -185,7 +192,9 @@ impl Printer<'_> {
         returns: Option<&BTreeSet<u64>>,
         names: &Labels,
         switch: Option<&table::Switch>,
-    ) -> Result<bool, SequenceError> {
+        locations: bool,
+    ) -> Result<(bool, sites::Sites), SequenceError> {
+        let mut marks = sites::Marks::new(locations);
         let program = order.program;
         let cfg = program.cfg();
         let block_at = |pc| order.block_at(pc);
@@ -232,12 +241,14 @@ impl Printer<'_> {
         // Other branches can still enter a shared join. The guard
         // accounts for its own jumps only.
         labels.retain(|id| !guards.unreferenced.contains(id));
+        let last_pc = |id| program.instructions()[cfg.block(id).instructions.end - 1].address;
         let mut guard_depth = 0usize;
         let mut indent = 1;
         let mut bodies = outline::Bodies::default();
         let mut consumed = None;
         let mut guarded_tail = false;
         for (index, &event) in events.iter().enumerate() {
+            marks.set(code, []);
             if let Some(&depth) = guards.end.get(&index) {
                 debug_assert_eq!(guard_depth, depth);
                 for _ in 0..depth {
@@ -247,7 +258,9 @@ impl Printer<'_> {
                 guard_depth = 0;
             }
             if let Some(plan) = switch {
+                marks.set(code, [plan.dispatch]);
                 plan.boundary(self, names, code, &mut indent, index);
+                marks.set(code, []);
             }
             let id = match event {
                 Event::Open(header) => {
@@ -261,6 +274,7 @@ impl Printer<'_> {
                         if labels.contains(&header) {
                             writeln!(code, "{}:;", names.name(header)).unwrap();
                         }
+                        marks.set(code, [last_pc(header)]);
                         line(code, indent, &format!("while ({guard}) {{"));
                         bodies.start(header, &events[index + 1..], code.len());
                         consumed = Some(header);
@@ -301,9 +315,11 @@ impl Printer<'_> {
                 }
             }
             for instruction in &program.instructions()[block.instructions.clone()] {
+                marks.set(code, [instruction.address]);
                 self.assignments(code, indent, instruction.address, &instruction.assignments)?;
             }
             let i = &program.instructions()[block.instructions.end - 1];
+            marks.set(code, [i.address]);
             match &i.control {
                 Control::Next | Control::Jump(_) => {
                     let target = match i.control {
@@ -330,9 +346,11 @@ impl Printer<'_> {
                         let instructions =
                             &program.instructions()[cfg.block(arm.block).instructions.clone()];
                         for step in instructions {
+                            marks.set(code, [step.address]);
                             self.assignments(code, indent + 1, step.address, &step.assignments)?;
                         }
                         let last = instructions.last().expect("nonempty arm");
+                        marks.set(code, [last.address]);
                         if let Some(dst) = arm.jump {
                             line(code, indent + 1, &format!("goto {};", names.name(dst)));
                         } else if let Control::Return(value) = &last.control {
@@ -344,6 +362,7 @@ impl Printer<'_> {
                         continue;
                     }
                     if let Some(test) = guards.start.get(&id) {
+                        marks.set(code, test.tests.iter().map(|(id, _)| last_pc(*id)));
                         let guard = test.render(self, program, code, indent)?;
                         if let Some(dst) = test.jump {
                             line(
@@ -401,15 +420,17 @@ impl Printer<'_> {
                 }
             }
         }
+        marks.set(code, []);
         debug_assert_eq!(guard_depth, 0);
         if let Some(plan) = switch {
             plan.boundary(self, names, code, &mut indent, events.len());
         }
         debug_assert_eq!(indent, 1);
-        if let Some(shared) = bodies.share(self, code, names, switch) {
+        let mut lines = marks.finish(code);
+        if let Some(shared) = bodies.share(self, code, names, switch, &mut lines) {
             *code = shared;
-            return Ok(true);
+            return Ok((true, lines));
         }
-        Ok(false)
+        Ok((false, lines))
     }
 }

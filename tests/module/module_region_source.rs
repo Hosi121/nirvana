@@ -333,6 +333,28 @@ table:
     let test = scratch.0.join("check");
     let result = region.emit_result().unwrap();
     assert_eq!(result.parameters, c.parameters);
+    let (located, sites) = region.emit_result_with_sites().unwrap();
+    assert_eq!(result.code, located.code);
+    let statement = |needle: &str| {
+        let line = located
+            .code
+            .lines()
+            .position(|l| l.trim_start().starts_with(needle))
+            .unwrap()
+            + 1;
+        &sites[&line]
+    };
+    assert_eq!(
+        statement("return (struct nirvana_result){.pc = UINT64_C("),
+        &[ret]
+    );
+    let store = statement("write64(");
+    assert_eq!(store.len(), 1);
+    assert!(m.program.instructions().iter().any(
+        |i| matches!(i, module_ir::Instruction::Core(c) if c.address==store[0] &&
+            c.assignments.iter().any(|a|matches!(a.destination,nirvana::ir::Place::Memory{..})))
+    ));
+    assert_eq!(statement("switch ("), statement("case 0x"));
     for (output, call) in [
         (c, "assert(nirvana_readable(PTR,observed,BASE,SIZE)==pc);"),
         (
@@ -1354,6 +1376,17 @@ fixture:
         let (&ret, &kind) = region.boundaries().first_key_value().unwrap();
         assert_eq!(kind, "RET");
         let c = region.emit_result().unwrap();
+        let (mapped, sites) = region.emit_result_with_sites().unwrap();
+        assert_eq!(c.code, mapped.code);
+        for (index, line) in mapped.code.lines().enumerate() {
+            let line = line.trim_start();
+            if line.starts_with("return (struct nirvana_result)") {
+                assert_eq!(sites[&(index + 1)], vec![ret]);
+            }
+            if line.starts_with("if (") && line.contains(" && ") {
+                assert!(sites[&(index + 1)].len() >= 2, "{line}");
+            }
+        }
         let mut arguments = String::new();
         for &nirvana::ir::Reg(r) in &c.parameters {
             arguments.push_str(match r {

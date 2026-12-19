@@ -1095,6 +1095,24 @@ fn entry_projection_reaches_all_states_and_observes_actual_targets_and_ram() {
             r.emit()
         }
         .unwrap();
+        if with_result {
+            let (tracked, lines) = r.emit_result_with_sites().unwrap();
+            assert_eq!(tracked.code, output.code);
+            let mut owners = std::collections::BTreeSet::new();
+            for (i, text) in tracked.code.lines().enumerate() {
+                if text.contains("if (!ensure_bits(") {
+                    let calls = &lines[&(i + 1)];
+                    assert!(calls.len() > 1);
+                    assert!(owners.insert(calls[0]));
+                }
+                if text.contains(".returned = 1, .rax =") {
+                    let sites = &lines[&(i + 1)];
+                    assert_eq!(sites.len(), 1);
+                    assert!(text.contains(&format!("UINT64_C({:#x})", sites[0])));
+                }
+            }
+            assert!(!owners.is_empty());
+        }
         assert!(output.code.contains("switch ("));
         assert_eq!(
             output

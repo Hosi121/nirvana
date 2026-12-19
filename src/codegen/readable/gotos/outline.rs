@@ -71,6 +71,7 @@ impl Bodies {
         code: &str,
         names: &Labels,
         switch: Option<&table::Switch>,
+        lines: &mut sites::Sites,
     ) -> Option<String> {
         if self.closed.len() < 2
             || !printer.compact_memory
@@ -100,15 +101,27 @@ impl Bodies {
         }
         let dead = dead_on_entry(printer.source_program, &slots)?;
         let proof = repeat::Proof::collect(printer, names, switch);
-        self.replace(code, &dead, names, proof.as_ref())
+        self.replace_tracked(code, &dead, names, proof.as_ref(), lines)
     }
 
+    #[cfg(test)]
     fn replace(
         &self,
         code: &str,
         dead: &BTreeSet<BlockId>,
         names: &Labels,
         proof: Option<&repeat::Proof>,
+    ) -> Option<String> {
+        self.replace_tracked(code, dead, names, proof, &mut sites::Sites::default())
+    }
+
+    fn replace_tracked(
+        &self,
+        code: &str,
+        dead: &BTreeSet<BlockId>,
+        names: &Labels,
+        proof: Option<&repeat::Proof>,
+        lines: &mut sites::Sites,
     ) -> Option<String> {
         let labels = dead
             .iter()
@@ -148,7 +161,7 @@ impl Bodies {
         }
         let mut caller = String::new();
         let mut offset = start;
-        for call in calls {
+        for call in &calls {
             caller.push_str(code.get(offset..call.range.start)?);
             caller.push_str(&call.text);
             offset = call.range.end;
@@ -170,15 +183,36 @@ impl Bodies {
                 }
             }
         }
+        let mut removed = Vec::new();
+        let mut offset = 0;
         for line in caller.split_inclusive('\n') {
             if !unused.remove(line) {
                 result.push_str(line);
+            } else {
+                removed.push((offset..offset + line.len(), false));
             }
+            offset += line.len();
         }
-        if !unused.is_empty() {
+        if !unused.is_empty() || result.len() >= code.len() {
             return None;
         }
-        (result.len() < code.len()).then_some(result)
+        if !lines.0.is_empty() {
+            lines.rewrite(code, calls.into_iter().map(|c| (c.range, true)));
+            // Only the caller can contain anchors. Rebase it before dropping
+            // dead declarations and labels, then add the complete new prelude.
+            let prefix = code[..start].lines().count();
+            let mut relative = sites::Sites(
+                std::mem::take(&mut lines.0)
+                    .into_iter()
+                    .map(|(n, v)| (n - prefix, v))
+                    .collect(),
+            );
+            let kept = caller.lines().count() - removed.len();
+            relative.rewrite(&caller, removed);
+            relative.prepend(result.lines().count() - kept);
+            *lines = relative;
+        }
+        Some(result)
     }
 }
 

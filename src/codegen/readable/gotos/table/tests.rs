@@ -145,6 +145,7 @@ fn a_shared_tail_follows_the_switch_but_nested_loops_keep_their_own_exits() {
     let p = Program::new(0, 2, sample()).unwrap();
     let b = |pc| p.cfg().block_at(pc).unwrap();
     let make = || Switch {
+        dispatch: 0,
         first: 0,
         end: 9,
         selector: Reg(0),
@@ -221,6 +222,7 @@ fn a_common_result_assignment_and_its_writeback_can_both_follow_the_switch() {
     let p = Program::new(0, 2, code).unwrap();
     let b = |pc| p.cfg().block_at(pc).unwrap();
     let make = || Switch {
+        dispatch: 0,
         first: 0,
         end: 9,
         selector: Reg(0),
@@ -338,6 +340,7 @@ fn only_the_outermost_case_loop_can_expose_a_switch_break() {
     let b = |pc| p.cfg().block_at(pc).unwrap();
     let original = (0..9).map(|pc| Block(b(pc))).collect::<Vec<_>>();
     let mut plan = Switch {
+        dispatch: 0,
         first: 1,
         end: 9,
         selector: Reg(0),
@@ -434,6 +437,7 @@ fn exchanging_two_result_blocks_must_restore_every_former_switch_break() {
     let labels = BTreeSet::from([b(0), b(5), b(7), b(9), b(10), b(11), b(12)]);
     let checked = |plan: &Switch| plan.check(&program, &original, 4, &routes, &labels);
     let mut plan = Switch {
+        dispatch: 0,
         first: 1,
         end: 11,
         selector: Reg(0),

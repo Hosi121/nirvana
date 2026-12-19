@@ -149,6 +149,7 @@ pub(super) struct Choices {
 
 #[derive(Clone)]
 pub(super) struct Switch {
+    pub(super) dispatch: u64,
     pub events: Vec<Event>,
     pub omit_labels: BTreeSet<BlockId>,
     selector: Reg,
@@ -239,7 +240,12 @@ pub(super) fn recover(
     output.push(events[default]);
     let end = output.len();
     output.extend_from_slice(&suffix);
+    let Event::Block(head) = events[first] else {
+        return None;
+    };
+    let dispatch = program.instructions()[program.cfg().block(head).instructions.end - 1].address;
     let mut plan = Switch {
+        dispatch,
         events: output,
         omit_labels,
         selector,
