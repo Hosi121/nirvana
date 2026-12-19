@@ -276,6 +276,27 @@ python3 tools/dev.py cargo build --locked --example measure_module_region
 target/debug/examples/measure_module_region "$INPUTS/zlib/minigzip" inflate_table
 ```
 
+### 元コードと生成Cを左右で読む
+
+[比較用HTMLの生成器](../tools/build_source_view.py)は、zlibとLibYAMLの12入口に、bzip2の `BZ2_decompress`、SQLiteの `sqlite3_complete`、Luaの `genlink` を加えた[15関数](../tools/source_view/catalog.py)を収録します。生成したHTMLは単体で開けます。左右どちらかの行を選ぶと、下の「命令」で対応する機械語と複数の候補を確認できます。`Ctrl+K` で関数を選択し、`/` で検索します。左右の保存ボタンから元ファイルと補助関数を含む生成Cを取り出せます。
+
+「読解用C」は `module-result-c` です。`measure_module_region --result-lines` で変換後の文に残った命令位置を出し、行を連結した結果がCLI出力と一致することを検査します。「再開用C」は `module-locals-c` です。各命令を実行する直前の `nv_begin_step` を探し、同じ命令の複製も表示します。
+
+Nirvanaに渡すのはハッシュを固定した `-O2 -g0` のELFです。元の行番号を取得するため、同じアーカイブから `-O2 -g` でもビルドします。両ELFの `.text` の開始アドレスと全バイトが一致する場合に限り、`addr2line` の行情報を採用します。[照合処理](../tools/source_view/references.py)では `objdump` で各命令の境界とバイト列も検査します。
+
+`eff135a` では延べ9,433命令すべてで元の行と再開用Cの位置を確認しました。入口からの読解用Cの領域に含まれるのは5,137命令です。これは静的な範囲で、文の数や実行済みの命令数とは異なります。最適化やインライン化、式の統合によって複数の対応が生じます。文に残る位置からは、式を作ったすべての命令や意味の等価性までは判断できません。
+
+再生成にはPython 3.12、GNU binutils、固定ELFを再現できるGCCを使います（計測時はUbuntuのGCC 13.3.0）。[再計測の手順](#同じ入口で再計測する)で用意した `INPUTS` と、次の最初のコマンドが `Kept run` に表示する `out` を `LEGACY` として使います。どちらも準備済みならビルドから始められます。
+
+```sh
+python3 tools/dev.py run --keep -- python3 tools/prepare_large_elf.py \
+  --manifest tools/corpora/large-programs-v2.json --output '{out}'
+
+python3 tools/dev.py cargo build --locked --bin nirvana --example measure_module_region
+python3 tools/dev.py run -- python3 tools/build_source_view.py \
+  --legacy "$LEGACY" --transfer "$INPUTS" --out '{out}' --html "$HOME/Nirvana.html"
+```
+
 ### 大きいcatalogの実体化
 
 [8入口の比較](../tools/corpora/large-module-entries-v1.m5.json)は、同じSQLite/LuaのELFを`61fc927`と`dd69b43`で比較しました。各生成・再コンパイル30秒、1GiBのプロセスメモリ、16MiBの出力ファイルという同じ条件で、module IR・C生成は各0/8→6/8となり、6件ともO0/O2再コンパイルを通りました。`SHA3Final`は直接呼び出す3関数を含めて生成できました。対象は[開発用の選択入口](../tools/corpora/large-module-entries-v1.json)です。

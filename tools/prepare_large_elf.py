@@ -14,16 +14,8 @@ import zipfile
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def prepare(project, manifest, output):
-    destination = output / project["id"]
-    destination.mkdir(parents=True)
-    url = project["url"]
-    with urllib.request.urlopen(url, timeout=60) as response:
-        data = response.read(16 * 1024 * 1024 + 1)
-    if len(data) > 16 * 1024 * 1024 or hashlib.sha256(data).hexdigest() != project["archive_sha256"]:
-        raise ValueError(f"archive size/hash mismatch: {project['id']}")
-    archive = destination / url.rsplit("/", 1)[1]
-    archive.write_bytes(data)
+def extract_source(project, archive, destination):
+    """Extract a verified corpus archive into a fresh destination."""
     if archive.suffix == ".zip":
         with zipfile.ZipFile(archive) as stream:
             if any(not (destination / item.filename).resolve().is_relative_to(destination)
@@ -38,13 +30,32 @@ def prepare(project, manifest, output):
         observed = hashlib.sha3_256((source / "sqlite3.c").read_bytes()).hexdigest()
         if observed != project["sqlite3_c_sha3_256"]:
             raise ValueError("upstream sqlite3.c SHA3 mismatch")
+    return source
+
+
+def compile_command(project, manifest, source, binary):
     inputs = ([source / name for name in project["sources"]] if "sources" in project else
               sorted(path for path in source.glob("*.c") if path.name not in project["exclude_sources"]))
-    binary = destination / project["binary"]
     # Relative source names keep __FILE__ stable across disposable run paths.
     command = [manifest["compiler"], *manifest["flags"], *project.get("extra_flags", []),
                *[str(path.relative_to(source)) for path in inputs],
                "-o", str(binary), *project["libraries"]]
+    return inputs, command
+
+
+def prepare(project, manifest, output):
+    destination = output / project["id"]
+    destination.mkdir(parents=True)
+    url = project["url"]
+    with urllib.request.urlopen(url, timeout=60) as response:
+        data = response.read(16 * 1024 * 1024 + 1)
+    if len(data) > 16 * 1024 * 1024 or hashlib.sha256(data).hexdigest() != project["archive_sha256"]:
+        raise ValueError(f"archive size/hash mismatch: {project['id']}")
+    archive = destination / url.rsplit("/", 1)[1]
+    archive.write_bytes(data)
+    source = extract_source(project, archive, destination)
+    binary = destination / project["binary"]
+    inputs, command = compile_command(project, manifest, source, binary)
     run = subprocess.run(command, cwd=source, capture_output=True, timeout=300)
     (destination / "build.stderr").write_bytes(run.stderr)
     run.check_returncode()

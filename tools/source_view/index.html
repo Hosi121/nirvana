@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Nirvana · ソース比較</title>
+<style>{{style.css}}</style>
+</head>
+<body>
+<svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.7"/><path d="m16 16 5 5"/></symbol>
+  <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M11 11h1v5h1M12 7.5v.3"/></symbol>
+  <symbol id="moon" viewBox="0 0 24 24"><path d="M20.5 14.5a9 9 0 0 1-11-11 9 9 0 1 0 11 11Z"/></symbol>
+  <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></symbol>
+  <symbol id="wrap" viewBox="0 0 24 24"><path d="M3 5h18M3 11h14a3.5 3.5 0 1 1 0 7h-4m2.5 2.5L13 18l2.5-2.5M3 17h5"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+  <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M5 16H4a1 1 0 0 1-1-1V5a2 2 0 0 1 2-2h10a1 1 0 0 1 1 1v1"/></symbol>
+  <symbol id="pin" viewBox="0 0 24 24"><path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16l-6-4-6 4Z"/></symbol>
+  <symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/></symbol>
+  <symbol id="cpu" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3m6-3v3m-6 14v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 9h6v6H9Z"/></symbol>
+  <symbol id="link" viewBox="0 0 24 24"><path d="M5 8h15l-3-3M19 16H4l3 3"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M6 3h12v18H6a2 2 0 0 1 0-4h12M4 19V5a2 2 0 0 1 2-2m2 5h6m-6 4h4"/></symbol>
+  <symbol id="resume" viewBox="0 0 24 24"><path d="m5 4 10 8L5 20zM19 4v16"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+</svg>
+<header>
+  <div id="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 25 9 6h5l5 12 5-12h6l-8 20h-5l-5-12-4 11Z" fill="currentColor"/><path d="M2 25 9 6h5L8 25Z" fill="#89f4da"/></svg>
+    <span>Nirvana</span>
+  </div>
+  <button id="picker" aria-label="関数を選択" aria-haspopup="dialog" title="関数を選択 (Ctrl+K)">
+    <span id="project"></span><strong id="symbol">ソース比較</strong><svg><use href="#down"/></svg>
+  </button>
+  <div class="modes" role="group" aria-label="生成Cの種類">
+    <button id="result" title="入口から停止位置までの読解用C"><svg><use href="#book"/></svg>読解用C</button>
+    <button id="locals" title="各命令から実行を再開できるC"><svg><use href="#resume"/></svg>再開用C</button>
+  </div>
+  <div class="tools">
+    <button id="find" aria-label="コードやアドレスを検索" title="コードやアドレスを検索 (/)"><svg><use href="#search"/></svg><span>検索</span><kbd>/</kbd></button>
+    <button id="wrapCode" class="icon" title="長い行を折り返す" aria-label="長い行を折り返す" aria-pressed="true"><svg><use href="#wrap"/></svg></button>
+    <button id="theme" class="icon" title="配色を切り替える" aria-label="配色を切り替える"><svg><use href="#moon"/></svg></button>
+    <button id="help" class="icon" title="使い方と照合の根拠" aria-label="使い方と照合の根拠"><svg><use href="#info"/></svg></button>
+  </div>
+</header>
+<nav aria-label="処理を選択">
+  <div class="stops"><span class="nav-title"><svg><use href="#pin"/></svg>見どころ</span><div id="stops"></div></div>
+  <button id="extent" title="対象範囲と照合方法"><span id="scope"></span><span class="meter"></span><span id="count"></span><svg><use href="#info"/></svg></button>
+</nav>
+<section id="finder" hidden aria-label="コードの検索">
+  <svg><use href="#search"/></svg>
+  <input id="query" type="search" placeholder="コード、行番号（L101）、命令アドレス（0x…）" aria-label="検索語" spellcheck="false" autocomplete="off">
+  <span id="hit" aria-live="polite"></span>
+  <button id="priorHit" class="icon" title="前の一致 (Shift+Enter)" aria-label="前の一致"><svg class="prev"><use href="#next"/></svg></button>
+  <button id="nextHit" class="icon" title="次の一致 (Enter)" aria-label="次の一致"><svg><use href="#next"/></svg></button>
+  <button id="endFind" class="icon" aria-label="検索を閉じる" title="検索を閉じる (Esc)"><svg><use href="#close"/></svg></button>
+</section>
+<main id="panes">
+  <section class="pane source" aria-label="元コード">
+    <div class="file">
+      <b class="badge">元コード</b><span id="sourceFile"></span><small id="release"></small>
+      <button id="sourceHome" class="icon" title="元の関数の先頭へ" aria-label="元の関数の先頭へ"><svg><use href="#target"/></svg></button>
+      <button id="saveSource" class="icon" title="元のCファイル全体を保存" aria-label="元のCファイル全体を保存"><svg><use href="#download"/></svg></button>
+    </div>
+    <div id="left" class="code" tabindex="0" aria-label="元コードの行"></div>
+  </section>
+  <div id="bridge" aria-hidden="true"><svg id="lines"></svg></div>
+  <section class="pane generated" aria-label="生成C">
+    <div class="file">
+      <b class="badge">生成C</b><span id="targetFile"></span><small id="emit"></small>
+      <button id="targetHome" class="icon" title="生成した関数の先頭へ" aria-label="生成した関数の先頭へ"><svg><use href="#target"/></svg></button>
+      <button id="saveTarget" class="icon" title="生成Cを補助関数も含めて保存" aria-label="生成C全体を保存"><svg><use href="#download"/></svg></button>
+    </div>
+    <div id="right" class="code" tabindex="0" aria-label="生成Cの行"></div>
+  </section>
+</main>
+<section id="inspector" aria-label="命令ごとの対応">
+  <div id="summary">
+    <button id="inspect" aria-controls="assembly" aria-expanded="false" title="対応する命令を一覧表示"><svg><use href="#cpu"/></svg><span>命令</span><svg class="prev quarter"><use href="#next"/></svg></button>
+    <div id="instruction"><strong id="pc"></strong><code id="octets"></code><code id="asm"></code></div>
+    <button id="switchMode" hidden>再開用Cで見る</button>
+    <div class="pager">
+      <button id="back" class="icon" title="前の対応先 ([)" aria-label="前の対応先"><svg class="prev"><use href="#next"/></svg></button>
+      <span id="position"></span>
+      <button id="forward" class="icon" title="次の対応先 (])" aria-label="次の対応先"><svg><use href="#next"/></svg></button>
+    </div>
+  </div>
+  <div id="assembly" hidden></div>
+</section>
+<footer>
+  <button id="center" title="選択行を両側に表示 (Space)" aria-label="選択行を両側に表示"><svg><use href="#target"/></svg>
+    <span id="sourceLine"></span><svg><use href="#link"/></svg><span id="targetLine"></span>
+  </button>
+  <span id="note" role="status">行番号やコードをクリックすると、対応箇所に移動します。</span>
+  <button id="share" title="この位置のリンクをコピー"><svg><use href="#copy"/></svg><span>位置をコピー</span></button>
+</footer>
+<dialog id="choose" aria-label="関数一覧">
+  <div class="dialog-top"><h2>関数を選択</h2><span id="total"></span><button class="icon dismiss" aria-label="一覧を閉じる"><svg><use href="#close"/></svg></button></div>
+  <div class="filter"><svg><use href="#search"/></svg><input type="search" id="filter" placeholder="関数名、ライブラリ、処理で絞り込み" autocomplete="off" spellcheck="false" aria-label="関数の絞り込み"></div>
+  <div id="choices"></div>
+</dialog>
+<dialog id="about" aria-label="使い方と照合の根拠">
+  <div class="dialog-top"><h2>ソース比較の読み方</h2><button class="icon dismiss" aria-label="説明を閉じる"><svg><use href="#close"/></svg></button></div>
+  <div class="copy">
+    <p>左右どちらの行からも対応箇所へ移動できます。色の付いた点が対応のある行、濃い帯が選択中の行です。下の「命令」で機械語と候補の一覧を開けます。</p>
+    <p><kbd>Ctrl K</kbd> 関数の選択　<kbd>/</kbd> 検索　<kbd>[</kbd> <kbd>]</kbd> 対応先の移動　<kbd>Space</kbd> 選択行に戻る</p>
+    <h3>どこまで対応するか</h3>
+    <p id="coverage"></p>
+    <p><b>読解用C</b> は入口からの処理をまとめます。表示した命令は変換後に文が置かれた位置です。条件や命令列をまとめた文には複数の位置が結び付きます。式を構成するすべての命令は示せません。</p>
+    <p><b>再開用C</b> は各命令を実行する直前の <code>nv_begin_step</code> を目印にします。表示範囲は選択した関数の本文です。下の命令欄では同じ命令の複製にも移動できます。補助関数や再開表を含む全文は各欄の保存ボタンから取得できます。</p>
+    <h3>照合方法</h3>
+    <p>固定した元のELFだけをNirvanaへ入力しました。行番号の取得用に同一ソースを GCC -O2 -g で再ビルドし、元のELFの .text のアドレスと全バイトが一致することを確認しています。命令アドレスはNirvana上のPCです。逆アセンブル欄のオペランドはELF内のアドレスです。</p>
+    <p>元の行はGCCのデバッグ行情報を使っています。最適化、マクロ展開、インライン化で対応が前後したり、一つの行が複数の位置に結び付いたりします。行の対応だけでプログラムの等価性は判断できません。</p>
+    <details><summary>ファイルとSHA-256</summary><dl id="proof"></dl></details>
+    <details><summary>元コードのライセンスと出典</summary><pre id="license"></pre></details>
+  </div>
+</dialog>
+<div id="loading" role="status">ソースを読み込んでいます…</div>
+<div id="toast" hidden role="status"></div>
+<script id="catalog" type="application/json">{{catalog}}</script>
+{{payloads}}
+<script>
+'use strict';
+{{editor.js}}
+{{mapping.js}}
+{{viewer.js}}
+</script>
+</body>
+</html>
